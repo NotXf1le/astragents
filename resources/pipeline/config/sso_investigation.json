@@ -1,0 +1,5 @@
+{
+  "schema_version": "sso-investigation-config-v1",
+  "policy_version": "live-sso-investigation-v1",
+  "acquisition_timeout_milliseconds": 600000
+}

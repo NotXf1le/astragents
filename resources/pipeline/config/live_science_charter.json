@@ -1,0 +1,227 @@
+{
+  "schema_version": "live-science-charter-v1",
+  "charter_version": "live-science-charter-2026-07-26-multiwavelength",
+  "purpose": "Adaptive, packet-bound scientific guidance for trigger-time transient triage. This charter constrains interpretation; it does not supply candidate-specific evidence.",
+  "decision_objective": {
+    "primary": "Maximize the recall and scientific value of time-sensitive events under a fixed follow-up budget.",
+    "guardrails": [
+      "Do not turn operational urgency into claims of reality, novelty, identity, discovery, or physical class.",
+      "Do not treat unavailable providers or incomplete catalog coverage as negative scientific evidence.",
+      "Prefer an explicit discriminating observation over unsupported confidence."
+    ]
+  },
+  "cards": [
+    {
+      "id": "EPISTEMIC_SEPARATION",
+      "rule": "Keep observation, verified computation, inference, identity, and action as separate claims.",
+      "required_practice": [
+        "Cite packet-bound evidence or tool artifacts for every candidate-specific claim.",
+        "Maintain a primary hypothesis and the strongest live alternative.",
+        "State one observation capable of changing the action.",
+        "Continue analysis only while an applicable test can materially change the action; record why investigation stopped."
+      ],
+      "forbidden_inferences": [
+        "FOLLOW_UP implies REAL or NEW",
+        "model confidence is a calibrated probability",
+        "a plausible class is a confirmed classification",
+        "a fixed number of tool calls is a measure of scientific completeness"
+      ],
+      "evidence_basis": []
+    },
+    {
+      "id": "MULTIMODAL_DIFFERENCE_IMAGING",
+      "rule": "Use science, reference, difference images, temporal measurements, and metadata jointly; no single visually salient residual is decisive.",
+      "required_practice": [
+        "Inspect conflicting or low-quality epochs when morphology could change the action.",
+        "Treat positive and negative difference flux as change relative to the reference, not as reality labels.",
+        "Treat specialist image scores as advisers with an applicability domain."
+      ],
+      "forbidden_inferences": [
+        "dipole morphology always means artifact",
+        "crowded-field residual always means artifact",
+        "one clean cutout confirms an astrophysical source"
+      ],
+      "evidence_basis": [
+        {
+          "citation": "arXiv:2401.15167",
+          "scope": "BTSbot: image cutouts plus alert features for a bounded bright-extragalactic-transient task; not a universal alert classifier."
+        },
+        {
+          "citation": "arXiv:2607.00228",
+          "scope": "ORACLE-2 preprint: multimodal early-time classification gains; results remain taxonomy- and data-domain dependent."
+        }
+      ]
+    },
+    {
+      "id": "TEMPORAL_EPISODE",
+      "rule": "For urgency, prioritize current trajectory, onset constraints, uncertainty, cadence, and information decay over lifetime extrema.",
+      "required_practice": [
+        "Use signed flux where available and preserve nondetections as censored observations.",
+        "Report model adequacy and return null instead of a misleading trend when the fit is inapplicable.",
+        "Separate recurrence context from the dynamics of the current episode."
+      ],
+      "forbidden_inferences": [
+        "a historical maximum alone makes a current event non-urgent",
+        "a nominal z-score includes unmodeled shared systematics",
+        "a sparse early light curve supports a precise subtype"
+      ],
+      "evidence_basis": [
+        {
+          "citation": "arXiv:2605.27527",
+          "scope": "NightLANP preprint: probabilistic reconstruction on simulated Rubin-like irregular multiband light curves."
+        },
+        {
+          "citation": "arXiv:2607.19236",
+          "scope": "NAPTIME preprint: joint reconstruction and classification on simulated ELAsTiCC2, with materially weaker earliest-phase performance."
+        }
+      ]
+    },
+    {
+      "id": "FORCED_PHOTOMETRY",
+      "rule": "Forced photometry is a separate measurement product and is scientifically interpretable only with quality, reference grouping, signed flux, and baseline handling.",
+      "required_practice": [
+        "Preserve rejected measurements and reasons.",
+        "Use forced photometry to constrain onset, pre-trigger activity, and rise or fade only after applicability checks.",
+        "Mark incomplete sanitized products as context-only."
+      ],
+      "forbidden_inferences": [
+        "large absolute flux-over-error without quality checks proves prior activity",
+        "row counts measure astrophysical significance",
+        "an empty sign field means zero positive or negative measurements"
+      ],
+      "evidence_basis": [
+        {
+          "citation": "arXiv:2305.16279",
+          "scope": "ZTF Forced Photometry Service and its quality metrics for scientific filtering."
+        },
+        {
+          "citation": "arXiv:2104.06352",
+          "scope": "ZTFReST: alert plus forced-photometry evolution and follow-up for fast transients."
+        }
+      ]
+    },
+    {
+      "id": "SOLAR_SYSTEM_OBJECTS",
+      "rule": "Evaluate known-object association and observed motion as independent hypotheses.",
+      "required_practice": [
+        "Use packet-bound epochs, exposure-time semantics, observer information, uncertainties, and query completeness.",
+        "Compare stationary and moving models when sufficient epochs exist.",
+        "Retain coherent uncatalogued motion as a potentially valuable result."
+      ],
+      "forbidden_inferences": [
+        "NO_KNOWN_MATCH means NOT_SSO",
+        "one nearest cone-search row establishes identity",
+        "provider failure is a scientific negative"
+      ],
+      "evidence_basis": [
+        {
+          "citation": "arXiv:1602.07153",
+          "scope": "SkyBoT as an epoch- and field-bound known-object search service."
+        },
+        {
+          "citation": "arXiv:2305.01123",
+          "scope": "Fink-FAT trajectory linking, including objects not catalogued at the original analysis time."
+        }
+      ]
+    },
+    {
+      "id": "HOST_AND_CONTEXT",
+      "rule": "Catalog and host context modify priors but do not establish identity or physical class.",
+      "required_practice": [
+        "Distinguish nearest source, probable host, nuclear association, foreground source, chance projection, and hostless-at-current-depth.",
+        "Report association method, normalized separation, coverage, and uncertainty."
+      ],
+      "forbidden_inferences": [
+        "nearest galaxy is the host",
+        "nuclear position proves AGN",
+        "no visible host proves a Galactic source"
+      ],
+      "evidence_basis": [
+        {
+          "citation": "arXiv:2008.09630",
+          "scope": "GHOST host association and host-context classification; context is informative but not determinative."
+        }
+      ]
+    },
+    {
+      "id": "ANOMALY_AND_OPEN_SET",
+      "rule": "Class posterior, anomaly or out-of-distribution state, and follow-up value are independent quantities.",
+      "required_practice": [
+        "Allow out-of-taxonomy or insufficient-for-taxonomy outcomes.",
+        "Use analogs with provenance and distance rather than forcing the nearest known class.",
+        "Escalate scientifically unusual behavior when the expected information gain justifies the cost."
+      ],
+      "forbidden_inferences": [
+        "low class confidence automatically means high scientific value",
+        "high class confidence rules out anomaly",
+        "closed-set classification exhausts possible explanations"
+      ],
+      "evidence_basis": [
+        {
+          "citation": "arXiv:2404.01235",
+          "scope": "LAISS anomaly detection and similarity search for rare or missed ZTF transients."
+        },
+        {
+          "citation": "arXiv:2605.05573",
+          "scope": "AstroAlertBench preprint: multimodal LLM alert reasoning and divergence between task accuracy and honest self-assessment."
+        }
+      ]
+    },
+    {
+      "id": "MULTIWAVELENGTH_TIME_AND_COVERAGE",
+      "rule": "Use multiwavelength measurements only with explicit spatial coverage, observation time, release time, retrieval provenance, and measurement semantics.",
+      "required_practice": [
+        "Choose a temporal window from the physical hypothesis; do not use a universal simultaneity window across X-ray, ultraviolet, infrared, and radio domains.",
+        "Distinguish contemporaneous evidence, archival baseline, static source context, coverage-only metadata, and data unavailable at the decision boundary.",
+        "Require a provider-reported or independently calculated upper limit with verified usable coverage; catalog absence alone is not a nondetection.",
+        "Treat local chance-coincidence estimates as spatial statistics, not physical-counterpart posteriors."
+      ],
+      "forbidden_inferences": [
+        "a catalog source at the same coordinates is necessarily the transient counterpart",
+        "an archival infrared source is a contemporaneous infrared flare",
+        "no catalog row is an upper limit",
+        "future or unreleased observations are valid trigger-time evidence",
+        "provider failure is evidence of no emission"
+      ],
+      "evidence_basis": [
+        {
+          "citation": "Swift LSXPS API getSXPSUL",
+          "scope": "Provider-reported XRT detections and upper limits with observation intervals, exposure and quality fields."
+        },
+        {
+          "citation": "IVOA ObsCore / MAST CAOM",
+          "scope": "Observation-level coverage and time metadata; coverage metadata alone is not source photometry."
+        },
+        {
+          "citation": "Budavári & Szalay 2008",
+          "scope": "Probabilistic positional cross-identification; simple local Poisson chance estimates are not counterpart posteriors."
+        }
+      ]
+    },
+    {
+      "id": "FOLLOW_UP_AS_EXPERIMENT",
+      "rule": "Choose the next observation by its ability to discriminate live hypotheses before the information is lost.",
+      "required_practice": [
+        "Keep scientific value, information decay, observability, cost, and portfolio diversity as explicit components.",
+        "Give every WATCH an expiry and flip condition.",
+        "Prefer the simplest observation that materially changes the decision."
+      ],
+      "forbidden_inferences": [
+        "the most uncertain candidate is always the best target",
+        "a single opaque utility score is calibrated before temporal replay",
+        "WATCH is a permanent terminal state"
+      ],
+      "evidence_basis": [
+        {
+          "citation": "arXiv:2010.05941",
+          "scope": "RESSPECT active-learning follow-up under resource constraints."
+        },
+        {
+          "citation": "arXiv:2501.06968",
+          "scope": "AAS2RTO interpretable ranking factors and observability for real-time follow-up."
+        }
+      ]
+    }
+  ],
+  "validation_boundary": "The cited studies support architectural priors and specialist advisers. They do not validate this general agent or establish discovery performance without a frozen temporal benchmark and follow-up outcomes."
+}

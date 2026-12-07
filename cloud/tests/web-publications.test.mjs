@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {SqliteD1Database} from './support/sqlite-d1.mjs';
+import {listWebPublications,findWebPublication} from '../dist/services/web-publications.js';
+import {createResearch,propose,recordTool,checkpoint} from '../runner-js/web-scientific-controller.mjs';
+import {sha256Hex,stableJson} from '../runner-js/json.mjs';
+import {readFileSync} from 'node:fs';
+test('terminal consented reports publish immediately without personal or raw data; older drafts and invalid evidence stay private',async()=>{
+ const db=new SqliteD1Database();
+ try{
+ db.database.exec(`CREATE TABLE users(id TEXT PRIMARY KEY,status TEXT,username TEXT); CREATE TABLE user_profiles(user_id TEXT,palette_json TEXT); CREATE TABLE object_rounds(id TEXT,source_object_id TEXT); CREATE TABLE web_research_jobs(id TEXT,user_id TEXT,phase TEXT,snapshot TEXT,updated_at INT); CREATE TABLE web_research_admissions(id TEXT,user_id TEXT,request_key TEXT,packet_id TEXT,packet_hash TEXT,round_id TEXT,created_at INT);
+ INSERT INTO users VALUES('u','ACTIVE','test_author'); INSERT INTO user_profiles VALUES('u','["#abcdef","#434344","#aaabab"]'); INSERT INTO object_rounds VALUES('r','ZTF26abc');`);
+ db.database.exec(readFileSync(new URL('../migrations/0033_web_publication_intent.sql',import.meta.url),'utf8'));
+ db.database.exec(readFileSync(new URL('../migrations/0034_web_publication_existing_consent.sql',import.meta.url),'utf8'));
+ const add=async(id,consent,phase='COMPLETE',corrupt=false)=>{
+ const data={source:'PACKET_ARCHIVE',raw:'PRIVATE_TOKEN_NOT_FOR_PUBLIC',cutoffJd:2461378.5,epochs:[{jd:2461378.4,band:'g',magpsf:19.2,sigmapsf:0.1,isdiffpos:true},{jd:2461379,band:'g',magpsf:18,isdiffpos:true},{jd:2461378.3,band:'r',magpsf:18,isdiffpos:false}]};
+ let s=createResearch({id,objectId:'packet',packetHash:'a'.repeat(64),cutoff:'2026-12-04T08:00:00Z'});
+ s=propose(s,0,{kind:'tool',tool:'photometry',purpose:'epochs',question:'q',hypothesis:'h',expectedEvidence:'e'});
+ s=recordTool(s,1,s.pending.id,{status:'COMPLETE',artifact:{id:'evidence1',sha256:await sha256Hex(stableJson(data)),objectId:'packet',packetHash:'a'.repeat(64),availableAt:'2026-12-04T07:00:00Z',verifiedFacts:['PACKET_POLICY_CHECKED'],data}});
+ s=phase==='PARTIAL'?propose(s,2,{kind:'insufficient',limitation:'private model text'}):propose(s,2,{kind:'finish',action:'WATCH',rationale:'private model text',limitation:'fixture',revisitBy:'2026-12-05T08:00:00Z',flipCondition:'new observations',evidenceIds:['evidence1']});
+ if(corrupt)s.evidence[0].data.raw='tampered';
+ db.database.prepare('INSERT INTO web_research_jobs VALUES(?,?,?,?,?)').run(id,'u',phase,JSON.stringify(await checkpoint(s)),200);
+ db.database.prepare('INSERT INTO web_research_admissions VALUES(?,?,?,?,?,?,?)').run(id,'u','request_'+id,'packet','a'.repeat(64),'r',100);
+ if(consent)db.database.prepare('INSERT INTO web_research_publication_intents(user_id,request_key,created_at) VALUES(?,?,?)').run('u','request_'+id,99);
+ };
+ await add('public',true);await add('private',false);await add('invalid',true,'COMPLETE',true);await add('partial',true,'PARTIAL');await add('running',true,'RUNNING');
+ const rows=await listWebPublications(db);assert.equal(rows.length,1);assert.equal(rows[0].author,'test_author');assert.equal(rows[0].outcome,'WATCH');
+ assert.equal(rows[0].observationJd,2461378.5);assert.deepEqual(rows[0].epochs,[{jd:2461378.4,band:'g',mag:19.2,error:0.1}]);assert.deepEqual(rows[0].facts,[]);assert.equal(rows[0].phase,'COMPLETE');assert.deepEqual(rows[0].checks,[{test:'photometry:epochs',status:'COMPLETE'}]);assert.doesNotMatch(JSON.stringify(rows),/PRIVATE_TOKEN|private model text|request_public|packet/);
+ assert.equal((await listWebPublications(db,'other_user')).length,0);assert.equal((await listWebPublications(db,'test_author','private')).length,0);
+ db.database.prepare("INSERT INTO web_research_publication_intents(user_id,request_key,created_at,explicit_existing) VALUES(?,?,?,1)").run('u','request_private',201);
+ assert.equal((await listWebPublications(db,'test_author','private')).length,1);
+ // A terminal partial with no successful checks is an inconclusive publication, not a scientific claim.
+ let empty=createResearch({id:'noevidence',objectId:'packet',packetHash:'a'.repeat(64),cutoff:'2026-12-04T08:00:00Z'});
+ empty=propose(empty,0,{kind:'tool',tool:'photometry',purpose:'epochs',question:'q',hypothesis:'h',expectedEvidence:'e'});
+ empty=recordTool(empty,1,empty.pending.id,{status:'UNAVAILABLE'});
+ empty=propose(empty,2,{kind:'insufficient',limitation:'No verified evidence'});
+ db.database.prepare('INSERT INTO web_research_jobs VALUES(?,?,?,?,?)').run('noevidence','u','PARTIAL',JSON.stringify(await checkpoint(empty)),200);
+ db.database.prepare('INSERT INTO web_research_admissions VALUES(?,?,?,?,?,?,?)').run('noevidence','u','request_noevidence','packet','a'.repeat(64),'r',100);
+ db.database.prepare('INSERT INTO web_research_publication_intents(user_id,request_key,created_at) VALUES(?,?,?)').run('u','request_noevidence',99);
+ const incomplete=await listWebPublications(db,'test_author','noevidence');assert.equal(incomplete.length,0);assert.equal((await listWebPublications(db,'test_author','partial')).length,0);
+ const oldId=await sha256Hex('public-web-research:public');
+ for(let i=0;i<205;i++){const id='new'+String(i).padStart(3,'0');await add(id,true);db.database.prepare('UPDATE web_research_jobs SET updated_at=? WHERE id=?').run(300+i,id);}
+ assert.equal((await listWebPublications(db)).some(row=>row.id===oldId),false);
+ assert.equal((await findWebPublication(db,oldId)).id,oldId);
+ assert.equal(await findWebPublication(db,await sha256Hex('public-web-research:partial')),null);
+ assert.equal(await findWebPublication(db,await sha256Hex('public-web-research:invalid')),null);
+ assert.equal(await findWebPublication(db,'f'.repeat(64)),null);
+ db.database.exec("UPDATE users SET status='DELETED'");assert.equal((await listWebPublications(db)).length,0);assert.equal(await findWebPublication(db,oldId),null);
+ }finally{db.close();}
+});

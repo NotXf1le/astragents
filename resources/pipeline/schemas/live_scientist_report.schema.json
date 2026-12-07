@@ -1,0 +1,407 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/live_scientist_report.schema.json",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "policy_version",
+    "packet_id",
+    "result",
+    "decision",
+    "resolved_evidence",
+    "resolved_association",
+    "visual_observations",
+    "missing_evidence",
+    "evidence_bundle",
+    "model_visible_manifest",
+    "preflight",
+    "execution",
+    "scientist_session",
+    "public_result"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "live-scientist-report-v1"
+    },
+    "policy_version": {
+      "type": "string",
+      "minLength": 1
+    },
+    "packet_id": {
+      "type": "string",
+      "pattern": "^agpkt_[a-f0-9]{16}$"
+    },
+    "result": {
+      "enum": [
+        "LIKELY_ARTIFACT",
+        "KNOWN_OBJECT",
+        "WATCH",
+        "FOLLOW_UP_CANDIDATE"
+      ]
+    },
+    "decision": {
+      "$ref": "live_scientist_decision.schema.json"
+    },
+    "resolved_evidence": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "resolved_association": {
+      "type": [
+        "object",
+        "null"
+      ]
+    },
+    "visual_observations": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "missing_evidence": {
+      "type": "array",
+      "items": {
+        "type": "object"
+      }
+    },
+    "evidence_bundle": {
+      "type": "object"
+    },
+    "model_visible_manifest": {
+      "type": "object"
+    },
+    "preflight": {
+      "type": "object"
+    },
+    "execution": {
+      "type": "object",
+      "required": [
+        "run_id",
+        "application_version",
+        "git_commit",
+        "dirty_worktree",
+        "requested_model",
+        "runtime_model_identifier",
+        "reasoning_effort",
+        "attempt_count",
+        "attempts",
+        "packet_sha256",
+        "live_evidence_sha256",
+        "analysis_input_sha256",
+        "prompt_sha256",
+        "schema_sha256",
+        "preflight_config_sha256",
+        "evidence_policy_config_sha256",
+        "result_policy_config_sha256",
+        "science_charter_sha256",
+        "source_manifest_sha256",
+        "scientific_runtime_provenance_sha256"
+      ],
+      "properties": {
+        "run_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "application_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "git_commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "dirty_worktree": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "requested_model": {
+          "const": "gpt-5.6-luna"
+        },
+        "runtime_model_identifier": {
+          "type": "string",
+          "minLength": 1
+        },
+        "reasoning_effort": {
+          "const": "max"
+        },
+        "attempt_count": {
+          "const": 1
+        },
+        "attempts": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "attempt",
+              "started_at",
+              "completed_at",
+              "input_sha256",
+              "raw_output_file",
+              "thread_id",
+              "turn_id",
+              "runtime_model_identifier",
+              "dynamic_tool_call_count"
+            ],
+            "properties": {
+              "attempt": {
+                "const": 1
+              },
+              "started_at": {
+                "type": "string",
+                "minLength": 1
+              },
+              "completed_at": {
+                "type": "string",
+                "minLength": 1
+              },
+              "input_sha256": {
+                "$ref": "#/$defs/hash"
+              },
+              "raw_output_file": {
+                "type": "string",
+                "pattern": "^[^/\\\\]+[.]txt$"
+              },
+              "thread_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "turn_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "runtime_model_identifier": {
+                "type": "string",
+                "minLength": 1
+              },
+              "dynamic_tool_call_count": {
+                "type": "integer",
+                "minimum": 0
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "packet_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "live_evidence_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "analysis_input_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "prompt_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "schema_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "preflight_config_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "evidence_policy_config_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "result_policy_config_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "science_charter_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "source_manifest_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "scientific_runtime_provenance_sha256": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/hash"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "scientist_session": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "decision_attempt_id",
+        "access_mode",
+        "completed_evidence_artifact_ids",
+        "attempt_directory",
+        "journal_file",
+        "journal_sha256",
+        "sso_capability_state",
+        "sso_source",
+        "sso_consulted",
+        "sso_model_visible",
+        "sso_terminal_state",
+        "sso_tool_artifact_id",
+        "sso_display_overlay",
+        "multiwavelength_consulted",
+        "multiwavelength_tool_artifact_ids",
+        "automatic_external_action",
+        "commit_gate",
+        "stopping_policy",
+        "failed_tool_attempt_ids",
+        "cumulative_result_bytes"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "live-scientist-session-v3"
+        },
+        "decision_attempt_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "access_mode": {
+          "const": "ON_DEMAND_PACKET_BOUND"
+        },
+        "completed_evidence_artifact_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^tool_[a-f0-9]{24}$"
+          }
+        },
+        "journal_file": {
+          "type": "string",
+          "pattern": "^attempts/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/scientific-tool-journal\\.json$"
+        },
+        "journal_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "sso_capability_state": {
+          "type": "string",
+          "enum": [
+            "AVAILABLE",
+            "DISABLED",
+            "UNAVAILABLE",
+            "MISCONFIGURED"
+          ]
+        },
+        "sso_source": {
+          "enum": ["RUNNER_PREVERIFIED", "CLIENT_ON_DEMAND"]
+        },
+        "sso_consulted": {
+          "type": "boolean"
+        },
+        "sso_model_visible": {
+          "type": "boolean"
+        },
+        "sso_terminal_state": {
+          "enum": [
+            "VERIFIED",
+            "UNAVAILABLE",
+            "INDETERMINATE",
+            "NOT_CONSULTED"
+          ]
+        },
+        "sso_tool_artifact_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "sso_display_overlay": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "automatic_external_action": {
+          "const": false
+        },
+        "commit_gate": {
+          "type": "object",
+          "required": [
+            "schema_version",
+            "policy_version",
+            "evidence_bindings_verified",
+            "structured_tool_findings_verified",
+            "numerical_provenance_mode",
+            "hidden_scientific_override",
+            "result_changed"
+          ],
+          "properties": {
+            "schema_version": {
+              "const": "live-commit-gate-v4"
+            },
+            "policy_version": {
+              "const": "live-commit-gate-v4"
+            },
+            "evidence_bindings_verified": {
+              "const": true
+            },
+            "structured_tool_findings_verified": {
+              "const": true
+            },
+            "numerical_provenance_mode": {
+              "const": "STRUCTURED_CLAIM_AND_EXACT_JSON_POINTER"
+            },
+            "hidden_scientific_override": {
+              "const": false
+            },
+            "result_changed": {
+              "const": false
+            }
+          },
+          "additionalProperties": false
+        },
+        "attempt_directory": {
+          "type": "string",
+          "pattern": "^attempts/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+        },
+        "stopping_policy": {
+          "const": "EVIDENCE_STABILITY_AND_INFORMATION_DECAY"
+        },
+        "failed_tool_attempt_ids": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "uniqueItems": true
+        },
+        "cumulative_result_bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "multiwavelength_consulted": {
+          "type": "boolean"
+        },
+        "multiwavelength_tool_artifact_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^tool_[a-f0-9]{24}$"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "public_result": {
+      "type": "object"
+    }
+  },
+  "$defs": {
+    "hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    }
+  },
+  "additionalProperties": false
+}

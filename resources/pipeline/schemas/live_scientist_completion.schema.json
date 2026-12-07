@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/live_scientist_completion.schema.json",
+  "type": "object",
+  "required": [
+    "schema_version", "candid", "object_fingerprint", "jd", "packet_id",
+    "result", "decision_attempt_id", "session_id", "completed_at",
+    "report_file", "report_sha256"
+  ],
+  "properties": {
+    "schema_version": { "const": "live-scientist-completion-v1" },
+    "candid": { "type": "string", "pattern": "^(?:0|[1-9][0-9]{0,31})$" },
+    "object_fingerprint": { "$ref": "#/$defs/hash" },
+    "jd": { "type": "number" },
+    "packet_id": { "type": "string", "pattern": "^agpkt_[a-f0-9]{16}$" },
+    "result": {
+      "enum": ["LIKELY_ARTIFACT", "KNOWN_OBJECT", "WATCH", "FOLLOW_UP_CANDIDATE"]
+    },
+    "decision_attempt_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "session_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+    "completed_at": {
+      "type": "string",
+      "pattern": "^(?:(?:[0-9]{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12][0-9]|3[01])|(?:0[469]|11)-(?:0[1-9]|[12][0-9]|30)|02-(?:0[1-9]|1[0-9]|2[0-8])))|(?:(?:[0-9]{2}(?:0[48]|[2468][048]|[13579][26])|(?:[02468][048]|[13579][26])00)-02-29))T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]\\.[0-9]{3}Z$"
+    },
+    "report_file": { "const": "scientist-report.json" },
+    "report_sha256": { "$ref": "#/$defs/hash" }
+  },
+  "additionalProperties": false,
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  }
+}

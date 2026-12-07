@@ -1,0 +1,7 @@
+{
+  "schema_version": "catalog-knowledge-policy-v1",
+  "trigger_embedded_freshness_policy_version": "catalog-freshness-disabled-v1",
+  "activation_state": "task_5a_public",
+  "task_5a_mode": "trigger_embedded",
+  "allowed_modes": ["trigger_embedded"]
+}

@@ -1,0 +1,780 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/multiwavelength_investigation.schema.json",
+  "title": "Astragents deterministic multiwavelength investigation",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "normalizer_version",
+    "packet_id",
+    "decision_attempt_id",
+    "decision_binding_sha256",
+    "configuration_sha256",
+    "request",
+    "target",
+    "knowledge_boundary",
+    "providers",
+    "records",
+    "summary"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "multiwavelength-investigation-v3"
+    },
+    "normalizer_version": {
+      "const": "multiwavelength-normalizer-v3"
+    },
+    "packet_id": {
+      "type": "string",
+      "pattern": "^agpkt_[a-f0-9]{16}$"
+    },
+    "decision_attempt_id": {
+      "type": "string",
+      "pattern": "^[0-9a-f-]{36}$"
+    },
+    "decision_binding_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "configuration_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "request": {
+      "$ref": "#/$defs/request"
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ra_deg",
+        "dec_deg",
+        "trigger_mjd",
+        "trigger_jd",
+        "trigger_candid"
+      ],
+      "properties": {
+        "ra_deg": {
+          "type": "number",
+          "minimum": 0,
+          "exclusiveMaximum": 360
+        },
+        "dec_deg": {
+          "type": "number",
+          "minimum": -90,
+          "maximum": 90
+        },
+        "trigger_mjd": {
+          "type": "number"
+        },
+        "trigger_jd": {
+          "type": "number"
+        },
+        "trigger_candid": {
+          "type": "string",
+          "pattern": "^(?:0|[1-9][0-9]*)$"
+        }
+      }
+    },
+    "knowledge_boundary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mode",
+        "base_packet_cutoff_jd",
+        "decision_attempt_created_at_utc",
+        "tool_query_started_at_utc",
+        "tool_query_completed_at_utc",
+        "rule"
+      ],
+      "properties": {
+        "mode": {
+          "const": "LIVE_CURRENT"
+        },
+        "base_packet_cutoff_jd": {
+          "type": "number"
+        },
+        "decision_attempt_created_at_utc": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 40
+        },
+        "tool_query_started_at_utc": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 40
+        },
+        "tool_query_completed_at_utc": {
+          "type": "string",
+          "minLength": 20,
+          "maxLength": 40
+        },
+        "rule": {
+          "const": "BASE_PACKET_OBSERVATION_RELEASE_QUERY_AND_RETRIEVAL_TIMES_ARE_DISTINCT"
+        }
+      }
+    },
+    "providers": {
+      "type": "array",
+      "maxItems": 8,
+      "items": {
+        "$ref": "#/$defs/provider"
+      }
+    },
+    "records": {
+      "type": "array",
+      "maxItems": 20000,
+      "items": {
+        "$ref": "#/$defs/record"
+      }
+    },
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider_states",
+        "domain_counts",
+        "domain_time_summaries",
+        "representative_record_ids",
+        "limitation_codes"
+      ],
+      "properties": {
+        "provider_states": {
+          "type": "object",
+          "additionalProperties": {
+            "enum": [
+              "COMPLETE",
+              "PARTIAL",
+              "INDETERMINATE",
+              "UNAVAILABLE",
+              "NOT_CONFIGURED"
+            ]
+          }
+        },
+        "domain_counts": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/domainCounts"
+          }
+        },
+        "representative_record_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^mwrec_[a-f0-9]{24}$"
+          }
+        },
+        "limitation_codes": {
+          "$ref": "#/$defs/codes"
+        },
+        "domain_time_summaries": {
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/$defs/domainTimeSummary"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "nullableNumber": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "nullableString": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "codes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[A-Z0-9][A-Z0-9_:.\\/-]{0,255}$"
+      }
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "domains",
+        "window_before_days",
+        "window_after_days"
+      ],
+      "properties": {
+        "domains": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "enum": [
+              "X_RAY",
+              "INFRARED",
+              "ULTRAVIOLET",
+              "RADIO"
+            ]
+          }
+        },
+        "window_before_days": {
+          "type": "number",
+          "minimum": 0
+        },
+        "window_after_days": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "provider": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "provider_id",
+        "domain",
+        "state",
+        "request_count",
+        "response_artifacts",
+        "error_codes",
+        "limitation_codes"
+      ],
+      "properties": {
+        "provider_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "domain": {
+          "enum": [
+            "X_RAY",
+            "INFRARED",
+            "ULTRAVIOLET",
+            "RADIO"
+          ]
+        },
+        "state": {
+          "enum": [
+            "COMPLETE",
+            "PARTIAL",
+            "INDETERMINATE",
+            "UNAVAILABLE",
+            "NOT_CONFIGURED"
+          ]
+        },
+        "request_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "response_artifacts": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 256
+          }
+        },
+        "error_codes": {
+          "$ref": "#/$defs/codes"
+        },
+        "limitation_codes": {
+          "$ref": "#/$defs/codes"
+        }
+      }
+    },
+    "measurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "native_quantity",
+        "value",
+        "unit",
+        "uncertainty_lower",
+        "uncertainty_upper",
+        "confidence_level",
+        "confidence_sigma",
+        "provider_reported"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "DETECTION",
+            "UPPER_LIMIT",
+            "COVERAGE_ONLY"
+          ]
+        },
+        "native_quantity": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "value": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "unit": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "uncertainty_lower": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "uncertainty_upper": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "confidence_level": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0,
+          "maximum": 1
+        },
+        "confidence_sigma": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "exclusiveMinimum": 0
+        },
+        "provider_reported": {
+          "type": "boolean"
+        }
+      }
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_id",
+        "domain",
+        "facility",
+        "instrument",
+        "band",
+        "observation",
+        "availability",
+        "measurement",
+        "exposure_seconds",
+        "association",
+        "quality_flags",
+        "limitations",
+        "provenance"
+      ],
+      "properties": {
+        "record_id": {
+          "type": "string",
+          "pattern": "^mwrec_[a-f0-9]{24}$"
+        },
+        "domain": {
+          "enum": [
+            "X_RAY",
+            "INFRARED",
+            "ULTRAVIOLET",
+            "RADIO"
+          ]
+        },
+        "facility": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "instrument": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "band": {
+          "$ref": "#/$defs/nullableString"
+        },
+        "observation": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "observation_id",
+            "start_mjd",
+            "stop_mjd",
+            "mid_mjd",
+            "delta_t_mid_seconds",
+            "relation_to_trigger",
+            "temporal_compatibility",
+            "observation_state"
+          ],
+          "properties": {
+            "observation_id": {
+              "$ref": "#/$defs/nullableString"
+            },
+            "start_mjd": {
+              "$ref": "#/$defs/nullableNumber"
+            },
+            "stop_mjd": {
+              "$ref": "#/$defs/nullableNumber"
+            },
+            "mid_mjd": {
+              "$ref": "#/$defs/nullableNumber"
+            },
+            "delta_t_mid_seconds": {
+              "$ref": "#/$defs/nullableNumber"
+            },
+            "relation_to_trigger": {
+              "enum": [
+                "OVERLAPS_TRIGGER",
+                "BEFORE_TRIGGER",
+                "AFTER_TRIGGER",
+                "TIME_UNKNOWN"
+              ]
+            },
+            "temporal_compatibility": {
+              "enum": [
+                "WITHIN_REQUESTED_WINDOW",
+                "OUTSIDE_REQUESTED_WINDOW",
+                "TIME_UNKNOWN",
+                "STATIC_CONTEXT_ONLY"
+              ]
+            },
+            "observation_state": {
+              "enum": [
+                "OBSERVED_BY_QUERY_TIME",
+                "OBSERVATION_AFTER_QUERY_TIME",
+                "OBSERVATION_TIME_UNKNOWN"
+              ]
+            }
+          }
+        },
+        "availability": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "available_at_query",
+            "release_mjd",
+            "provider_query_started_at_utc",
+            "provider_query_started_mjd",
+            "retrieved_at_utc",
+            "retrieval_mjd",
+            "retrieval_delta_t_trigger_seconds",
+            "release_delay_from_observation_seconds",
+            "release_delta_t_trigger_seconds"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "AVAILABLE_AT_KNOWLEDGE_BOUNDARY",
+                "PROVIDER_RETURNED_EVIDENCE_RELEASE_TIME_UNKNOWN",
+                "NOT_YET_OBSERVED_AT_QUERY",
+                "NOT_YET_RELEASED_AT_QUERY",
+                "NOT_AVAILABLE_AT_DECISION"
+              ]
+            },
+            "available_at_query": {
+              "type": "boolean"
+            },
+            "release_mjd": {
+              "$ref": "#/$defs/nullableNumber"
+            },
+            "retrieved_at_utc": {
+              "type": "string",
+              "minLength": 20,
+              "maxLength": 40
+            },
+            "retrieval_mjd": {
+              "type": "number"
+            },
+            "retrieval_delta_t_trigger_seconds": {
+              "type": "number"
+            },
+            "release_delay_from_observation_seconds": {
+              "$ref": "#/$defs/nullableNumber"
+            },
+            "release_delta_t_trigger_seconds": {
+              "$ref": "#/$defs/nullableNumber"
+            },
+            "provider_query_started_at_utc": {
+              "type": "string",
+              "minLength": 20,
+              "maxLength": 40
+            },
+            "provider_query_started_mjd": {
+              "type": "number"
+            }
+          }
+        },
+        "measurement": {
+          "$ref": "#/$defs/measurement"
+        },
+        "association": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "angular_separation_arcsec",
+            "search_radius_arcsec",
+            "chance_probability",
+            "source_position_uncertainty"
+          ],
+          "properties": {
+            "state": {
+              "enum": [
+                "NOT_EVALUATED",
+                "POSITIONALLY_COMPATIBLE",
+                "AMBIGUOUS_ASSOCIATION"
+              ]
+            },
+            "angular_separation_arcsec": {
+              "$ref": "#/$defs/nullableNumber"
+            },
+            "search_radius_arcsec": {
+              "$ref": "#/$defs/nullableNumber"
+            },
+            "chance_probability": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "state",
+                "value",
+                "method",
+                "scope"
+              ],
+              "properties": {
+                "state": {
+                  "enum": [
+                    "NOT_ESTIMATED",
+                    "ESTIMATED",
+                    "LOWER_BOUND"
+                  ]
+                },
+                "value": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 1
+                },
+                "method": {
+                  "$ref": "#/$defs/nullableString"
+                },
+                "scope": {
+                  "const": "SPATIAL_CHANCE_ONLY_NOT_PHYSICAL_ASSOCIATION_POSTERIOR"
+                },
+                "local_density_sources": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "local_density_inner_radius_arcsec": {
+                  "$ref": "#/$defs/nullableNumber"
+                },
+                "local_density_outer_radius_arcsec": {
+                  "$ref": "#/$defs/nullableNumber"
+                },
+                "magnitude_limit_vega": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            },
+            "candidate_count": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0
+            },
+            "nearest_source_name": {
+              "$ref": "#/$defs/nullableString"
+            },
+            "source_position_uncertainty": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "state",
+                "sigma_ra_arcsec",
+                "sigma_dec_arcsec",
+                "ra_dec_correlation"
+              ],
+              "properties": {
+                "state": {
+                  "enum": [
+                    "NOT_AVAILABLE",
+                    "PARTIAL",
+                    "CATALOG_REPORTED"
+                  ]
+                },
+                "sigma_ra_arcsec": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "sigma_dec_arcsec": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": 0
+                },
+                "ra_dec_correlation": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "minimum": -1,
+                  "maximum": 1
+                }
+              }
+            }
+          }
+        },
+        "quality_flags": {
+          "$ref": "#/$defs/codes"
+        },
+        "limitations": {
+          "$ref": "#/$defs/codes"
+        },
+        "provenance": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "provider_id",
+            "service_or_catalog",
+            "raw_artifact_id",
+            "raw_sha256",
+            "normalizer_version",
+            "verification_scope"
+          ],
+          "properties": {
+            "provider_id": {
+              "type": "string"
+            },
+            "service_or_catalog": {
+              "type": "string"
+            },
+            "raw_artifact_id": {
+              "type": "string"
+            },
+            "raw_sha256": {
+              "$ref": "#/$defs/sha256"
+            },
+            "normalizer_version": {
+              "const": "multiwavelength-normalizer-v3"
+            },
+            "verification_scope": {
+              "const": "RAW_RESPONSE_HASH_AND_DETERMINISTIC_NORMALIZATION_REPLAY"
+            }
+          }
+        },
+        "exposure_seconds": {
+          "$ref": "#/$defs/nullableNumber"
+        }
+      }
+    },
+    "domainCounts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "records",
+        "detections",
+        "upper_limits",
+        "coverage_only"
+      ],
+      "properties": {
+        "records": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "detections": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "upper_limits": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "coverage_only": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "domainTimeSummary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "record_count",
+        "available_record_count",
+        "time_known_record_count",
+        "within_requested_window_count",
+        "static_context_record_count",
+        "nearest_observation_delta_seconds",
+        "latest_before_trigger_delta_seconds",
+        "earliest_after_trigger_delta_seconds",
+        "oldest_observation_mjd",
+        "newest_observation_mjd",
+        "release_time_known_count",
+        "latest_release_mjd",
+        "provider_round_trip_seconds_min",
+        "provider_round_trip_seconds_max"
+      ],
+      "properties": {
+        "record_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "available_record_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "time_known_record_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "within_requested_window_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "static_context_record_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "release_time_known_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "nearest_observation_delta_seconds": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "latest_before_trigger_delta_seconds": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "earliest_after_trigger_delta_seconds": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "oldest_observation_mjd": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "newest_observation_mjd": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "latest_release_mjd": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "provider_round_trip_seconds_min": {
+          "$ref": "#/$defs/nullableNumber"
+        },
+        "provider_round_trip_seconds_max": {
+          "$ref": "#/$defs/nullableNumber"
+        }
+      }
+    }
+  }
+}

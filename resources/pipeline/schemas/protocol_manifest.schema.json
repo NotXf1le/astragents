@@ -1,0 +1,113 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/protocol_manifest.schema.json",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "analysis_protocol_version",
+    "pipeline",
+    "live_filter",
+    "packet",
+    "sso",
+    "runner_replay",
+    "scientist"
+  ],
+  "properties": {
+    "schema_version": { "const": "astragents-protocol-manifest-v2" },
+    "analysis_protocol_version": { "const": "cloud-analysis-protocol-v3" },
+    "pipeline": {
+      "type": "object",
+      "required": ["package", "version"],
+      "properties": {
+        "package": { "const": "astragents-ztf" },
+        "version": { "const": "0.4.0" }
+      },
+      "additionalProperties": false
+    },
+    "live_filter": {
+      "type": "object",
+      "required": ["version", "sha256"],
+      "properties": {
+        "version": { "const": "2.0" },
+        "sha256": { "$ref": "#/$defs/hash" }
+      },
+      "additionalProperties": false
+    },
+    "packet": {
+      "type": "object",
+      "required": ["schema_version", "schema_sha256"],
+      "properties": {
+        "schema_version": { "const": "2.2" },
+        "schema_sha256": { "$ref": "#/$defs/hash" }
+      },
+      "additionalProperties": false
+    },
+    "sso": {
+      "type": "object",
+      "required": [
+        "artifact_version",
+        "verifier_version",
+        "provider_contract_version",
+        "provider_contract_sha256",
+        "parser_version",
+        "matcher_version",
+        "query_strategy_version",
+        "matcher_policy_sha256"
+      ],
+      "properties": {
+        "artifact_version": { "const": "sso-investigation-evidence-v1" },
+        "verifier_version": { "const": "sso-investigation-evidence-verifier-v1" },
+        "provider_contract_version": { "const": "skybot-http-contract-2026-07-21-empty-v2" },
+        "provider_contract_sha256": { "$ref": "#/$defs/hash" },
+        "parser_version": { "const": "skybot-votable-strict-v4" },
+        "matcher_version": { "const": "sso-multiepoch-spherical-residual-v4-independent-confirmation" },
+        "query_strategy_version": { "const": "sso-trigger-first-evidence-stability-v2" },
+        "matcher_policy_sha256": { "$ref": "#/$defs/hash" }
+      },
+      "additionalProperties": false
+    },
+    "runner_replay": {
+      "type": "object",
+      "required": ["verifier_version", "node_version"],
+      "properties": {
+        "verifier_version": { "const": "cloud-scientist-replay-v1" },
+        "node_version": { "const": "22.12.0" }
+      },
+      "additionalProperties": false
+    },
+    "scientist": {
+      "type": "object",
+      "required": [
+        "policy_version",
+        "policy_sha256",
+        "prompt_version",
+        "prompt_sha256",
+        "decision_schema_sha256",
+        "report_schema_sha256",
+        "outcome_schema_sha256",
+        "completion_schema_sha256",
+        "required_model",
+        "reasoning_effort",
+        "maximum_turns"
+      ],
+      "properties": {
+        "policy_version": { "const": "live-scientist-session-v3-adaptive" },
+        "policy_sha256": { "$ref": "#/$defs/hash" },
+        "prompt_version": { "const": "live-scientist-prompt-v1" },
+        "prompt_sha256": { "$ref": "#/$defs/hash" },
+        "decision_schema_sha256": { "$ref": "#/$defs/hash" },
+        "report_schema_sha256": { "$ref": "#/$defs/hash" },
+        "outcome_schema_sha256": { "$ref": "#/$defs/hash" },
+        "completion_schema_sha256": { "$ref": "#/$defs/hash" },
+        "required_model": { "const": "gpt-5.6-luna" },
+        "reasoning_effort": { "const": "max" },
+        "maximum_turns": { "const": 1 }
+      },
+      "additionalProperties": false
+    }
+  },
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  },
+  "additionalProperties": false
+}

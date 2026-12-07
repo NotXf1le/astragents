@@ -1,0 +1,547 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/sso_matcher_report.schema.json",
+  "title": "Deterministic packet-bound SSO matcher report",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "provider",
+    "provider_adapter_version",
+    "provider_contract_version",
+    "matcher_version",
+    "coordinate_mapping_version",
+    "uncertainty_policy_version",
+    "threshold_policy_version",
+    "calibration_state",
+    "provider_state_fence",
+    "search_scope_complete",
+    "diagnostic_conclusion",
+    "conclusion",
+    "selected_identity",
+    "compatible_identity_count",
+    "identities_evaluated",
+    "unresolved_identity_rows",
+    "identity_recurrence_counts",
+    "measurement_uncertainty_origin_counts",
+    "identities",
+    "limitation_codes",
+    "attempt_id",
+    "decision_eligibility",
+    "observer_code",
+    "queries",
+    "skipped_epochs",
+    "required_query_set_sha256",
+    "query_selection"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "sso-matcher-report-v1"
+    },
+    "provider": {
+      "const": "IMCCE_SKYBOT"
+    },
+    "provider_adapter_version": {
+      "const": "skybot-fixed-host-v2"
+    },
+    "provider_contract_version": {
+      "const": "skybot-http-contract-2026-07-21-empty-v2"
+    },
+    "matcher_version": {
+      "const": "sso-multiepoch-spherical-residual-v4-independent-confirmation"
+    },
+    "coordinate_mapping_version": {
+      "const": "ztf-j2000-to-skybot-eqj2000-v1"
+    },
+    "uncertainty_policy_version": {
+      "const": "sso-matcher-uncertainty-v1-uncalibrated"
+    },
+    "threshold_policy_version": {
+      "const": "sso-matcher-thresholds-v2-uncalibrated"
+    },
+    "calibration_state": {
+      "const": "UNCALIBRATED"
+    },
+    "provider_state_fence": {
+      "enum": [
+        "compatible",
+        "contract_guaranteed",
+        "changed",
+        "unavailable",
+        "unverified"
+      ]
+    },
+    "search_scope_complete": {
+      "type": "boolean"
+    },
+    "diagnostic_conclusion": {
+      "$ref": "#/$defs/diagnostic"
+    },
+    "conclusion": {
+      "$ref": "#/$defs/conclusion"
+    },
+    "selected_identity": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^mpc_number:(0|[1-9][0-9]*)$"
+    },
+    "compatible_identity_count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "identities_evaluated": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "unresolved_identity_rows": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "identity_recurrence_counts": {
+      "type": "object",
+      "required": [
+        "one_epoch",
+        "two_epochs",
+        "policy_sufficient_epochs"
+      ],
+      "properties": {
+        "one_epoch": {
+          "$ref": "#/$defs/count"
+        },
+        "two_epochs": {
+          "$ref": "#/$defs/count"
+        },
+        "policy_sufficient_epochs": {
+          "$ref": "#/$defs/count"
+        }
+      },
+      "additionalProperties": false
+    },
+    "measurement_uncertainty_origin_counts": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/count"
+      }
+    },
+    "identities": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/identity"
+      }
+    },
+    "limitation_codes": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "$ref": "#/$defs/nonempty"
+      }
+    },
+    "attempt_id": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "decision_eligibility": {
+      "const": "scientist_tool_only"
+    },
+    "observer_code": {
+      "const": "I41"
+    },
+    "queries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/query"
+      }
+    },
+    "skipped_epochs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/skipped"
+      }
+    },
+    "required_query_set_sha256": {
+      "$ref": "#/$defs/sha256"
+    },
+    "query_selection": {
+      "$ref": "#/$defs/querySelection"
+    }
+  },
+  "$defs": {
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "nonempty": {
+      "type": "string",
+      "minLength": 1
+    },
+    "candid": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "querySelection": {
+      "type": "object",
+      "required": [
+        "strategy_version",
+        "trigger_candid",
+        "planned_query_candids",
+        "selected_query_candids",
+        "resolved_compatible_trigger_identity_found",
+        "stop_reason",
+        "full_queryable_epoch_count",
+        "unselected_queryable_epoch_count"
+      ],
+      "properties": {
+        "strategy_version": {
+          "const": "sso-trigger-first-evidence-stability-v2"
+        },
+        "trigger_candid": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "planned_query_candids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/candid"
+          }
+        },
+        "selected_query_candids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/candid"
+          }
+        },
+        "resolved_compatible_trigger_identity_found": {
+          "type": "boolean"
+        },
+        "stop_reason": {
+          "enum": [
+            "TRIGGER_NOT_QUERYABLE",
+            "TRIGGER_QUERY_NOT_COMPLETE",
+            "NO_RESOLVED_COMPATIBLE_TRIGGER_IDENTITY",
+            "NO_INDEPENDENT_CONFIRMATION_AVAILABLE",
+            "CONFIRMATION_QUERY_NOT_COMPLETE",
+            "IDENTITY_STABLE_AFTER_INDEPENDENT_CONFIRMATION",
+            "IDENTITY_CONFLICT_DETECTED",
+            "QUERYABLE_EPOCHS_EXHAUSTED",
+            "MORE_CONFIRMATION_REQUIRED"
+          ]
+        },
+        "full_queryable_epoch_count": {
+          "$ref": "#/$defs/count"
+        },
+        "unselected_queryable_epoch_count": {
+          "$ref": "#/$defs/count"
+        }
+      },
+      "additionalProperties": false
+    },
+    "numberOrNull": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "diagnostic": {
+      "enum": [
+        "COMPATIBLE",
+        "AMBIGUOUS",
+        "CONFLICTED",
+        "NO_ELIGIBLE_MATCH",
+        "NONE"
+      ]
+    },
+    "conclusion": {
+      "enum": [
+        "COMPATIBLE",
+        "AMBIGUOUS",
+        "CONFLICTED",
+        "NO_ELIGIBLE_MATCH",
+        "INDETERMINATE"
+      ]
+    },
+    "query": {
+      "type": "object",
+      "required": [
+        "request_order",
+        "candid",
+        "query_state",
+        "response_completeness",
+        "candidate_count",
+        "request_artifact_id",
+        "attempts_artifact_id",
+        "normalized_artifact_id"
+      ],
+      "properties": {
+        "request_order": {
+          "type": "integer",
+          "minimum": 2
+        },
+        "candid": {
+          "$ref": "#/$defs/candid"
+        },
+        "query_state": {
+          "enum": [
+            "COMPLETE",
+            "INCOMPLETE",
+            "UNAVAILABLE"
+          ]
+        },
+        "response_completeness": {
+          "enum": [
+            "complete",
+            "partial",
+            "unknown"
+          ]
+        },
+        "candidate_count": {
+          "$ref": "#/$defs/count"
+        },
+        "request_artifact_id": {
+          "type": "string",
+          "pattern": "^epochs/[0-9]{3}_(0|[1-9][0-9]*)/request\\.json$"
+        },
+        "attempts_artifact_id": {
+          "type": "string",
+          "pattern": "^epochs/[0-9]{3}_(0|[1-9][0-9]*)/attempts\\.json$"
+        },
+        "normalized_artifact_id": {
+          "type": "string",
+          "pattern": "^epochs/[0-9]{3}_(0|[1-9][0-9]*)/normalized_candidates\\.json$"
+        }
+      },
+      "additionalProperties": false
+    },
+    "skipped": {
+      "type": "object",
+      "required": [
+        "candid",
+        "reasons"
+      ],
+      "properties": {
+        "candid": {
+          "$ref": "#/$defs/candid"
+        },
+        "reasons": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/nonempty"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "identity": {
+      "type": "object",
+      "required": [
+        "canonical_identity",
+        "number",
+        "designations",
+        "object_classes",
+        "returned_epoch_count",
+        "compatible_epoch_count",
+        "policy_sufficient_epoch_count",
+        "effective_observation_count",
+        "exact_duplicate_rows_collapsed",
+        "conflicting_duplicate_rows",
+        "rms_residual_arcsec",
+        "maximum_residual_arcsec",
+        "time_baseline_days",
+        "compatible",
+        "epochs"
+      ],
+      "properties": {
+        "canonical_identity": {
+          "type": "string",
+          "pattern": "^mpc_number:(0|[1-9][0-9]*)$"
+        },
+        "number": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "designations": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/nonempty"
+          }
+        },
+        "object_classes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/nonempty"
+          }
+        },
+        "returned_epoch_count": {
+          "$ref": "#/$defs/count"
+        },
+        "compatible_epoch_count": {
+          "$ref": "#/$defs/count"
+        },
+        "policy_sufficient_epoch_count": {
+          "const": 2
+        },
+        "effective_observation_count": {
+          "$ref": "#/$defs/count"
+        },
+        "exact_duplicate_rows_collapsed": {
+          "$ref": "#/$defs/count"
+        },
+        "conflicting_duplicate_rows": {
+          "$ref": "#/$defs/count"
+        },
+        "rms_residual_arcsec": {
+          "$ref": "#/$defs/numberOrNull"
+        },
+        "maximum_residual_arcsec": {
+          "$ref": "#/$defs/numberOrNull"
+        },
+        "time_baseline_days": {
+          "type": "number",
+          "minimum": 0
+        },
+        "compatible": {
+          "type": "boolean"
+        },
+        "epochs": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/identityEpoch"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "identityEpoch": {
+      "type": "object",
+      "required": [
+        "candid",
+        "observation_midpoint_jd",
+        "measured_ra_deg",
+        "measured_dec_deg",
+        "predicted_ra_deg",
+        "predicted_dec_deg",
+        "prediction_source",
+        "returned_in_epoch_cone",
+        "dra_cosdec_arcsec",
+        "ddec_arcsec",
+        "radial_residual_arcsec",
+        "measurement_uncertainty_arcsec",
+        "measurement_uncertainty_origin",
+        "provider_uncertainty_arcsec",
+        "timing_uncertainty_seconds",
+        "predicted_rate_arcsec_per_hour",
+        "combined_allowance_arcsec",
+        "epoch_compatible",
+        "normalized_row_count",
+        "unique_normalized_row_count",
+        "normalized_row_sha256",
+        "limitation_codes"
+      ],
+      "properties": {
+        "candid": {
+          "$ref": "#/$defs/candid"
+        },
+        "observation_midpoint_jd": {
+          "$ref": "#/$defs/numberOrNull"
+        },
+        "measured_ra_deg": {
+          "$ref": "#/$defs/numberOrNull"
+        },
+        "measured_dec_deg": {
+          "$ref": "#/$defs/numberOrNull"
+        },
+        "predicted_ra_deg": {
+          "$ref": "#/$defs/numberOrNull"
+        },
+        "predicted_dec_deg": {
+          "$ref": "#/$defs/numberOrNull"
+        },
+        "prediction_source": {
+          "enum": [
+            "skybot_cone",
+            "not_available"
+          ]
+        },
+        "returned_in_epoch_cone": {
+          "type": "boolean"
+        },
+        "dra_cosdec_arcsec": {
+          "$ref": "#/$defs/numberOrNull"
+        },
+        "ddec_arcsec": {
+          "$ref": "#/$defs/numberOrNull"
+        },
+        "radial_residual_arcsec": {
+          "$ref": "#/$defs/numberOrNull"
+        },
+        "measurement_uncertainty_arcsec": {
+          "type": "number",
+          "minimum": 0
+        },
+        "measurement_uncertainty_origin": {
+          "$ref": "#/$defs/nonempty"
+        },
+        "provider_uncertainty_arcsec": {
+          "$ref": "#/$defs/numberOrNull"
+        },
+        "timing_uncertainty_seconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "predicted_rate_arcsec_per_hour": {
+          "$ref": "#/$defs/numberOrNull"
+        },
+        "combined_allowance_arcsec": {
+          "type": "number",
+          "minimum": 0
+        },
+        "epoch_compatible": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "normalized_row_count": {
+          "$ref": "#/$defs/count"
+        },
+        "unique_normalized_row_count": {
+          "$ref": "#/$defs/count"
+        },
+        "normalized_row_sha256": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/sha256"
+          }
+        },
+        "limitation_codes": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/nonempty"
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

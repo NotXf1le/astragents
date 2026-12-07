@@ -1,0 +1,230 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/packet.schema.json",
+  "title": "Astragents candidate packet",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "packet_id",
+    "survey",
+    "mode",
+    "snapshot",
+    "catalog_knowledge",
+    "counts",
+    "policy",
+    "files"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "2.2"
+    },
+    "packet_id": {
+      "type": "string",
+      "pattern": "^agpkt_[a-f0-9]{16}$"
+    },
+    "survey": {
+      "const": "ZTF"
+    },
+    "mode": {
+      "const": "live"
+    },
+    "snapshot": {
+      "type": "object",
+      "required": [
+        "time_basis",
+        "cutoff",
+        "cutoff_jd",
+        "trigger_candid",
+        "trigger_jd_tolerance_days"
+      ],
+      "properties": {
+        "time_basis": {
+          "const": "absolute_jd"
+        },
+        "cutoff": {
+          "type": "number"
+        },
+        "cutoff_jd": {
+          "type": "number"
+        },
+        "trigger_candid": {
+          "type": "string",
+          "pattern": "^(0|[1-9][0-9]*)$"
+        },
+        "trigger_jd_tolerance_days": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": true
+    },
+    "coordinates": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "ra_deg",
+            "dec_deg"
+          ]
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "catalog_knowledge": {
+      "type": "object",
+      "required": [
+        "schema_version", "mode", "observation_evidence_cutoff_jd",
+        "decision_started_at_utc", "catalog_knowledge_cutoff_utc",
+        "trigger_to_decision_lag_seconds", "freshness_policy_version", "freshness_state"
+      ],
+      "properties": {
+        "schema_version": { "const": "catalog-knowledge-v1" },
+        "mode": { "const": "trigger_embedded" },
+        "observation_evidence_cutoff_jd": { "type": "number" },
+        "decision_started_at_utc": { "type": "string", "pattern": "Z$" },
+        "catalog_knowledge_cutoff_utc": { "type": ["string", "null"], "pattern": "Z$" },
+        "trigger_to_decision_lag_seconds": { "type": ["number", "null"], "minimum": 0 },
+        "freshness_policy_version": { "type": "string", "minLength": 1 },
+        "freshness_state": { "enum": ["eligible", "stale", "unknown", "not_applicable"] }
+      },
+      "allOf": [{
+        "properties": {
+          "catalog_knowledge_cutoff_utc": { "type": "null" },
+          "trigger_to_decision_lag_seconds": { "type": "null" },
+          "freshness_policy_version": { "const": "catalog-freshness-disabled-v1" },
+          "freshness_state": { "const": "not_applicable" }
+        }
+      }],
+      "additionalProperties": false
+    },
+    "policy": {
+      "type": "object",
+      "required": [
+        "quality_rule_version",
+        "detection_event_reconciliation_version",
+        "native_astrometry_algorithm_version",
+        "native_astrometry_policy_version",
+        "native_astrometry_policy_sha256",
+        "native_astrometry_provider_version",
+        "embedded_field_matrix_version",
+        "scientist_evidence_contract_version",
+        "episode_summary_version",
+        "runtime_provenance_version",
+        "cutout_selection_policy"
+      ],
+      "properties": {
+        "quality_rule_version": {
+          "const": "ztf-alert-positive-v1"
+        },
+        "detection_event_reconciliation_version": {
+          "const": "ztf-detection-event-reconciliation-v2"
+        },
+        "native_astrometry_algorithm_version": {
+          "const": "ztf-native-psf-wcs-covariance-v1"
+        },
+        "native_astrometry_policy_version": {
+          "const": "ztf-native-astrometry-policy-v1"
+        },
+        "native_astrometry_policy_sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "native_astrometry_provider_version": {
+          "const": "irsa-ztf-science-products-v1"
+        },
+        "embedded_field_matrix_version": {
+          "const": "babamul-field-availability-v2"
+        },
+        "scientist_evidence_contract_version": {
+          "const": "live-scientist-evidence-v1"
+        },
+        "episode_summary_version": {
+          "const": "live-episode-model-comparison-v4"
+        },
+        "runtime_provenance_version": {
+          "const": "scientific-runtime-provenance-v1"
+        },
+        "cutout_selection_policy": {
+          "const": "EVENLY_SPACED_WITH_TRIGGER_PINNED"
+        }
+      },
+      "dependentRequired": {
+        "native_astrometry_algorithm_version": [
+          "native_astrometry_policy_version",
+          "native_astrometry_policy_sha256",
+          "native_astrometry_provider_version"
+        ],
+        "native_astrometry_policy_version": ["native_astrometry_algorithm_version"],
+        "native_astrometry_policy_sha256": ["native_astrometry_algorithm_version"],
+        "native_astrometry_provider_version": ["native_astrometry_algorithm_version"]
+        ,
+        "scientist_evidence_contract_version": [
+          "embedded_field_matrix_version",
+          "episode_summary_version",
+          "runtime_provenance_version",
+          "cutout_selection_policy"
+        ]
+      },
+      "additionalProperties": true
+    },
+    "counts": {
+      "type": "object",
+      "properties": {
+        "alert_positive_detections": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "alert_negative_detections": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "upper_limits": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "forced_photometry_measurements": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ndethist": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cutout_epochs": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "distinct_nights": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "alert_positive_detections",
+        "alert_negative_detections",
+        "upper_limits",
+        "forced_photometry_measurements",
+        "ndethist",
+        "cutout_epochs",
+        "distinct_nights"
+      ],
+      "additionalProperties": false
+    },
+    "files": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string"
+      },
+      "allOf": [
+        { "contains": { "const": "verification/detection_source_ledger.json" }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "const": "timeline/cutout_selection.json" }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "const": "timeline/episode_summary.json" }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "const": "integrity/runtime_provenance.json" }, "minContains": 1, "maxContains": 1 }
+      ]
+    }
+  },
+  "additionalProperties": true
+}

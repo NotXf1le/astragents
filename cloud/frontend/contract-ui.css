@@ -1,0 +1,265 @@
+/* Contract prototype: warm gold, dark observatory, top bar + left navigation.
+   Production React views remain authoritative; no mock data or localStorage accounts. */
+.astragents-cloud-theme{color-scheme:dark;--ink:#f4f1eb;--muted:#a7aab0;--line:#292e36;--paper:#111419;--canvas:#090b0e;--soft:#171b21;--accent:#e8b978;--green:#8ac7b0;--red:#ef999b;font-family:'DM Sans',Inter,system-ui,sans-serif;background:#090b0e;color:#f4f1eb}
+.astragents-cloud-theme body,.astragents-cloud-theme .screen,.astragents-cloud-theme .product-surface{background:#090b0e!important;color:#f4f1eb;--cloud-accent:#e8b978;--cloud-accent-hover:#f4ca8b;--cloud-border:#292e36;--cloud-field:#14181e;--cloud-muted:#a7aab0}
+.astragents-cloud-theme button,.astragents-cloud-theme input,.astragents-cloud-theme select,.astragents-cloud-theme textarea{font-family:inherit}
+.astragents-cloud-theme :is(button,a,input,select,textarea):focus-visible{outline:2px solid #e8b978;outline-offset:3px;box-shadow:none}
+.contract-landing{min-height:100svh;position:relative;isolation:isolate;overflow:hidden;background:#080a0c;color:#f4f1eb}
+.contract-landing:before,.contract-landing:after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none}
+.contract-landing:before{background:url('/assets/astragents-hero.webp') right center/auto 100% no-repeat;opacity:.9}
+.contract-landing:after{background:linear-gradient(90deg,#080a0c 0%,#080a0c 22%,rgba(8,10,12,.94) 39%,rgba(8,10,12,.55) 64%,rgba(8,10,12,.08) 100%)}
+.contract-landing-head{display:flex;justify-content:space-between;align-items:center;padding:34px clamp(24px,5vw,76px);gap:18px}
+.contract-landing-head>div:last-child,.contract-cta{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.contract-brand{display:flex;align-items:center;gap:12px;font-size:17px;font-weight:650;letter-spacing:.04em;color:#f4f1eb;text-decoration:none;white-space:nowrap}
+.contract-brand .brand-logo{width:42px;height:30px;object-fit:contain}
+.contract-hero{max-width:760px;padding:clamp(60px,11vh,130px) clamp(24px,5vw,76px) 80px}
+.contract-eyebrow{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#e8b978;font-weight:650}
+.contract-hero h1{font-size:clamp(64px,8.5vw,106px);letter-spacing:-.06em;line-height:1;margin:30px 0 24px;font-weight:650}
+.contract-hero h2{font-size:clamp(24px,3.4vw,39px);font-weight:500;line-height:1.22;letter-spacing:-.035em;margin:0 0 23px}
+.contract-hero p{font-size:16px;line-height:1.65;color:#b4b6bb;max-width:440px;margin:0 0 36px}
+.contract-outline,.contract-gold{display:inline-flex;align-items:center;justify-content:center;gap:12px;min-height:44px;border-radius:7px;padding:0 22px;font-size:14px;font-weight:650;cursor:pointer}
+.contract-outline{background:rgba(9,11,14,.38);color:#f4f1eb;border:1px solid #716b62}
+.contract-outline:hover{background:#26292d}.contract-gold{background:#e8b978;border:1px solid #e8b978;color:#17130d}.contract-gold:hover{background:#f4ca8b;border-color:#f4ca8b}
+.contract-cta .contract-gold{min-height:54px;min-width:190px;justify-content:space-between}.contract-cta>span{color:#a7aab0;font-size:13px}.contract-about{max-width:480px;margin-top:30px;padding:18px 22px;border:1px solid #292e36;background:#111419;border-radius:9px}.contract-about h3{margin:0 0 8px}.contract-about p{margin:0}
+.contract-topbar{position:fixed;inset:0 0 auto;height:64px;display:flex;align-items:center;gap:24px;padding:0 28px;background:rgba(9,11,14,.96);border-bottom:1px solid #262a32;z-index:50;backdrop-filter:blur(16px)}
+.contract-topbar .contract-brand{width:182px;flex:none}.contract-search{flex:1;max-width:540px;position:relative}.contract-search input{width:100%;min-height:40px;padding:0 14px;border:1px solid #303640;border-radius:7px;background:#14181e;color:#f4f1eb;font-size:14px}.contract-search-results{position:absolute;inset:calc(100% + 7px) 0 auto;background:#171b21;border:1px solid #303640;border-radius:9px;padding:6px;box-shadow:0 16px 30px #0008;max-height:55vh;overflow:auto}.contract-search-results a{display:flex;flex-direction:column;padding:10px 12px;text-decoration:none;color:#f4f1eb}.contract-search-results a:hover{background:#2a2723}.contract-search-results small,.contract-search-results p{color:#a7aab0;font-size:12px;margin:4px 0}.contract-search-results p{padding:10px}
+.contract-top-actions{margin-left:auto;display:flex;align-items:center;gap:14px}.contract-top-actions .contract-gold{min-height:38px;padding:0 18px}.contract-account{padding:0;border:none;background:none;cursor:pointer}
+.contract-sidebar{position:fixed;inset:64px auto 0 0;width:210px;background:#0b0d10;border-right:1px solid #262a32;display:flex;flex-direction:column;padding:24px 14px;z-index:35;overflow:auto}.contract-sidebar button{display:flex;align-items:center;justify-content:space-between;text-align:left;min-height:42px;padding:7px 12px;margin:2px 0;border:0;border-radius:6px;background:transparent;color:#b9bdc5;font-size:14px;cursor:pointer}.contract-sidebar button:hover,.contract-sidebar button[aria-current=page]{background:#252119;color:#f4ca8b}.contract-sidebar b{color:#e8b978;font-size:12px}.contract-nav-label{font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:#9198a2;margin:9px 12px}.contract-nav-label:not(:first-child){margin-top:25px}.contract-about-link{margin-top:auto;padding:18px 12px 3px;color:#a7aab0;font-size:13px;text-decoration:none;border-top:1px solid #262a32}
+.astragents-cloud-theme .unified-profile-screen{padding:64px 0 0 210px;min-height:100svh}.astragents-cloud-theme .unified-profile-screen>main{max-width:1050px;width:100%;padding-inline:clamp(24px,5vw,62px);margin-inline:auto}.astragents-cloud-theme .unified-profile-screen .feed-stream{max-width:none;width:100%;gap:18px}.astragents-cloud-theme .unified-profile-screen .feed-post{border:1px solid #292e36;background:#111419;border-radius:10px;overflow:hidden;box-shadow:none}.astragents-cloud-theme .feed-post-body{padding:20px}.astragents-cloud-theme .feed-object-head strong{color:#f4f1eb}.astragents-cloud-theme .feed-post-age,.astragents-cloud-theme .feed-result-copy p,.astragents-cloud-theme .ranking-footnote{color:#a7aab0}
+/* Unify the older detailed views while preserving semantic states and focus. */
+.astragents-cloud-theme :is(.window-chrome,.modal,.modal-panel,.auth-card-panel,.create-form,.auth-switch-panel,.profile-header,.ranking-row,.ranking-list,.saved-grid article,.social-empty,.web-credit-balance,.web-private-report,.web-evidence-item,.settings-detail-card,.settings-home,.cloud-account-modal,.community-availability-notice){background:#111419!important;border-color:#292e36!important;color:#f4f1eb!important;box-shadow:none}
+.astragents-cloud-theme .window-chrome{border-bottom:1px solid #292e36}.astragents-cloud-theme .brand-wordmark{color:#f4f1eb}.astragents-cloud-theme .window-title{color:#a7aab0}
+.astragents-cloud-theme :is(h1,h2,h3,h4,.feed-object-head,.profile-title-row,.profile-stats,.profile-bio,.ranking-identity,.ranking-score,.web-research-header,.web-private-report,.web-evidence-heading,.web-job-stage,.web-credit-balance strong){color:#f4f1eb!important}
+.astragents-cloud-theme :is(.social-page-intro span,.web-research-kicker,.web-job-stage,.web-credit-balance strong,.web-evidence-heading span,.web-report-checks a){color:#e8b978!important}
+.astragents-cloud-theme :is(.social-page-intro p,.web-research-note,.web-research-header p:not(.web-research-kicker),.web-research-history p,.web-research-history small,.web-credit-balance small,.web-research-funding p,.web-report-meta,.web-job-phase,.web-check-disposition,.web-private-report .web-report-warning,.web-report-fields dt,.web-evidence-table caption,.web-evidence-table th,.auth-trust-note,.auth-profile-hint,.settings-detail-intro p,.profile-bio p,.ranking-identity span,.social-empty p){color:#b0b4bd!important}
+.astragents-cloud-theme :is(.primary-button,.guest-sign-in){background:#e8b978!important;color:#17130d!important;border-color:#e8b978!important;border-radius:7px;box-shadow:none}.astragents-cloud-theme :is(.primary-button,.guest-sign-in):hover:not(:disabled){background:#f4ca8b!important}.astragents-cloud-theme .primary-button:disabled{background:#44413d!important;color:#c6c4bf!important;border-color:#44413d!important}
+.astragents-cloud-theme :is(.secondary-button,.edit-profile,.round-action,.icon-button,.text-button,.auth-back,.auth-profile-back){color:#e0e1e5!important;border-color:#353b45!important;background:transparent!important}.astragents-cloud-theme :is(.secondary-button,.edit-profile,.round-action,.icon-button):hover{background:#252a32!important}.astragents-cloud-theme :is(.line-field input,.web-research-funding input:not([type=radio]),.web-research-credential input,.settings-danger-panel input,.field,input:not([type=radio]):not([type=checkbox])){color:#f4f1eb;background:#14181e!important;border-color:#353b45!important}.astragents-cloud-theme input::placeholder{color:#8d939d}.astragents-cloud-theme input[type=radio],.astragents-cloud-theme input[type=checkbox]{accent-color:#e8b978}
+.astragents-cloud-theme :is(.web-private-report pre,.web-evidence-table,.web-evidence-details,.web-credit-balance,.web-report-evidence,.web-report-fields,.web-research-history article){background:#14181e!important;color:#e4e4e6!important;border-color:#303640!important}.astragents-cloud-theme .web-research-error{color:#ef999b!important}.astragents-cloud-theme .web-private-report a{color:#e8b978!important}.astragents-cloud-theme :is(.web-research-funding,.web-research-history,.web-job,.web-evidence-table td,.web-evidence-table th){border-color:#303640!important}
+@media(max-width:840px){.contract-topbar{padding:0 15px;gap:14px}.contract-topbar .contract-brand{width:auto}.contract-topbar .contract-brand .brand-logo{width:32px}.contract-topbar .contract-brand{font-size:14px}.contract-sidebar{inset:64px 0 auto;width:auto;height:54px;flex-direction:row;overflow-x:auto;padding:5px 12px;align-items:center;gap:3px;border-right:0;border-bottom:1px solid #262a32;white-space:nowrap}.contract-sidebar button{flex:none;padding-inline:12px;min-height:38px;font-size:13px}.contract-nav-label,.contract-about-link{display:none}.astragents-cloud-theme .unified-profile-screen{padding:118px 0 0}.astragents-cloud-theme .unified-profile-screen>main{padding-inline:20px}.contract-topbar .contract-top-actions{gap:6px}.contract-topbar .contract-gold{padding:0 11px;font-size:13px}.contract-landing:before{background-size:cover;opacity:.65}.contract-landing:after{background:linear-gradient(90deg,#080a0c 4%,#080a0ce0 45%,#080a0c70 100%)}}
+@media(max-width:520px){.contract-landing-head{padding:20px 20px;align-items:flex-start}.contract-landing-head>div:last-child{gap:7px;justify-content:flex-end}.contract-landing-head .contract-outline{min-height:38px;padding:0 10px;font-size:12px}.contract-hero{padding:80px 24px 70px}.contract-hero h1{font-size:60px}.contract-topbar{height:62px;gap:8px}.contract-topbar .contract-brand{font-size:12px;gap:5px}.contract-topbar .contract-brand .brand-logo{width:26px}.contract-search input{font-size:12px;padding:0 8px}.contract-topbar .contract-gold{min-height:36px;padding:0 9px}.contract-account{display:none}.contract-sidebar{top:62px}.astragents-cloud-theme .unified-profile-screen>main{padding-inline:14px}.astragents-cloud-theme .feed-post-body{padding:15px}.contract-hero h2{font-size:28px}}
+@media(prefers-reduced-motion:reduce){.astragents-cloud-theme *{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+.contract-sidebar button.contract-about-link{margin-top:auto;border-top:1px solid #262a32;border-radius:0;padding-top:14px;font-size:13px}.contract-sidebar-about{font-size:13px;line-height:1.6;color:#a7aab0;padding:0 12px}.astragents-cloud-theme .product-surface .brand-logo{width:42px;height:30px}.astragents-cloud-theme .product-surface .brand-wordmark{font-size:15px;font-weight:650}.astragents-cloud-theme .auth-form label,.astragents-cloud-theme .line-field>span,.astragents-cloud-theme .legal-consent,.astragents-cloud-theme .auth-switch-panel p,.astragents-cloud-theme .web-research-funding label{color:#e4e4e6!important}.astragents-cloud-theme :is(.feed-analysis-copy,.feed-verified,.feed-analysis-primary,.profile-stats span,.profile-bio,.candidate-analysis-overview,.ranking-metrics,.ranking-position,.ranking-list-head,.activity-content,.activity-item,.activity-time,.activity-description,.saved-grid>article>div,.web-research-history article){color:#aeb3bb!important}.astragents-cloud-theme :is(.ranking-row,.feed-action-row,.results-section,.profile-header,.activity-item,.candidate-analysis-overview,.web-private-report section,.web-private-report details){border-color:#292e36!important}.astragents-cloud-theme :is(.result-card,.result-tile,.activity-card,.candidate-card,.candidate-analysis-card,.analysis-panel,.candidate-evidence-panel,.public-evidence-panel,.evidence-modal,.account-settings-modal){background:#111419!important;color:#f4f1eb!important;border-color:#292e36!important}.astragents-cloud-theme .community-availability-notice strong{color:#f4f1eb}.astragents-cloud-theme .community-availability-notice span{color:#a7aab0}.astragents-cloud-theme .contract-topbar .avatar-shell{flex:none;margin:0}.astragents-cloud-theme .contract-sidebar button:disabled{opacity:.5;cursor:not-allowed}
+@media(max-width:840px){.contract-sidebar button.contract-about-link,.contract-sidebar-about{display:none}}
+/* Live visual QA corrections: meaningful cutouts, readable CTA, single leader,
+   and a composed authentication form instead of legacy pale fields. */
+.astragents-cloud-theme .primary-button>span{color:inherit!important;font-family:inherit;letter-spacing:0;text-transform:none;font-size:14px}
+.astragents-cloud-theme .unified-profile-screen .feed-post{display:flex;flex-direction:column;padding:20px;margin:0 0 8px;gap:18px}.astragents-cloud-theme .unified-profile-screen .feed-post-body{padding:0;order:-1;margin:0}.astragents-cloud-theme .feed-object-head strong{font-size:23px}.astragents-cloud-theme .feed-result-copy h2{font-family:inherit;font-weight:500;font-size:16px;line-height:1.6;max-width:none}.astragents-cloud-theme .feed-action-row{padding:0;margin:14px 0 0}.astragents-cloud-theme .feed-analysis-primary strong,.astragents-cloud-theme .feed-analysis-primary span:first-child{color:#e8b978!important}.astragents-cloud-theme .feed-analysis-copy small{color:#aeb3bb!important}
+.astragents-cloud-theme .leader-podium{border-color:#292e36!important;min-height:0;padding:36px 20px;gap:24px}.astragents-cloud-theme .leader-podium:before{display:none}.astragents-cloud-theme .leader-podium:has(.podium-person:only-child){display:flex;justify-content:center;align-items:center}.astragents-cloud-theme .podium-person>strong{font-size:16px;color:#f4f1eb}.astragents-cloud-theme .podium-person>span{color:#b0b4bd;font-size:13px;font-family:inherit}.astragents-cloud-theme .podium-person .podium-rank{background:#e8b978;color:#17130d}.astragents-cloud-theme .ranking-footnote{font-size:13px}
+.astragents-cloud-theme .auth-production-screen .create-form{background:#111419!important;border:1px solid #292e36!important;border-radius:12px;padding:30px!important;width:min(100%,480px);margin-inline:auto}.astragents-cloud-theme .auth-production-screen .auth-card-panel{background:transparent!important}.astragents-cloud-theme .auth-production-screen .auth-card-panel>p{color:#b0b4bd!important}.astragents-cloud-theme .auth-production-screen .line-field{background:#14181e!important;border:1px solid #353b45!important;border-radius:7px;padding:10px 12px!important;margin:12px 0!important}.astragents-cloud-theme .auth-production-screen .line-field input{border:0!important;background:transparent!important;min-height:32px;padding:4px 0!important}.astragents-cloud-theme .auth-production-screen .auth-submit:disabled{background:#34363a!important;color:#b8bbc0!important}.astragents-cloud-theme .auth-production-screen .auth-switch-panel{background:transparent!important}.astragents-cloud-theme .auth-production-screen .auth-back{background:none!important}
+@media(max-width:600px){.astragents-cloud-theme .unified-profile-screen .feed-post{padding:14px}.astragents-cloud-theme .auth-production-screen .create-form{padding:24px!important;max-width:calc(100vw - 32px)}}
+/* Candidate dossier: interpretation is prose, not an oversized headline. */
+.astragents-cloud-theme .candidate-object-header{border-color:#292e36!important}.astragents-cloud-theme .candidate-object-heading p,.astragents-cloud-theme .candidate-object-heading p button,.astragents-cloud-theme .candidate-object-heading>span,.astragents-cloud-theme .back-button{color:#b0b4bd!important}.astragents-cloud-theme .candidate-hero{grid-template-columns:minmax(0,320px) minmax(0,1fr);align-items:start;gap:36px;border-color:#292e36}.astragents-cloud-theme .candidate-visual{max-width:320px;background:#0b0d10;border-radius:9px;overflow:hidden}.astragents-cloud-theme .candidate-summary{min-height:0;padding:0}.astragents-cloud-theme .candidate-summary h2{font-family:inherit;font-size:21px;line-height:1.48;letter-spacing:-.012em;font-weight:550;margin:14px 0 16px}.astragents-cloud-theme .candidate-summary>p,.astragents-cloud-theme .candidate-section-title p,.astragents-cloud-theme .candidate-analysis-overview small{color:#b0b4bd!important;font-family:inherit}.astragents-cloud-theme .candidate-summary-kicker,.astragents-cloud-theme .candidate-section-title span{color:#e8b978!important}.astragents-cloud-theme .candidate-evidence-preview{border-color:#292e36!important}.astragents-cloud-theme .candidate-missing-evidence{background:#1c2027!important;color:#b0b4bd!important;border:1px solid #292e36;padding:12px;border-radius:8px}.astragents-cloud-theme .image-strip{background:transparent!important;gap:10px!important;border:0!important}.astragents-cloud-theme .image-strip figure{background:#0b0d10!important;border:1px solid #292e36!important;overflow:hidden;border-radius:7px}.astragents-cloud-theme .image-strip figcaption{background:#111419!important;color:#e4e4e6!important;border:1px solid #353b45!important;font-size:11px;font-weight:600;font-family:inherit}
+@media(max-width:700px){.astragents-cloud-theme .candidate-hero{display:block}.astragents-cloud-theme .candidate-visual{margin:0 auto 22px;width:100%}.astragents-cloud-theme .candidate-summary h2{font-size:19px}.astragents-cloud-theme .candidate-main{padding-inline:16px!important}}
+/* Let navigation identify the page. Content begins immediately, not with a promotional header. */
+.astragents-cloud-theme .unified-profile-screen>main:is(.feed-main,.ranking-main,.activity-main,.saved-main,.research-main){padding-top:32px!important}.astragents-cloud-theme .feed-stream{margin-top:0!important}.astragents-cloud-theme .ranking-main .leader-podium{margin-top:0}.astragents-cloud-theme .candidate-section-title h2{margin:0 0 10px}.astragents-cloud-theme .candidate-missing-evidence strong{color:#e8b978!important}.astragents-cloud-theme .web-research-header h2{margin-top:0}.astragents-cloud-theme .web-report-result h2{margin-top:0}
+/* One compact mobile toolbar; navigation only opens on demand. */
+.contract-mobile-toggle,.contract-drawer-backdrop{display:none}
+@media(max-width:840px){
+ .contract-topbar{height:60px;padding:0 12px;gap:9px;z-index:60}.contract-mobile-toggle{display:grid;place-items:center;width:36px;height:40px;flex:0 0 36px;border:0;border-radius:7px;background:transparent;color:#e5e4e0;cursor:pointer}.contract-mobile-toggle:hover{background:#252a32}
+ .contract-topbar .contract-brand{width:auto;flex:none;gap:6px}.contract-topbar .contract-brand span{display:none}.contract-topbar .contract-brand .brand-logo{width:31px;height:27px}.contract-search{min-width:0;max-width:none}.contract-search input{font-size:14px;min-height:39px;padding:0 11px;border-radius:18px}.contract-search-results{min-width:min(270px,calc(100vw - 24px));left:auto;right:0;z-index:75}.contract-top-actions{gap:6px;margin-left:0}.contract-top-actions .contract-gold{min-height:38px;padding:0 12px;font-size:13px}.contract-desktop-research{display:none!important}.contract-account{display:block;width:36px;height:36px;flex:none}
+ .contract-sidebar{position:fixed;inset:60px auto 0 0;z-index:58;display:flex;flex-direction:column;align-items:stretch;width:min(290px,84vw);height:auto;max-height:calc(100dvh - 60px);overflow:auto;padding:18px 13px 22px;gap:3px;background:#111419;border-right:1px solid #303640;border-bottom:0;white-space:normal;transform:translateX(-103%);visibility:hidden;transition:transform .2s ease,visibility 0s linear .2s}.contract-sidebar.is-open{transform:translateX(0);visibility:visible;transition:transform .2s ease}.contract-sidebar button{width:100%;min-height:48px;font-size:15px;padding:8px 13px;flex:none}.contract-sidebar .contract-nav-label{display:block;margin:13px 13px 6px}.contract-sidebar button.contract-about-link{display:flex;margin-top:auto}.contract-sidebar-about{display:block}.contract-drawer-backdrop{display:block;position:fixed;inset:60px 0 0;z-index:57;border:0;background:rgba(0,0,0,.62);cursor:pointer}
+ .astragents-cloud-theme .unified-profile-screen{padding:60px 0 0!important;min-width:0}.astragents-cloud-theme .unified-profile-screen>main:is(.feed-main,.ranking-main,.activity-main,.saved-main,.research-main){padding-top:18px!important}.astragents-cloud-theme .unified-profile-screen>main{width:100%;max-width:100%;min-width:0;padding-inline:14px!important}.astragents-cloud-theme .web-research-workspace,.astragents-cloud-theme .web-private-report,.astragents-cloud-theme .web-job-info{min-width:0;max-width:100%}.astragents-cloud-theme .web-evidence-table-wrap{max-width:100%;overflow-x:auto}.astragents-cloud-theme .web-research-header{flex-wrap:wrap;gap:14px}.astragents-cloud-theme .web-research-actions{flex-wrap:wrap}.astragents-cloud-theme .web-research-actions input{min-width:0;max-width:100%}.astragents-cloud-theme .web-research-actions button{min-height:44px}.astragents-cloud-theme .feed-object-head strong{font-size:20px}.astragents-cloud-theme .feed-result-copy h2{font-size:15px}.astragents-cloud-theme .candidate-object-header{flex-wrap:wrap;gap:12px}.astragents-cloud-theme .candidate-object-heading h1{font-size:clamp(26px,7vw,40px);overflow-wrap:anywhere}.astragents-cloud-theme .candidate-summary h2{font-size:19px}
+}
+@media(max-width:360px){.contract-topbar{gap:6px;padding-inline:8px}.contract-topbar .contract-brand .brand-logo{width:25px}.contract-mobile-toggle{width:32px;flex-basis:32px}.contract-search input{font-size:12px}.contract-top-actions .contract-gold{padding-inline:9px}}
+
+/* Public feed: one square, packet-bound science image; the full triplet
+   stays in the evidence dossier. Stack on narrow screens, not horizontally. */
+.astragents-cloud-theme .unified-profile-screen .feed-post:has(.feed-science-image){display:grid;grid-template-columns:minmax(0,36%) minmax(0,1fr);align-items:start;gap:20px;padding:18px}
+.astragents-cloud-theme .unified-profile-screen .feed-post:has(.feed-science-image) .feed-post-body{order:0;min-width:0;padding:0;margin:0}
+.astragents-cloud-theme .feed-science-image{position:relative;display:block;width:100%;aspect-ratio:1;min-width:0;overflow:hidden;padding:0;border:1px solid #292e36;border-radius:7px;background:#0b0d10;cursor:pointer;align-self:start}
+.astragents-cloud-theme .feed-science-image img{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.astragents-cloud-theme .feed-science-unavailable{display:flex;height:100%;align-items:center;justify-content:center;flex-direction:column;gap:8px;color:#aeb3bb}
+.astragents-cloud-theme .feed-post:has(.feed-science-image) .feed-object-meta{min-width:0;flex-wrap:wrap}
+.astragents-cloud-theme .feed-post:has(.feed-science-image) .feed-post-head{gap:8px;align-items:flex-start}
+.astragents-cloud-theme .feed-post:has(.feed-science-image) .feed-object-head strong{font-size:18px;overflow-wrap:anywhere}
+.astragents-cloud-theme .feed-post:has(.feed-science-image) .feed-result-copy h2{font-size:15px;line-height:1.55}
+@media(max-width:600px){.astragents-cloud-theme .unified-profile-screen .feed-post:has(.feed-science-image){grid-template-columns:minmax(0,1fr);gap:14px;padding:14px}.astragents-cloud-theme .feed-science-image{max-width:100%;aspect-ratio:1}.astragents-cloud-theme .feed-post:has(.feed-science-image) .feed-post-body{order:0}}
+
+.astragents-cloud-theme .feed-image-open{position:absolute;inset:0;padding:0;display:block;border:0;background:#0b0d10;width:100%;height:100%;cursor:pointer}
+.astragents-cloud-theme .feed-image-toggle{position:absolute;z-index:2;right:8px;bottom:8px;border:1px solid #5b626b;border-radius:5px;padding:6px 9px;font-size:11px;color:#ededed;background:#12161bef;cursor:pointer}
+.astragents-cloud-theme .feed-image-toggle:hover,.astragents-cloud-theme .feed-image-toggle:focus-visible{border-color:#e8b978;color:#e8b978}
+
+/* Account and passwordless onboarding */
+.contract-account-wrap{position:relative;flex:none}
+.contract-account-menu{position:absolute;right:0;top:calc(100% + 12px);width:min(250px,calc(100vw - 24px));padding:7px;background:#15181e;border:1px solid #303640;border-radius:12px;box-shadow:0 12px 36px #0009;z-index:90}
+.contract-account-identity{display:grid;gap:4px;padding:12px 13px 14px;border-bottom:1px solid #303640;margin-bottom:5px;overflow-wrap:anywhere}
+.contract-account-identity strong{font-size:15px;color:#f4f1eb}.contract-account-identity span{font-size:13px;color:#a7aab0}
+.contract-account-menu button{width:100%;display:flex;align-items:center;justify-content:space-between;text-align:left;background:none;border:0;border-radius:6px;color:#e8e8e8;padding:12px;font-size:14px;cursor:pointer;min-height:44px}
+.contract-account-menu button:hover,.contract-account-menu button:focus-visible{background:#282d35}.contract-account-menu .contract-logout{color:#f4ca8b;border-top:1px solid #303640;border-radius:0;margin-top:4px}.contract-account-menu p{font-size:13px;color:#ffacac;padding:0 12px}
+.astragents-cloud-theme .auth-production-screen .create-form{max-width:420px!important;background:transparent!important;border:0!important;box-shadow:none!important;padding:24px!important}
+.astragents-cloud-theme .auth-production-screen .auth-card-panel>h1{font-size:clamp(27px,5vw,34px)!important;line-height:1.15;color:#f4f1eb!important;letter-spacing:-.04em}
+.astragents-cloud-theme .auth-production-screen .auth-card-panel>p{font-size:14px;margin:12px 0 26px!important;color:#aeb3bb!important;overflow-wrap:anywhere}
+.astragents-cloud-theme .auth-production-screen .auth-provider{width:100%;min-height:49px;display:flex;gap:10px;justify-content:center;align-items:center;background:#15181e;border:1px solid #363b43;border-radius:8px;color:#f1f1f1;font-size:14px;font-weight:600;margin:10px 0;cursor:pointer}
+.astragents-cloud-theme .auth-production-screen .auth-provider:hover:not(:disabled){background:#23272e;border-color:#777e87}
+.astragents-cloud-theme .auth-production-screen .auth-provider:disabled{opacity:.55;cursor:wait}
+.auth-divider{display:flex;gap:14px;align-items:center;color:#9198a2;font-size:13px;margin:20px 0}.auth-divider:before,.auth-divider:after{content:"";flex:1;height:1px;background:#303640}
+.astragents-cloud-theme .auth-production-screen .line-field:focus-within{border-color:#e8b978!important;outline:1px solid #e8b978}
+.astragents-cloud-theme .auth-production-screen .auth-submit{min-height:49px;border-radius:8px!important;background:#e8b978!important;color:#141414!important;font-weight:650}
+.astragents-cloud-theme .auth-production-screen .auth-switch-panel{padding:0!important;margin:24px 0 0!important;justify-content:flex-start!important;border:0!important}
+.auth-code-actions{display:flex;justify-content:space-between;gap:12px;margin-top:16px}.auth-code-actions button{min-height:40px;color:#e8b978;background:none;border:0;cursor:pointer;padding:4px 0;font-size:13px}.auth-code-actions button:disabled{opacity:.5}
+.astragents-cloud-theme .auth-production-screen .auth-notice{font-size:13px!important;margin:14px 0!important}
+.astragents-cloud-theme .auth-production-screen .auth-profile-form .auth-profile-fields{margin-top:22px}
+@media(max-width:520px){.contract-account-wrap{display:block}.astragents-cloud-theme .auth-production-screen .create-main{padding:24px 16px 48px;min-height:calc(100dvh - 60px)}.astragents-cloud-theme .auth-production-screen .create-form{padding:12px!important;width:100%;max-width:390px!important}}
+
+/* Explicit account actions and a compact, grouped settings interface */
+.auth-mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#14181e;padding:4px;border:1px solid #303640;border-radius:10px;margin:0 0 28px}
+.auth-mode-switch button{min-height:42px;border:0;border-radius:7px;background:transparent;font-size:14px;font-weight:650;color:#aeb3bb;cursor:pointer}
+.auth-mode-switch button[aria-pressed=true]{background:#2b3038;color:#f4f1eb;box-shadow:0 1px 4px #0005}
+.auth-mode-switch button:disabled{opacity:.55}.auth-mode-note{font-size:14px!important;margin:24px 0 0!important;color:#aeb3bb!important;text-align:center!important}
+.auth-mode-note button{background:none;border:0;color:#e8b978;font:inherit;font-weight:650;cursor:pointer;padding:5px 4px}
+.auth-step-label{display:block;font-size:12px;color:#e8b978;margin-bottom:12px;font-weight:650}
+.astragents-cloud-theme .account-settings-modal{width:min(850px,calc(100vw - 40px));border-radius:16px!important;border:1px solid #303640!important}
+.astragents-cloud-theme .account-settings-modal .settings-layout{grid-template-columns:220px minmax(0,1fr);min-height:min(520px,calc(100dvh - 48px));max-height:calc(100dvh - 48px)}
+.astragents-cloud-theme .account-settings-modal .settings-sidebar{background:#0f1216;border-color:#292e36;padding:22px 14px}
+.astragents-cloud-theme .settings-sidebar-title{font:650 20px/1.2 inherit;color:#f4f1eb;margin:0 10px 22px}
+.astragents-cloud-theme .settings-sidebar-close{display:none}.astragents-cloud-theme .settings-sidebar-item{font-family:inherit;font-size:14px;min-height:46px;border-radius:7px;color:#aeb3bb}
+.astragents-cloud-theme .settings-sidebar-item:hover,.astragents-cloud-theme .settings-sidebar-item.is-active{background:#242932;color:#f4f1eb}.astragents-cloud-theme .settings-sidebar-item.is-active{color:#e8b978}
+.astragents-cloud-theme .settings-nav-danger{margin-top:20px;color:#eaa0a0}
+.astragents-cloud-theme .account-settings-modal .settings-header{padding:0 24px;min-height:70px;border-color:#292e36;justify-content:space-between;gap:12px}
+.astragents-cloud-theme .settings-header h2{font-family:inherit;font-size:21px;color:#f4f1eb;letter-spacing:-.03em}.astragents-cloud-theme .settings-header-close{display:grid;color:#aeb3bb}.astragents-cloud-theme .settings-back{color:#aeb3bb}.astragents-cloud-theme .settings-header-close:hover,.astragents-cloud-theme .settings-back:hover{background:#282d35;color:#fff}
+.astragents-cloud-theme .account-settings-modal .settings-scroll-region{padding:24px 28px 32px;scrollbar-color:#343b44 transparent}
+.settings-account-summary{display:flex;align-items:center;gap:13px;padding:0 0 20px;border-bottom:1px solid #292e36;margin-bottom:22px}.settings-account-summary div:last-child{display:grid;gap:4px;min-width:0;overflow-wrap:anywhere}.settings-account-summary strong{font-size:17px;color:#f4f1eb}.settings-account-summary span{color:#aeb3bb;font-size:13px}
+.settings-group-label{font-size:12px;font-weight:650;color:#aeb3bb;margin:24px 0 8px}
+.astragents-cloud-theme .settings-row-list{border:0!important;background:transparent!important}.astragents-cloud-theme .settings-row{padding:12px 10px;border:0!important;border-bottom:1px solid #292e36!important;border-radius:0!important;color:#aeb3bb;background:transparent!important;min-height:66px}
+.astragents-cloud-theme .settings-row:hover{background:#1e232a!important}.astragents-cloud-theme .settings-row-icon{background:transparent!important;color:#e8b978!important}.astragents-cloud-theme .settings-row-copy strong{color:#f4f1eb;font-size:15px}.astragents-cloud-theme .settings-row-copy small{color:#aeb3bb;font-size:13px}.astragents-cloud-theme .settings-row.is-danger .settings-row-copy strong,.astragents-cloud-theme .settings-row.is-danger .settings-row-icon{color:#ef999b!important}
+.settings-logout-row{display:flex;justify-content:space-between;align-items:center;width:100%;padding:13px 10px;min-height:48px;background:transparent;border:0;border-bottom:1px solid #292e36;color:#e8b978;font-weight:650;text-align:left;cursor:pointer}.settings-logout-row:hover{background:#1e232a}
+.astragents-cloud-theme .settings-section-heading h3,.astragents-cloud-theme .settings-detail-intro h3,.astragents-cloud-theme .cloud-account-confirm strong{color:#f4f1eb}.astragents-cloud-theme .settings-section-heading p,.astragents-cloud-theme .settings-intro,.astragents-cloud-theme .cloud-account-confirm p,.astragents-cloud-theme .settings-danger-panel p{color:#aeb3bb!important}.astragents-cloud-theme .settings-detail-card{border-color:#292e36!important}
+.astragents-cloud-theme .cloud-account-confirm,.astragents-cloud-theme .settings-danger-panel{background:#171b21!important;border-color:#3a414b!important;color:#f4f1eb!important}
+.astragents-cloud-theme .settings-danger-confirmation span{color:#aeb3bb}
+@media(max-width:720px){.astragents-cloud-theme .account-settings-modal{width:100%;max-width:none;border-radius:16px 16px 0 0!important;max-height:100dvh}.astragents-cloud-theme .account-settings-modal .settings-layout{grid-template-columns:1fr;min-height:0;max-height:calc(100dvh - 20px)}.astragents-cloud-theme .account-settings-modal .settings-sidebar{display:none}.astragents-cloud-theme .account-settings-modal .settings-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;padding:0 12px;gap:6px}.astragents-cloud-theme .account-settings-modal .settings-header h2{font-size:19px}.astragents-cloud-theme .settings-header-spacer{display:block}.astragents-cloud-theme .settings-back{display:grid}.astragents-cloud-theme .account-settings-modal .settings-scroll-region{padding:22px 18px 28px}.astragents-cloud-theme .settings-section-heading{grid-template-columns:1fr;gap:10px}.astragents-cloud-theme .settings-section-heading>button{justify-self:start}}
+
+/* UX audit: input, contrast and responsive navigation */
+.astragents-cloud-theme .auth-production-screen .auth-otp-hint{margin:10px 0 0;color:#aeb3bb;font-size:13px}
+.astragents-cloud-theme .auth-production-screen .line-field input{font-size:16px}
+.astragents-cloud-theme .auth-production-screen .auth-submit:disabled{opacity:1;color:#b0b4bd!important;background:#292e36!important}
+.astragents-cloud-theme .auth-production-screen .auth-code-actions button:disabled{color:#9da3af;opacity:1}
+.astragents-cloud-theme .contract-search-results:focus-within{outline:1px solid #e8b978}
+@media(max-width:520px){.contract-landing-head{flex-wrap:wrap;gap:12px;padding:18px}.contract-landing-head>div:last-child{gap:6px}.contract-landing-head .contract-outline,.contract-landing-head .contract-gold{min-height:42px;padding:0 10px;font-size:12px}.contract-hero h1{font-size:clamp(42px,13vw,60px)}.contract-hero{padding-top:64px}.astragents-cloud-theme .auth-production-screen .auth-card-panel>p{font-size:15px}.astragents-cloud-theme .auth-production-screen .auth-mode-switch button{min-height:44px}}
+.astragents-cloud-theme .candidate-missing-evidence ul{margin:8px 0;padding-left:20px;color:#d0d3d8;line-height:1.55}
+.astragents-cloud-theme .candidate-missing-evidence details{margin-top:8px;color:#aeb3bb;font-size:12px;overflow-wrap:anywhere}
+
+/* v61: readable research states and narrow navigation. */
+.astragents-cloud-theme .web-current-research{background:#171b21;border-color:#353b45;color:#f4f1eb}
+.astragents-cloud-theme .web-research-retry,.astragents-cloud-theme .web-research-missing{background:#1c2027;color:#f4f1eb;border:1px solid #353b45}
+.astragents-cloud-theme .web-research-cost,.astragents-cloud-theme .web-current-cancel{border-color:#353b45}
+.astragents-cloud-theme :is(.web-research-cost p,.web-research-cost details,.web-research-last-check,.web-current-meta,.web-job-terminal-note,.web-research-job-date){color:#b0b4bd}
+.astragents-cloud-theme .web-current-phase{color:#8ac7b0}
+.astragents-cloud-theme .feed-image-toggle{min-height:44px;min-width:44px;font-size:12px}
+.astragents-cloud-theme .web-research-workspace :is(.primary-button,.secondary-button){min-height:44px}
+.astragents-cloud-theme .web-research-history li{min-width:0;overflow-wrap:anywhere}
+@media(max-width:840px){
+ .contract-search-results{position:fixed;inset:60px 12px auto;width:auto;min-width:0;max-height:55dvh}
+ .contract-mobile-toggle,.contract-account{min-height:44px}
+ .contract-top-actions .contract-gold{min-height:44px}
+ .contract-search input{font-size:16px}
+}
+@media(max-width:760px){
+ .astragents-cloud-theme .account-settings-modal .settings-layout{grid-template-columns:1fr;min-height:0;max-height:100dvh}
+ .astragents-cloud-theme .account-settings-modal .settings-panel{min-height:0;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr)}
+ .astragents-cloud-theme .account-settings-modal .settings-header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;padding:0 12px;gap:6px}
+ .astragents-cloud-theme .account-settings-modal .settings-scroll-region{min-height:0;max-height:none;height:auto;padding:22px 18px 28px}
+}
+@media(max-width:480px){
+ .astragents-cloud-theme .web-research-header,.astragents-cloud-theme .web-research-history li{align-items:flex-start;flex-wrap:wrap}
+ .astragents-cloud-theme .web-research-history li>button{width:100%}
+ .astragents-cloud-theme .web-research-actions input{width:100%;flex:1 1 100%}
+ .astragents-cloud-theme .web-research-actions button{flex:1 1 auto}
+ .astragents-cloud-theme .feed-post-head{flex-wrap:wrap}
+}
+
+/* API credentials live only in Settings → Research funding. */
+.astragents-cloud-theme .settings-funding{display:grid;gap:24px;color:#f4f1eb}
+.astragents-cloud-theme .settings-funding h3{margin:0 0 6px;font-size:16px;font-weight:650}
+.astragents-cloud-theme .settings-funding p{margin:0;color:#aeb3bb;font-size:14px;line-height:1.55}
+.astragents-cloud-theme .settings-funding-credit{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:0 0 22px;border-bottom:1px solid #303640}
+.astragents-cloud-theme .settings-funding-balance{display:grid;gap:2px;justify-items:end;flex:none}
+.astragents-cloud-theme .settings-funding-balance strong{font-size:30px;color:#e8b978;font-weight:650;line-height:1}
+.astragents-cloud-theme .settings-funding-balance span{color:#aeb3bb;font-size:12px}
+.astragents-cloud-theme .settings-funding-key{display:grid;gap:15px}
+.astragents-cloud-theme .settings-funding-key-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.astragents-cloud-theme .settings-key-status{font-size:12px;line-height:1.4;flex:none;border:1px solid #404750;color:#b7bdc6;background:#20252c;padding:5px 9px;border-radius:6px}
+.astragents-cloud-theme .settings-key-status.connected{color:#a5d9c6;border-color:#345949;background:#1b3029}
+.astragents-cloud-theme .settings-funding-form{display:grid;gap:8px}
+.astragents-cloud-theme .settings-funding-form label{font-size:14px;color:#e6e9ec}
+.astragents-cloud-theme .settings-funding-form input{width:100%;min-height:46px;border:1px solid #3e4650;border-radius:8px;padding:0 12px;font-size:16px;min-width:0}
+.astragents-cloud-theme .settings-funding-form-actions{display:flex;align-items:center;flex-wrap:wrap;gap:12px;margin-top:7px}
+.astragents-cloud-theme .settings-funding-form-actions a{font-size:14px;color:#e8b978;text-decoration:none;padding:10px 0}
+.astragents-cloud-theme .settings-funding-form-actions a:hover{text-decoration:underline}
+.astragents-cloud-theme .settings-funding-form-actions .primary-button,.astragents-cloud-theme .settings-funding-form-actions .secondary-button,.astragents-cloud-theme .settings-key-remove{min-height:44px;border-radius:8px;padding:10px 17px}
+.astragents-cloud-theme .settings-key-remove{background:transparent;color:#ef999b;font-weight:600;border:1px solid #704349;cursor:pointer}
+.astragents-cloud-theme .settings-key-remove:hover:not(:disabled){background:#392128}
+.astragents-cloud-theme .settings-funding-privacy{border-top:1px solid #303640;padding-top:16px;font-size:13px!important}
+.astragents-cloud-theme .settings-funding-error{color:#ef999b;font-size:14px;line-height:1.5}
+.astragents-cloud-theme .settings-funding-notice{color:#a5d9c6!important}
+@media(max-width:480px){.astragents-cloud-theme .settings-funding-key-heading{flex-wrap:wrap}.astragents-cloud-theme .settings-funding-form-actions .primary-button{width:100%}}
+
+.astragents-cloud-theme .settings-funding-policy{border-bottom:1px solid #303640;padding:0 0 16px;margin:0}
+.astragents-cloud-theme .settings-funding-policy summary{cursor:pointer;font-size:14px;font-weight:600;line-height:1.6;padding:8px 0}
+.astragents-cloud-theme .settings-funding-policy div{padding:4px 0 0}
+.astragents-cloud-theme .settings-funding-policy p{font-size:13px;line-height:1.5;margin:0 0 10px}
+
+/* Single crisp avatar treatment throughout the dark interface. */
+.astragents-cloud-theme .avatar-shell{box-sizing:border-box;padding:0!important;flex-shrink:0;box-shadow:0 0 0 1px rgba(255,255,255,.12)!important;background:transparent}
+.astragents-cloud-theme .avatar-shell.is-active::after{background:#111419}
+.astragents-cloud-theme .contract-account{display:grid;place-items:center;width:44px;min-height:44px;padding:0!important;border-radius:50%}
+.astragents-cloud-theme .contract-account:focus-visible{outline:2px solid #e8b978;outline-offset:2px}
+.astragents-cloud-theme .palette-choice{display:grid;place-items:center;overflow:visible;border:0;background:transparent;box-shadow:none;padding:0}
+.astragents-cloud-theme .palette-choice.selected{outline:2px solid #e8b978;outline-offset:3px;box-shadow:none;transform:none}
+.astragents-cloud-theme .palette-choice .avatar-shell{pointer-events:none}
+@media(prefers-reduced-motion:reduce){.avatar-shell.is-active::before{animation:none}}
+
+/* Profile results: readable empty state, no simulated result tiles. */
+.astragents-cloud-theme .results-tab{color:#aeb3bb;border-top-color:#aeb3bb}
+.astragents-cloud-theme .results-empty-guided{padding:24px 0 12px}
+.astragents-cloud-theme .results-empty-guided h2{color:#f4f1eb;font-size:16px}
+.astragents-cloud-theme .results-empty-guided p{color:#aeb3bb;font-size:14px}
+.astragents-cloud-theme .results-empty-action{min-height:44px;color:#e8b978;font-size:14px}
+.astragents-cloud-theme .result-image-unavailable{background:#1c2128;color:#aeb3bb}
+
+
+.astragents-cloud-theme .web-publication-list{margin:0 0 18px}
+.astragents-cloud-theme .web-publication-author-avatar{flex:none;width:26px;height:26px;border-radius:50%;display:block}
+.astragents-cloud-theme .web-publication-list .feed-analysis-primary a{color:#aeb3bb;text-decoration:none}
+.astragents-cloud-theme .web-publication-list .feed-analysis-primary a:hover{text-decoration:underline}
+.astragents-cloud-theme .web-publication-checks{margin-top:16px;padding-top:12px;border-top:1px solid #292e36}
+.astragents-cloud-theme .web-publication-checks h4{margin:0 0 7px;font-size:14px}
+.astragents-cloud-theme .web-publication-checks ul{list-style:none;padding:0;margin:0}
+.astragents-cloud-theme .web-publication-checks li{display:flex;justify-content:space-between;gap:10px;padding:7px 0;font-size:13px;color:#aeb3bb}
+
+/* Object review: one visual group, concise conclusion, progressive disclosure. */
+.astragents-cloud-theme .candidate-hero.object-overview{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;margin-top:22px}
+.astragents-cloud-theme .object-overview .candidate-summary{grid-row:1}
+.astragents-cloud-theme .object-overview .candidate-summary h2{font-size:clamp(19px,2.1vw,26px);line-height:1.4;margin:8px 0 12px}
+.astragents-cloud-theme .object-overview .candidate-visual{max-width:680px;width:100%;background:transparent;border:0;margin:0;overflow:visible}
+.astragents-cloud-theme .object-overview .image-strip{margin:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.astragents-cloud-theme .object-overview .image-strip figure{aspect-ratio:1}
+.astragents-cloud-theme .object-observation-date{margin-top:12px!important;font-size:13px!important}
+.astragents-cloud-theme .object-source-section{margin-top:22px}
+.astragents-cloud-theme .candidate-evidence-preview{margin-top:32px}
+.astragents-cloud-theme .object-expanded{grid-column:1/-1;margin-top:0;padding-top:16px}
+.astragents-cloud-theme .object-section-heading{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+.astragents-cloud-theme .object-section-heading h3{font-size:16px;margin:0;font-weight:600}
+.astragents-cloud-theme .object-section-heading small,.astragents-cloud-theme .object-lightcurve small{font-size:12px;color:#aeb3bb}
+.astragents-cloud-theme .object-triplet{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 20px}
+.astragents-cloud-theme .object-triplet figure{min-width:0;margin:0}
+.astragents-cloud-theme .object-triplet :is(img,.feed-science-unavailable){width:100%;aspect-ratio:1;object-fit:contain;image-rendering:pixelated;border-radius:5px;background:#090b0e;display:block}
+.astragents-cloud-theme .object-triplet figcaption{font-size:11px;color:#b0b4bd;margin-top:5px;text-align:center}
+.astragents-cloud-theme .object-findings li{display:list-item;padding:3px 0;margin-left:18px;list-style:disc;color:inherit}
+.astragents-cloud-theme .object-curve{width:100%;max-width:100%;height:auto;display:block}
+.astragents-cloud-theme .object-curve text{font:11px system-ui;fill:#b0b4bd}
+.astragents-cloud-theme .object-band-filter{display:flex;gap:4px}
+.astragents-cloud-theme .object-band-filter button{font:inherit;border:1px solid #353b45;border-radius:5px;background:transparent;color:#b0b4bd;padding:6px 10px;cursor:pointer}
+.astragents-cloud-theme .object-band-filter button[aria-pressed=true]{color:#f4f1eb;background:#30353c}
+.astragents-cloud-theme .object-source-link{display:inline-block;color:#e8b978;font-size:13px;margin:12px 0;text-decoration:none}
+.astragents-cloud-theme .object-more{border-top:1px solid #292e36;margin-top:12px;padding-top:12px;color:#b0b4bd;font-size:13px}
+.astragents-cloud-theme .object-more summary,.astragents-cloud-theme .candidate-missing-evidence summary{cursor:pointer;color:#e4e4e6;font-weight:550}
+@media(max-width:700px){.astragents-cloud-theme .candidate-hero.object-overview{display:grid;gap:16px}.astragents-cloud-theme .object-overview .candidate-summary{padding:0}.astragents-cloud-theme .object-expanded{grid-column:1/-1}.astragents-cloud-theme .object-triplet{gap:5px}}
+/* In the open report the three observation planes replace the preview. */
+.astragents-cloud-theme .unified-profile-screen .feed-post.object-open{grid-template-columns:minmax(0,1fr)}
+.astragents-cloud-theme .feed-post.object-open .feed-science-image{display:none}
+.astragents-cloud-theme .unified-profile-screen .feed-post:has(.feed-science-image):not(.object-open){grid-template-columns:minmax(120px,24%) minmax(0,1fr);gap:18px}
+@media(max-width:600px){.astragents-cloud-theme .unified-profile-screen .feed-post:has(.feed-science-image):not(.object-open){grid-template-columns:minmax(88px,30%) minmax(0,1fr);gap:12px}.astragents-cloud-theme .feed-image-toggle{font-size:10px!important;padding:4px 6px!important}.astragents-cloud-theme .feed-post:has(.feed-science-image) .feed-object-head strong{font-size:16px}}
+
+.web-publication-list .feed-post[id]{scroll-margin-top:78px}
+
+.startup-loading{min-height:100dvh;display:grid;place-items:center;background:#090b0e;color:#e4e4e6;font:500 15px system-ui,sans-serif}

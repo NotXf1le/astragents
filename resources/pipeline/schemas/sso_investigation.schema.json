@@ -1,0 +1,850 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/sso_investigation.schema.json",
+  "oneOf": [
+    {
+      "$ref": "#/$defs/binding"
+    },
+    {
+      "$ref": "#/$defs/manifest"
+    },
+    {
+      "$ref": "#/$defs/build_result"
+    },
+    {
+      "$ref": "#/$defs/verification_result"
+    },
+    {
+      "$ref": "#/$defs/knowledge_boundary"
+    }
+  ],
+  "$defs": {
+    "hash": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "uuid": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "packet_id": {
+      "type": "string",
+      "pattern": "^agpkt_[a-f0-9]{16}$"
+    },
+    "candid": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "conclusion": {
+      "enum": [
+        "COMPATIBLE",
+        "AMBIGUOUS",
+        "CONFLICTED",
+        "NO_ELIGIBLE_MATCH",
+        "INDETERMINATE"
+      ]
+    },
+    "diagnostic": {
+      "enum": [
+        "COMPATIBLE",
+        "AMBIGUOUS",
+        "CONFLICTED",
+        "NO_ELIGIBLE_MATCH",
+        "NONE"
+      ]
+    },
+    "canonical_identity": {
+      "type": "string",
+      "pattern": "^mpc_number:(0|[1-9][0-9]*)$"
+    },
+    "binding": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "mode",
+        "packet_id",
+        "packet_sha256",
+        "trigger_candid",
+        "trigger_jd",
+        "object_fingerprint",
+        "session_id",
+        "decision_attempt_id",
+        "provider_contract_sha256",
+        "matcher_policy_sha256",
+        "created_at_utc"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "live-decision-binding-v2"
+        },
+        "mode": {
+          "const": "live"
+        },
+        "packet_id": {
+          "$ref": "#/$defs/packet_id"
+        },
+        "packet_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "trigger_candid": {
+          "$ref": "#/$defs/candid"
+        },
+        "session_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "decision_attempt_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "provider_contract_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "matcher_policy_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "created_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "trigger_jd": {
+          "type": "number"
+        },
+        "object_fingerprint": {
+          "$ref": "#/$defs/hash"
+        }
+      },
+      "additionalProperties": false
+    },
+    "file": {
+      "type": "object",
+      "required": [
+        "path",
+        "media_type",
+        "bytes",
+        "sha256"
+      ],
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "media_type": {
+          "enum": [
+            "application/json",
+            "application/octet-stream",
+            "text/plain"
+          ]
+        },
+        "bytes": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "sha256": {
+          "$ref": "#/$defs/hash"
+        }
+      },
+      "additionalProperties": false
+    },
+    "manifest": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "decision_attempt_id",
+        "base_packet_id",
+        "base_packet_sha256",
+        "decision_binding_sha256",
+        "association_epoch_index_sha256",
+        "provider_contract_version",
+        "provider_adapter_version",
+        "parser_version",
+        "matcher_version",
+        "uncertainty_policy_version",
+        "threshold_policy_version",
+        "matcher_policy_sha256",
+        "source_manifest_sha256",
+        "created_at_utc",
+        "finalized_at_utc",
+        "files"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "sso-investigation-evidence-v1"
+        },
+        "decision_attempt_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "base_packet_id": {
+          "$ref": "#/$defs/packet_id"
+        },
+        "base_packet_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "decision_binding_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "association_epoch_index_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "provider_contract_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "provider_adapter_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "parser_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "matcher_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "uncertainty_policy_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "threshold_policy_version": {
+          "type": "string",
+          "minLength": 1
+        },
+        "matcher_policy_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "source_manifest_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "created_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "finalized_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/file"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "build_result": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "decision_attempt_id",
+        "base_packet_id",
+        "artifact_file",
+        "artifact_sha256",
+        "conclusion",
+        "diagnostic_conclusion"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "sso-investigation-build-result-v1"
+        },
+        "decision_attempt_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "base_packet_id": {
+          "$ref": "#/$defs/packet_id"
+        },
+        "artifact_file": {
+          "type": "string",
+          "pattern": "^sso-investigation-agpkt_[a-f0-9]{16}-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\\.zip$"
+        },
+        "artifact_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "conclusion": {
+          "$ref": "#/$defs/conclusion"
+        },
+        "diagnostic_conclusion": {
+          "$ref": "#/$defs/diagnostic"
+        }
+      },
+      "additionalProperties": false
+    },
+    "corroboration": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "policy_version",
+        "decision_eligibility",
+        "state",
+        "trigger_candid",
+        "ztf_embedded_canonical_identity",
+        "skybot_compatible_canonical_identity",
+        "compatible_trigger_identity_count",
+        "query_state",
+        "response_completeness",
+        "reason_codes"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "sso-trigger-identity-corroboration-v1"
+        },
+        "policy_version": {
+          "const": "sso-known-object-association-v1"
+        },
+        "decision_eligibility": {
+          "const": "scientist_tool_only"
+        },
+        "state": {
+          "enum": [
+            "CORROBORATED",
+            "AMBIGUOUS",
+            "CONFLICTED",
+            "INDETERMINATE"
+          ]
+        },
+        "trigger_candid": {
+          "$ref": "#/$defs/candid"
+        },
+        "ztf_embedded_canonical_identity": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/canonical_identity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "skybot_compatible_canonical_identity": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/canonical_identity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "compatible_trigger_identity_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "query_state": {
+          "enum": [
+            "COMPLETE",
+            "INCOMPLETE",
+            "UNAVAILABLE",
+            null
+          ]
+        },
+        "response_completeness": {
+          "enum": [
+            "complete",
+            "partial",
+            "unknown",
+            null
+          ]
+        },
+        "reason_codes": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 1,
+          "items": {
+            "enum": [
+              "ZTF_SKYBOT_TRIGGER_IDENTITY_MATCH",
+              "ZTF_SKYBOT_TRIGGER_IDENTITY_MISMATCH",
+              "MULTIPLE_COMPATIBLE_TRIGGER_IDENTITIES",
+              "NO_COMPATIBLE_TRIGGER_IDENTITY",
+              "TRIGGER_QUERY_NOT_COMPLETE",
+              "TRIGGER_ALERT_UNREADABLE",
+              "TRIGGER_ALERT_NOT_UNIQUE",
+              "TRIGGER_CANDIDATE_UNAVAILABLE",
+              "ZTF_EMBEDDED_SSO_IDENTITY_UNAVAILABLE",
+              "ZTF_EMBEDDED_SSO_IDENTITY_UNSUPPORTED"
+            ]
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "query_selection": {
+      "type": "object",
+      "required": [
+        "strategy_version",
+        "trigger_candid",
+        "planned_query_candids",
+        "selected_query_candids",
+        "resolved_compatible_trigger_identity_found",
+        "stop_reason",
+        "full_queryable_epoch_count",
+        "unselected_queryable_epoch_count"
+      ],
+      "properties": {
+        "strategy_version": {
+          "const": "sso-trigger-first-evidence-stability-v2"
+        },
+        "trigger_candid": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/candid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "planned_query_candids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/candid"
+          }
+        },
+        "selected_query_candids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/candid"
+          }
+        },
+        "resolved_compatible_trigger_identity_found": {
+          "type": "boolean"
+        },
+        "stop_reason": {
+          "enum": [
+            "TRIGGER_NOT_QUERYABLE",
+            "TRIGGER_QUERY_NOT_COMPLETE",
+            "NO_RESOLVED_COMPATIBLE_TRIGGER_IDENTITY",
+            "NO_INDEPENDENT_CONFIRMATION_AVAILABLE",
+            "CONFIRMATION_QUERY_NOT_COMPLETE",
+            "IDENTITY_STABLE_AFTER_INDEPENDENT_CONFIRMATION",
+            "IDENTITY_CONFLICT_DETECTED",
+            "QUERYABLE_EPOCHS_EXHAUSTED",
+            "MORE_CONFIRMATION_REQUIRED"
+          ]
+        },
+        "full_queryable_epoch_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unselected_queryable_epoch_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "decision_counts": {
+      "type": "object",
+      "required": [
+        "association_eligible_epochs",
+        "planned_query_epochs",
+        "queried_epochs",
+        "complete_queries",
+        "empty_queries",
+        "candidates_returned",
+        "identities_evaluated"
+      ],
+      "properties": {
+        "association_eligible_epochs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "planned_query_epochs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "queried_epochs": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "complete_queries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "empty_queries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "candidates_returned": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "identities_evaluated": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "decision_summary": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "decision_attempt_id",
+        "base_packet_id",
+        "trigger_candid",
+        "decision_eligibility",
+        "conclusion",
+        "diagnostic_conclusion",
+        "query_scope",
+        "catalog_domain",
+        "physical_track_completeness",
+        "provider_snapshot_guarantee",
+        "counts",
+        "query_selection",
+        "required_query_set_sha256",
+        "provider_state_fence",
+        "accuracy_claims_allowed",
+        "automatic_external_action"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "sso-investigation-summary-v1"
+        },
+        "decision_attempt_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "base_packet_id": {
+          "$ref": "#/$defs/packet_id"
+        },
+        "trigger_candid": {
+          "$ref": "#/$defs/candid"
+        },
+        "decision_eligibility": {
+          "const": "scientist_tool_only"
+        },
+        "conclusion": {
+          "$ref": "#/$defs/conclusion"
+        },
+        "diagnostic_conclusion": {
+          "$ref": "#/$defs/diagnostic"
+        },
+        "query_scope": {
+          "enum": [
+            "complete",
+            "partial",
+            "unavailable"
+          ]
+        },
+        "catalog_domain": {
+          "const": "skybot_known_natural_sso"
+        },
+        "physical_track_completeness": {
+          "const": "not_established"
+        },
+        "provider_snapshot_guarantee": {
+          "const": false
+        },
+        "counts": {
+          "$ref": "#/$defs/decision_counts"
+        },
+        "query_selection": {
+          "$ref": "#/$defs/query_selection"
+        },
+        "required_query_set_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "provider_state_fence": {
+          "enum": [
+            "compatible",
+            "contract_guaranteed",
+            "changed",
+            "unavailable",
+            "unverified"
+          ]
+        },
+        "accuracy_claims_allowed": {
+          "const": false
+        },
+        "automatic_external_action": {
+          "const": false
+        }
+      },
+      "additionalProperties": false
+    },
+    "knowledge_boundary": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "catalog_state_mode",
+        "observation_evidence_cutoff_jd",
+        "decision_attempt_created_at_utc",
+        "query_started_at_utc",
+        "query_completed_at_utc",
+        "provider_snapshot_guarantee",
+        "ztf_time_scale"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "sso-investigation-knowledge-boundary-v1"
+        },
+        "catalog_state_mode": {
+          "const": "live_current_at_decision_query"
+        },
+        "observation_evidence_cutoff_jd": {
+          "type": "number"
+        },
+        "decision_attempt_created_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "query_started_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "query_completed_at_utc": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "provider_snapshot_guarantee": {
+          "const": false
+        },
+        "ztf_time_scale": {
+          "const": {
+            "time_scale": "UTC",
+            "jd_field": "candidate.jd",
+            "jd_semantics": "exposure_start",
+            "exposure_field": "candidate.exptime",
+            "midpoint_formula": "jd + exptime / 2 / 86400",
+            "source_version": "ztf-candidate-4.02-plus-irsa-utc-v1"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "display_marker": {
+      "type": "object",
+      "required": [
+        "candid",
+        "canonical_identity",
+        "designation",
+        "x_fraction",
+        "y_fraction",
+        "on_frame",
+        "radial_residual_arcsec",
+        "uncertainty_arcsec",
+        "uncertainty_major_fraction",
+        "uncertainty_minor_fraction",
+        "uncertainty_angle_degrees",
+        "compatible"
+      ],
+      "properties": {
+        "candid": {
+          "$ref": "#/$defs/candid"
+        },
+        "canonical_identity": {
+          "$ref": "#/$defs/canonical_identity"
+        },
+        "designation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "x_fraction": {
+          "type": "number"
+        },
+        "y_fraction": {
+          "type": "number"
+        },
+        "on_frame": {
+          "type": "boolean"
+        },
+        "radial_residual_arcsec": {
+          "type": "number",
+          "minimum": 0
+        },
+        "uncertainty_arcsec": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "uncertainty_major_fraction": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "uncertainty_minor_fraction": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "uncertainty_angle_degrees": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "compatible": {
+          "type": "boolean"
+        }
+      },
+      "oneOf": [
+        {
+          "properties": {
+            "uncertainty_arcsec": {
+              "type": "number",
+              "minimum": 0
+            },
+            "uncertainty_major_fraction": {
+              "type": "number",
+              "minimum": 0
+            },
+            "uncertainty_minor_fraction": {
+              "type": "number",
+              "minimum": 0
+            },
+            "uncertainty_angle_degrees": {
+              "type": "number"
+            }
+          }
+        },
+        {
+          "properties": {
+            "uncertainty_arcsec": {
+              "type": "null"
+            },
+            "uncertainty_major_fraction": {
+              "type": "null"
+            },
+            "uncertainty_minor_fraction": {
+              "type": "null"
+            },
+            "uncertainty_angle_degrees": {
+              "type": "null"
+            }
+          }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "display_epoch": {
+      "type": "object",
+      "required": [
+        "epoch_id",
+        "image_index",
+        "markers",
+        "omitted_marker_count"
+      ],
+      "properties": {
+        "epoch_id": {
+          "type": "string",
+          "pattern": "^epoch_[0-9]{3}$"
+        },
+        "image_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "markers": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "$ref": "#/$defs/display_marker"
+          }
+        },
+        "omitted_marker_count": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "display_overlay": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "projection_version",
+        "coordinate_owner",
+        "epochs",
+        "limitation_codes"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "sso-display-overlay-v1"
+        },
+        "projection_version": {
+          "const": "ztf-cutout-wcs-display-v1"
+        },
+        "coordinate_owner": {
+          "enum": ["python_astropy_wcs", "javascript_tan_wcs"]
+        },
+        "epochs": {
+          "type": "array",
+          "maxItems": 64,
+          "items": {
+            "$ref": "#/$defs/display_epoch"
+          }
+        },
+        "limitation_codes": {
+          "type": "array",
+          "maxItems": 64,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "verification_result": {
+      "type": "object",
+      "required": [
+        "schema_version",
+        "verifier_version",
+        "status",
+        "decision_attempt_id",
+        "base_packet_id",
+        "artifact_sha256",
+        "conclusion",
+        "diagnostic_conclusion",
+        "trigger_identity_corroboration",
+        "display_overlay",
+        "summary"
+      ],
+      "properties": {
+        "schema_version": {
+          "const": "sso-investigation-verification-result-v1"
+        },
+        "verifier_version": {
+          "const": "sso-investigation-evidence-verifier-v1"
+        },
+        "status": {
+          "const": "PASS"
+        },
+        "decision_attempt_id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "base_packet_id": {
+          "$ref": "#/$defs/packet_id"
+        },
+        "artifact_sha256": {
+          "$ref": "#/$defs/hash"
+        },
+        "conclusion": {
+          "$ref": "#/$defs/conclusion"
+        },
+        "diagnostic_conclusion": {
+          "$ref": "#/$defs/diagnostic"
+        },
+        "trigger_identity_corroboration": {
+          "$ref": "#/$defs/corroboration"
+        },
+        "display_overlay": {
+          "$ref": "#/$defs/display_overlay"
+        },
+        "summary": {
+          "$ref": "#/$defs/decision_summary"
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

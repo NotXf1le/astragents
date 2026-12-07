@@ -1,0 +1,48 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {buildRecordedBundleFixture,FIXTURE_CREATED_AT,FIXTURE_TRIGGER_CANDID,FIXTURE_SNAPSHOT_JD} from './support/runner-fixture.mjs';
+import {makeWebMwContext,makeWebMwAcquisition} from '../runner-js/web-mw-acquisition-context.mjs';
+import {projectWebMwReplay} from '../runner-js/web-mw-replay-projection.mjs';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {WebMwReceiptRepository} from '../dist/db/web-mw-receipt-repository.js';
+import {makeWebMwReceiptTools} from '../runner-js/web-mw-receipt-tools.mjs';
+import {createResearch,propose,recordTool,checkpoint} from '../runner-js/web-scientific-controller.mjs';
+import {makeResponsesResearchModel} from '../runner-js/web-research-model.mjs';
+import {sha256Hex} from '../runner-js/json.mjs';
+test('real verified packet supplies fixed Swift target; recorded request independently replays',async()=>{
+ const f=await buildRecordedBundleFixture(),artifacts=f.artifacts,items=[];
+ for(const [kind,bytes] of artifacts)items.push({kind,sha256:await sha256Hex(bytes),byte_length:bytes.length,media_type:['PACKET_ARCHIVE','SSO_EVIDENCE'].includes(kind)?'application/zip':kind==='PACKET_MANIFEST'?'text/plain':'application/json'});
+ const bundle={schema_version:'cloud-scientific-bundle-v2',object_round_id:crypto.randomUUID(),packet_id:f.packetResult.packetId,packet_content_sha256:f.packetResult.contentSha256,protocol_version:'cloud-analysis-protocol-v3',trigger_candid:FIXTURE_TRIGGER_CANDID,created_at_utc:FIXTURE_CREATED_AT,artifacts:items};
+ const state={id:crypto.randomUUID(),objectId:bundle.packet_id,packetHash:items.find(a=>a.kind==='PACKET_ARCHIVE').sha256,cutoff:'2026-09-15T00:00:00Z'},pending={id:state.id+':1',tool:'multiwavelength',purpose:'xray'};
+ const load=makeWebMwContext({load:async()=>({bundle,artifacts})});
+ const context=await load({state,pending});assert(context);assert.equal(context.target.trigger_jd,FIXTURE_SNAPSHOT_JD);
+ const time=new Date(Date.parse(state.cutoff)+1000).toISOString();let calls=0;
+ const acquire=makeWebMwAcquisition({now:()=>time,fetcher:async(url)=>{calls++;assert.equal(new URL(url).hostname,'www.swift.ac.uk');return new Response(JSON.stringify({OK:true,ULData:[{ObsID:'before',StartTime:context.target.trigger_mjd-1,StopTime:context.target.trigger_mjd-.9,Total_UpperLimit:0.01}]}),{status:200,headers:{'content-type':'application/json'}})}});
+ const zipBytes=await acquire({context,domain:'X_RAY'}),receipt={jobId:state.id,callId:pending.id,domain:'X_RAY',packetHash:state.packetHash,artifactSha256:await sha256Hex(zipBytes),persistedAt:new Date(Date.parse(time)+1000).toISOString()};
+ const result=await projectWebMwReplay({...context,state,pending,zipBytes,receipt});assert.equal(result.status,'COMPLETE');assert.equal(calls,1);assert.equal(result.artifact.data.records[0].record.measurement.state,'UPPER_LIMIT');
+ assert.equal(await load({state,pending:{...pending,purpose:'radio'}}),null);
+ assert.equal(await load({state:{...state,packetHash:'0'.repeat(64)},pending}),null);
+ const db=new DatabaseSync(':memory:');
+ try{
+  db.exec("CREATE TABLE users(id TEXT PRIMARY KEY); INSERT INTO users VALUES('u');");
+  for(const f of ['../migrations/0019_web_research.sql','../migrations/0022_web_mw_receipts.sql'])db.exec(readFileSync(new URL(f,import.meta.url),'utf8'));
+  const decision={kind:'tool',tool:'multiwavelength',purpose:'xray',question:'Xray counterpart?',hypothesis:'Transient',expectedEvidence:'An upper limit'};
+  const response=()=>new Response(JSON.stringify({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(decision)}]}]}));
+  await assert.rejects(makeResponsesResearchModel({apiKey:'fixture',fetcher:async()=>response()}).decide({state:createResearch(state)}),/MODEL_TOOL_UNAVAILABLE/);
+  const model=makeResponsesResearchModel({apiKey:'fixture',fetcher:async()=>response(),enabledExtraTests:['multiwavelength:xray']});
+  let s=createResearch(state);s=propose(s,s.revision,await model.decide({state:s}));
+  const now=Date.parse(time)+1000,sec=Math.floor(now/1000),lease={id:s.id,owner:'fixture',generation:1};
+  db.prepare("INSERT INTO web_research_jobs(id,user_id,request_key,phase,snapshot,max_model_calls,created_at,updated_at,lease_owner,lease_until,generation) VALUES(?,'u',?,'RUNNING',?,4,?,?,'fixture',?,1)").run(s.id,s.id,JSON.stringify(await checkpoint(s)),sec,sec,sec+120);
+  const repo=new WebMwReceiptRepository({prepare(sql){return {bind(...args){return {async first(){return db.prepare(sql).get(...args)??null}}}}}});
+  const storage=new Map(),bucket={async put(k,b){storage.set(k,new Uint8Array(b))},async get(k){const b=storage.get(k);return b?{size:b.length,arrayBuffer:async()=>b.slice().buffer}:null}};
+  const tools=makeWebMwReceiptTools({repository:repo,bucket,clock:()=>sec,nowMs:()=>now,loadContext:load,authorize:async()=>true,acquire});
+  const args={state:s,pending:s.pending,lease,revision:0};
+  const evidence=await tools.execute(args);assert.equal(evidence.status,'COMPLETE');assert.equal(calls,2);
+  assert.equal((await tools.execute(args)).artifact.sha256,evidence.artifact.sha256);assert.equal(calls,2);
+  s=recordTool(s,s.revision,s.pending.id,evidence,{observedAt:new Date(now).toISOString()});
+  assert.throws(()=>propose(s,s.revision,{kind:'finish',action:'WATCH',evidenceIds:[evidence.artifact.id],rationale:'Recorded upper limit',limitation:'No confirmed counterpart',revisitBy:'2026-09-16T00:00:00Z',flipCondition:'Another measurement'}),/PACKET_POLICY_CHECK_REQUIRED/);
+  s=propose(s,s.revision,{kind:'insufficient',limitation:'Primary optical packet not reviewed'});
+  assert.equal(s.phase,'PARTIAL');assert.equal(s.evidence[0].liveReceipt.packetHash,state.packetHash);
+ }finally{db.close();}
+});

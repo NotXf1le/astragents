@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<VOTABLE version="1.3" xmlns="http://www.ivoa.net/xml/VOTable/v1.3">
+  <RESOURCE type="results">
+    <INFO name="QUERY_STATUS" value="OK" />
+    <TABLE>
+      <FIELD ID="num" name="Num" datatype="char" arraysize="*" />
+      <FIELD ID="name" name="Name" datatype="char" arraysize="*" />
+      <FIELD ID="ra" name="RA" datatype="char" arraysize="*" unit="h:m:s" />
+      <FIELD ID="de" name="DEC" datatype="char" arraysize="*" unit="d:m:s" />
+      <FIELD ID="class" name="Class" datatype="char" arraysize="*" />
+      <FIELD ID="magV" name="Mv" datatype="double" />
+      <FIELD ID="errpos" name="ErrPos" datatype="double" unit="arcsec" />
+      <FIELD ID="angdist" name="d" datatype="double" unit="arcsec" />
+      <FIELD ID="dracosdec" name="dRAcosDec" datatype="double" unit="arcsec/h" />
+      <FIELD ID="ddec" name="dDEC" datatype="double" unit="arcsec/h" />
+      <FIELD ID="dgeo" name="Dgeo" datatype="double" unit="AU" />
+      <FIELD ID="dhelio" name="Dhelio" datatype="double" unit="AU" />
+      <FIELD ID="_raj2000" name="_RAJ2000" datatype="double" unit="deg" />
+      <FIELD ID="_decj2000" name="_DECJ2000" datatype="double" unit="deg" />
+      <FIELD ID="externallink" name="ExternalLink" datatype="char" arraysize="*" />
+      <FIELD ID="future_column" name="FutureColumn" datatype="char" arraysize="*" />
+      <DATA><TABLEDATA>
+        <TR><TD>12345</TD><TD>(12345) Test</TD><TD>10 00 00</TD><TD>+20 00 00</TD><TD>MB&gt;Middle</TD><TD>18.2</TD><TD>0.40</TD><TD>0.36</TD><TD>5.0</TD><TD>-2.0</TD><TD>1.20</TD><TD>2.10</TD><TD>150.000100</TD><TD>20.000000</TD><TD>https://ssp.imcce.fr/some/untrusted/path</TD><TD>ignored</TD></TR>
+        <TR><TD>67890</TD><TD>(67890) Other</TD><TD>10 00 01</TD><TD>+20 00 01</TD><TD>MB&gt;Outer</TD><TD>20.1</TD><TD>0.70</TD><TD>8.00</TD><TD>-1.0</TD><TD>0.5</TD><TD>2.20</TD><TD>3.10</TD><TD>150.002000</TD><TD>20.001000</TD><TD></TD><TD>ignored</TD></TR>
+      </TABLEDATA></DATA>
+    </TABLE>
+  </RESOURCE>
+</VOTABLE>

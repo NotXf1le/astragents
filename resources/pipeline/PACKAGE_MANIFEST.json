@@ -1,0 +1,342 @@
+{
+  "schema_version": "2.0",
+  "brand": "Astragents",
+  "files": {
+    "KNOWN_LIMITATIONS.md": {
+      "bytes": 406,
+      "sha256": "84647d071a7ea9b6f154d9275eb0bb1bffae24ce6b6b02a45fb1565c5a554fad"
+    },
+    "LICENSE": {
+      "bytes": 683,
+      "sha256": "6cbfc692121d6e3df588f3de31597fdde47348af187a9f9d01386b17c30987ba"
+    },
+    "MANIFEST.in": {
+      "bytes": 113,
+      "sha256": "b209f8b0fab4ff7f011a5e86d0beb4798f4978d3f29d3a7c306cbd57fc4438aa"
+    },
+    "README.md": {
+      "bytes": 488,
+      "sha256": "0ebf345540d72108cc5d8e7a69d9f37973e1b7d19b7481af3449ca9e80aa0acc"
+    },
+    "SOURCES.md": {
+      "bytes": 3577,
+      "sha256": "e8387f835a16b5735e4a977e4f74e9661364c2d210473cad99368cc6f8ffef52"
+    },
+    "config/babamul_0.1.0a7_field_contract.json": {
+      "bytes": 2728,
+      "sha256": "5c3e220173011c258865860965eccbd3fff19e7bb3c7b93b327b15f44f410463"
+    },
+    "config/catalog_knowledge.json": {
+      "bytes": 253,
+      "sha256": "b7cc26ac092299dc6c4343cb21b53af085c726e7607d447d07142c271bad0904"
+    },
+    "config/live_evidence.json": {
+      "bytes": 2644,
+      "sha256": "ecaedb99b12c66704f24ccaac8490332e421d58eb47dac0b361bcac9d85b59b0"
+    },
+    "config/live_filter.json": {
+      "bytes": 410,
+      "sha256": "65b2aff726200a7ab7ee44a472408a671a1c2061c1fd0bda66b5f3a40706e958"
+    },
+    "config/live_scan.json": {
+      "bytes": 113,
+      "sha256": "ba0e6f3917dd7f0aee1ed9484c65d3286f47105a46caa541f607ed71f2bc678e"
+    },
+    "config/live_science_charter.json": {
+      "bytes": 11281,
+      "sha256": "8bc4c41a033cb4884cbc98c86e87363ad30dab0adf8e9223b217e5c8d6c4e3cd"
+    },
+    "config/live_scientist.json": {
+      "bytes": 468,
+      "sha256": "83fb9c0582c8fee0048fa3ee712c4267ee37090df298f5f9fe3cf0da61a86c4b"
+    },
+    "config/multiwavelength.json": {
+      "bytes": 2457,
+      "sha256": "9090052897d89b66b790beca16221c4a9a5cb1a666f3820d995d29a484d2e803"
+    },
+    "config/native_astrometry.json": {
+      "bytes": 804,
+      "sha256": "d594150a3388a102f1453c7b9c68bf8a5bfe36eba8d041e0c6c1773422d52f63"
+    },
+    "config/protocol_manifest.json": {
+      "bytes": 1984,
+      "sha256": "c2eeb71fbc2883d134c9dac4676b9461807582cf891b18406bdb2fa64512c470"
+    },
+    "config/quorum.json": {
+      "bytes": 1661,
+      "sha256": "cba321b92b345c409e826c76f5612ab131c7258cb9f0db8be06800bb3fdfb3ab"
+    },
+    "config/sso_investigation.json": {
+      "bytes": 149,
+      "sha256": "c79058042d5ffd179966e9e4b49829265e296d2acaf204469c671190a76da566"
+    },
+    "config/sso_matcher.json": {
+      "bytes": 1572,
+      "sha256": "abfc316a8502b661e93b2b5ad9dd5945636a7108427e9b75f860173586fb86d6"
+    },
+    "config/sso_provider_contract.json": {
+      "bytes": 6774,
+      "sha256": "5d5c4618a4a3855c9c81ad9a0737c1f95bfcae107a4f5e7e41a119da2565a723"
+    },
+    "examples/skybot_basic_numbered.vot": {
+      "bytes": 2010,
+      "sha256": "bfe0f621fe0155028bc1e3b2c1c588a2c7e5cf3e595aba52503a896d89a1a732"
+    },
+    "examples/skybot_basic_unnumbered.vot": {
+      "bytes": 1534,
+      "sha256": "8f963cb01ef8608154bcbcecee5748e51453de37fcc09e4101ac49fb7e199289"
+    },
+    "examples/skybot_complete_empty.vot": {
+      "bytes": 1137,
+      "sha256": "0c2dfa7bfd2a136b35c86dc5f44000d56767b09a07954819ef51068e15271e29"
+    },
+    "prompts/live_scientist.md": {
+      "bytes": 4875,
+      "sha256": "204f790d7744cefb45748298bf7800cda4570ee39bb0f943ff6206481b9cae72"
+    },
+    "pyproject.toml": {
+      "bytes": 559,
+      "sha256": "dae883ffdbf85324a47c46b8300acec104144187abf20217c4ca974ed5663451"
+    },
+    "requirements.txt": {
+      "bytes": 93,
+      "sha256": "8a189b733bc9c49103e5f43729706d20a9c8f98153fbb2dad77803cc95e66c63"
+    },
+    "run-tests.mjs": {
+      "bytes": 2006,
+      "sha256": "8e0063d1f947319b4d48255926eaedd6580f9de2674c4943358c4465dfaedee5"
+    },
+    "schemas/association_epoch_index.schema.json": {
+      "bytes": 5309,
+      "sha256": "3ab689c4e6c4b2fbb0452921c2bb7d08c38becca3951870b89cd5ba71982a79d"
+    },
+    "schemas/cloud_bundle.schema.json": {
+      "bytes": 2399,
+      "sha256": "807654ae29e2f3007498fd107850fea0f71898f51386a7f529cfbacb9b468b92"
+    },
+    "schemas/cloud_scientific_summary.schema.json": {
+      "bytes": 689,
+      "sha256": "7869e037bbf734b6950a10c28763ebbcbad84daecaccbcfba0f699f3fd613d78"
+    },
+    "schemas/detection_source_ledger.schema.json": {
+      "bytes": 5829,
+      "sha256": "d9f2e6e676eee707f4f931336ebff543150d3e4c90cebfb1455e2955f2f8547d"
+    },
+    "schemas/embedded_field_availability.schema.json": {
+      "bytes": 2865,
+      "sha256": "b0d19be97e925d414c6305353922823c14911db2f544f60bb6bdc0a8b81baf7e"
+    },
+    "schemas/live_evidence.schema.json": {
+      "bytes": 6775,
+      "sha256": "1f9a7c79f2aa6ad15f22e8d5b5243ab6d60b7b113c66922b594178eaec26f918"
+    },
+    "schemas/live_model_input_manifest.schema.json": {
+      "bytes": 3311,
+      "sha256": "f67c76aac6d4ded3eaefe2fbd1726927206b0742410ca3d0d445ac3bfa623417"
+    },
+    "schemas/live_preflight.schema.json": {
+      "bytes": 1979,
+      "sha256": "9d2adf8557410d9f8ee6f532e3bdaec967a727bb2796273e478026aa67847b4b"
+    },
+    "schemas/live_scan_batch.schema.json": {
+      "bytes": 1593,
+      "sha256": "ab91818de59c00824a372d50601a0b8a34431fb3ee65a3343e4fbb88d74c5fb9"
+    },
+    "schemas/live_scan_policy.schema.json": {
+      "bytes": 544,
+      "sha256": "e7cea3bfc88b3df660ee9c064fe6aabec453c9f782872723b8f9eef8cf41245c"
+    },
+    "schemas/live_scientist_completion.schema.json": {
+      "bytes": 1583,
+      "sha256": "4ae490da6eaf0cf8d6aaff89da428a42503767b9691f0786b731fa08c3a7d113"
+    },
+    "schemas/live_scientist_decision.schema.json": {
+      "bytes": 7336,
+      "sha256": "bf7efb6ab86a9786fc00c4f52cc3bd34a699542e997b273be1952ca6f4373872"
+    },
+    "schemas/live_scientist_outcome.schema.json": {
+      "bytes": 557,
+      "sha256": "5b767dab3196dc16aa73c34297f70548e514ad7155873f52acd3b40c1356041c"
+    },
+    "schemas/live_scientist_report.schema.json": {
+      "bytes": 10292,
+      "sha256": "f328ea12c91239e00f0682cdcfb2147c489f3941ceba15041d53bbc1629bfc2c"
+    },
+    "schemas/multiwavelength_investigation.schema.json": {
+      "bytes": 20020,
+      "sha256": "8da9abc4f24ed21e653ae2c17fe1c8dc6204ad0d4cd5dbd461f90b84c40f4495"
+    },
+    "schemas/native_astrometry.schema.json": {
+      "bytes": 9301,
+      "sha256": "23aa72c51c65dbd53fc237753379533fb3bb4cd26b34c988ace45dc702fb1d38"
+    },
+    "schemas/packet.schema.json": {
+      "bytes": 6941,
+      "sha256": "9d8e80ca58c4d0da80a1ca055c70e0d5a4922d7356e4917bf8c3a472c685628d"
+    },
+    "schemas/protocol_manifest.schema.json": {
+      "bytes": 3792,
+      "sha256": "1149884174ea57c3a965441b3aa0a5da10d7cb8077f6c1a8f37c7ae34bc4e78a"
+    },
+    "schemas/sso_investigation.schema.json": {
+      "bytes": 21257,
+      "sha256": "770a464e8d0bf17cec2007058753e956fb95752b35bc79bdcaf639c7db5f9093"
+    },
+    "schemas/sso_matcher_report.schema.json": {
+      "bytes": 13542,
+      "sha256": "334788b9d02f0ea9f2e1b7f5e5b558a831f57235f2ef720c8450e76dab32f4af"
+    },
+    "schemas/sso_provider_artifact.schema.json": {
+      "bytes": 15069,
+      "sha256": "84253ccf9537c4bbd3293285ec3f8b171c91a32c5d4dbacf62dec0086ffc1576"
+    },
+    "schemas/sso_provider_contract.schema.json": {
+      "bytes": 6240,
+      "sha256": "9c05313c46436607646521b35db6c85979ad8cd968d553101c2133663a5bdc55"
+    },
+    "schemas/verification_report.schema.json": {
+      "bytes": 1258,
+      "sha256": "f511e01a869ea9f7cb3b766cccf2b006bae499b85ebbfa2d8e6b275c2c092252"
+    },
+    "scripts/verify_installed_wheel.py": {
+      "bytes": 5461,
+      "sha256": "f7a6e6ad7cb30c5938085102b8e4507c387261ada8717a700d6341d2720c12fb"
+    },
+    "setup.py": {
+      "bytes": 1046,
+      "sha256": "51223f91bb65c7f7180093f81204553164809f06ecfb01ced8116a8fe655fb79"
+    },
+    "src/astragrid_ztf/__init__.py": {
+      "bytes": 22,
+      "sha256": "e364931a8afff672985ee99f795e6d8b20ff33c55d71d757ec211ec6689b3c19"
+    },
+    "src/astragrid_ztf/association_epochs.py": {
+      "bytes": 11293,
+      "sha256": "cf800f9b82319fe78dffc4073ff52838bfbd3d9f184b9c23e79d05266cbbbf03"
+    },
+    "src/astragrid_ztf/babamul_io.py": {
+      "bytes": 3360,
+      "sha256": "71d83d5e85a794e46220348963cff31d796e01cfc9d2a1e72ff28cb2ca80c7d6"
+    },
+    "src/astragrid_ztf/catalog_knowledge.py": {
+      "bytes": 1972,
+      "sha256": "a7fb5ef1173f1b67d639d07c7667ddf3d49c195d1a1e45af0df4fc09fe78dde1"
+    },
+    "src/astragrid_ztf/cli.py": {
+      "bytes": 8604,
+      "sha256": "a17ad913c4aea5da56ea127f644350fd6b30d5a30c339997467f8e312362e0f7"
+    },
+    "src/astragrid_ztf/detection_reconciliation.py": {
+      "bytes": 16313,
+      "sha256": "ed0c9c09272af89c63346fed587bf3b9ef3acd245876ea2679046a68577bb003"
+    },
+    "src/astragrid_ztf/episode.py": {
+      "bytes": 20041,
+      "sha256": "2817edb3214853c4b470b9555d8206eb3af55f89f64a35ac1389bf9d282c50d8"
+    },
+    "src/astragrid_ztf/identifiers.py": {
+      "bytes": 1189,
+      "sha256": "b08e75eacfbd87ca0508b91c4d719b7357d895a274f520a43466198b1206ee33"
+    },
+    "src/astragrid_ztf/live/__init__.py": {
+      "bytes": 57,
+      "sha256": "57656a03e5532e70d1a0738577b981eaf66d42394c40158b9fcbefc618042b2b"
+    },
+    "src/astragrid_ztf/live/decision_binding.py": {
+      "bytes": 3289,
+      "sha256": "3dbe1aad019853d36c155e5b3b55bdd631635861ffea43b5c253265eebc0e468"
+    },
+    "src/astragrid_ztf/live/scan.py": {
+      "bytes": 4643,
+      "sha256": "0a9f133bd38490f07a9248e867fe45b844c06d46290b9e8b0afe2f17c6fb917a"
+    },
+    "src/astragrid_ztf/live/sso/__init__.py": {
+      "bytes": 69,
+      "sha256": "1b6bccb920606130fca4fdaceef52c8282de9a8702ca3adb56259e5f00c9c5e3"
+    },
+    "src/astragrid_ztf/live/sso/artifact.py": {
+      "bytes": 44852,
+      "sha256": "75697742dc22b57c2def1d224964bc634dbd3f67964ffce25e5ac754a386d3bb"
+    },
+    "src/astragrid_ztf/live/sso/display.py": {
+      "bytes": 7730,
+      "sha256": "584379ad8e36e076390f356f06674ee488578299f1004c515344092f58371411"
+    },
+    "src/astragrid_ztf/live/sso/investigation.py": {
+      "bytes": 28438,
+      "sha256": "c899ad0932830e692208aa160d790ad163655ec5b5544cf580364535bb11daab"
+    },
+    "src/astragrid_ztf/live/sso/provider.py": {
+      "bytes": 61088,
+      "sha256": "5d77136dd9f2f7fab8957976e76798556d91e1636257ebbdd90e7113079fd475"
+    },
+    "src/astragrid_ztf/measurements.py": {
+      "bytes": 27810,
+      "sha256": "6cd297853e886b168c294a18ed63d9755d8ca7a320334b83062a8339ed66312d"
+    },
+    "src/astragrid_ztf/multiwavelength/__init__.py": {
+      "bytes": 848,
+      "sha256": "6b8dca0322dd62c9249b39cd048509134003f50fd42b8607cd7e4c98f2d5f9fb"
+    },
+    "src/astragrid_ztf/multiwavelength/investigation.py": {
+      "bytes": 67145,
+      "sha256": "8ac6511954d99d7efc8c249947c8a3cb45153c28582ed83c31ba83d6baa7813c"
+    },
+    "src/astragrid_ztf/multiwavelength/model.py": {
+      "bytes": 48523,
+      "sha256": "e03d35db5356c5789ff7a4a3774480e4ac0d0c114d23e1d8a8341a89394dd300"
+    },
+    "src/astragrid_ztf/multiwavelength/providers.py": {
+      "bytes": 38024,
+      "sha256": "dc34d51c9f57daba10923711cf9ffb911c8883c71cdf75d72c5b96508d36b68a"
+    },
+    "src/astragrid_ztf/native_astrometry.py": {
+      "bytes": 35111,
+      "sha256": "e07a20414afe6c179450f595c895b1be7c6a893ac55e11d4c480517f2fa1813c"
+    },
+    "src/astragrid_ztf/packet.py": {
+      "bytes": 26412,
+      "sha256": "61d8d6bc8c3a9062c1f03c6b35f216bb3eabcd945e5dec9dc14c25c5bfac6b2d"
+    },
+    "src/astragrid_ztf/protocol.py": {
+      "bytes": 13544,
+      "sha256": "f6b717762167d416ff23ed74879b8a0571cd5eb68ceee06152dd4e71d95e10a3"
+    },
+    "src/astragrid_ztf/release.py": {
+      "bytes": 2546,
+      "sha256": "7fbd931e58bdaedf4eeb925691a9b92e559e4df945ccfdfa8be95ba1c43c5e4e"
+    },
+    "src/astragrid_ztf/render.py": {
+      "bytes": 8722,
+      "sha256": "5e7bd42d9851a9e61dd6d2d94cbbac277a038e140f2c894c28b5326a7fc346ce"
+    },
+    "src/astragrid_ztf/resources.py": {
+      "bytes": 925,
+      "sha256": "af638dbf46b1eed051cd46b3b83544c6d6bf66295cf5260c7ed51ffad3121401"
+    },
+    "src/astragrid_ztf/runtime_provenance.py": {
+      "bytes": 3598,
+      "sha256": "5deec4c92c666c4b3d620927d637e025548735af153c4207c4a18018dab21ff7"
+    },
+    "src/astragrid_ztf/sanitize.py": {
+      "bytes": 3168,
+      "sha256": "977923ce572dcca4c39af14dfb17f022f5241e4fc1374c7f4df3c4531a074699"
+    },
+    "src/astragrid_ztf/timeline.py": {
+      "bytes": 12125,
+      "sha256": "5f2ecf89e5459d00f3bb44c933b9a2035625617a35e17f80b60d401880abce58"
+    },
+    "src/astragrid_ztf/util.py": {
+      "bytes": 3508,
+      "sha256": "51abe601bf5350ce8fa4a28aa85efd4a591149d140e970cea7d0c7838fc7dd84"
+    },
+    "src/astragrid_ztf/verifier.py": {
+      "bytes": 70880,
+      "sha256": "2413eb921ce9487e29de0a23d139b8664319410902c828e7aeb3bdd0f946f9be"
+    },
+    "src/astragrid_ztf/ztf_context.py": {
+      "bytes": 9870,
+      "sha256": "5b886035156d03390e74060fd7ff2e0b852f9b33267ac70ded7b43b9d0abd432"
+    }
+  }
+}

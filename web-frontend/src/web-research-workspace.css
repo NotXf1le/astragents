@@ -1,0 +1,116 @@
+/* Browser research: a compact work queue, a single primary action and a
+   chronological investigation history. Use the app's own theme tokens. */
+.web-research-workspace {
+  --research-surface:var(--paper,#fff);
+  --research-subtle:var(--soft,#f2f5f3);
+  --research-border:var(--line,#dce4df);
+  --research-muted:var(--muted,#697372);
+  --research-accent:var(--accent,#34745f);
+  --research-green:var(--green,#34745f);
+  width:100%;max-width:880px;min-width:0;margin-inline:auto;
+}
+.web-research-workspace .web-research-header {
+  grid-template-columns:minmax(0,1fr) auto; align-items:start; gap:18px;
+  padding:0 0 25px;margin:0;
+}
+.web-research-workspace .web-research-header h2 {margin:0 0 7px;font-size:clamp(29px,3.5vw,38px);font-weight:650;letter-spacing:-.04em;}
+.web-research-workspace .web-research-header p {margin:0;max-width:540px;font-size:14px;line-height:1.5;}
+.web-balance-inline {display:flex;align-items:center;gap:10px;justify-content:flex-end;padding:5px 0 5px 18px;white-space:nowrap;}
+.web-balance-inline span {font-size:13px;color:var(--research-muted);}
+.web-balance-inline strong {font-size:24px;font-weight:650;line-height:1;color:var(--research-accent);font-variant-numeric:tabular-nums;}
+.web-new-investigation {min-width:0;padding:20px 22px;border:1px solid var(--research-border);border-radius:9px;background:var(--research-surface);}
+.web-new-investigation-heading {margin-bottom:18px;}
+.web-new-investigation-heading h3 {margin:0 0 6px;font-size:20px;font-weight:650;letter-spacing:-.02em;}
+.web-new-investigation-heading p {margin:0;font-size:14px;color:var(--research-muted);line-height:1.5;}
+.web-research-workspace .web-research-funding {margin:0;padding:0;border:0;min-width:0;}
+.web-research-workspace .web-research-funding legend {padding:0;margin:0 0 9px;font-size:12px;color:var(--research-muted);font-weight:650;}
+.web-funding-options {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;}
+.web-research-workspace .web-funding-option {margin:0;min-width:0;display:grid;grid-template-columns:18px minmax(0,1fr);gap:5px 10px;align-items:start;cursor:pointer;border:1px solid var(--research-border);border-radius:7px;padding:12px 13px;background:transparent;color:inherit;}
+.web-research-workspace .web-funding-option.is-selected {border-color:var(--research-accent);background:var(--research-subtle);}
+.web-research-workspace .web-funding-option:has(input:disabled) {cursor:default;opacity:.65;}
+.web-funding-option input {margin:2px 0 0;cursor:inherit;}
+.web-funding-copy {display:flex;min-width:0;flex-direction:column;gap:5px;}
+.web-funding-copy strong {font-size:14px;font-weight:600;line-height:1.3;}
+.web-funding-copy small,.web-funding-state {font-size:12px;color:var(--research-muted);line-height:1.4;}
+.web-funding-state {grid-column:2;font-weight:600;}
+.web-funding-settings-link {display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0 0;}
+.web-research-workspace .web-funding-settings-link p {font-size:13px;margin:0;line-height:1.5;max-width:none;}
+.web-research-text-action {display:inline-flex;align-items:center;justify-content:flex-start;gap:7px;min-height:36px;padding:5px 0;font-size:13px;font-weight:600;border:0;background:transparent;color:var(--research-accent);cursor:pointer;white-space:nowrap;text-align:left;}
+.web-research-text-action:hover:not(:disabled) {text-decoration:underline;}
+.web-research-text-action:disabled {cursor:default;opacity:.55;}
+.web-research-workspace .web-research-cost {margin:13px 0 17px;padding:0;}
+.web-research-cost p {font-size:12px;color:var(--research-muted);line-height:1.5;margin:5px 0;}
+
+.web-research-start-row {display:flex;align-items:center;gap:16px;border-top:1px solid var(--research-border);padding-top:15px;}
+.web-research-workspace .web-research-start-row .primary-button {display:inline-flex;align-items:center;justify-content:space-between;gap:16px;min-height:44px;flex:none;padding:11px 16px;font-weight:650;font-size:14px;}
+.web-research-start-row .primary-button span {font-size:18px;line-height:1;}
+.web-research-workspace .web-research-start-row .web-research-note {margin:0;font-size:13px;line-height:1.5;max-width:none;}
+.web-refresh-line {display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0 20px;}
+.web-refresh-line .web-research-text-action {margin-left:auto;color:var(--research-muted);min-height:32px;}
+.web-research-last-check {font-size:12px;color:var(--research-muted);margin:0;}
+.web-research-retry {background:var(--research-subtle);border:1px solid var(--research-border);border-radius:8px;padding:14px 16px;margin:14px 0 24px;}
+.web-research-retry p {margin:0 0 12px;font-size:14px;line-height:1.5;}
+.web-current-research {border:1px solid var(--research-border);border-left:3px solid var(--research-green);background:var(--research-surface);border-radius:8px;padding:18px 20px;margin:0 0 18px;}
+.web-current-research-heading {display:flex;align-items:flex-start;justify-content:space-between;gap:12px;}
+.web-current-research-heading h3 {margin:4px 0 8px;font-size:20px;letter-spacing:-.02em;overflow-wrap:anywhere;}
+.web-current-phase {display:inline-flex;align-items:center;gap:7px;color:var(--research-green);font-size:13px;white-space:nowrap;padding-top:3px;}
+.web-active-indicator,.web-history-status-dot {width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:var(--research-green);}
+.web-current-stage {font-weight:600;font-size:15px;margin:7px 0 5px;}
+.web-current-meta {color:var(--research-muted);font-size:12px;margin:0 0 8px;line-height:1.5;}
+.web-current-cancel {border-top:1px solid var(--research-border);padding-top:14px;margin-top:8px;}
+.web-current-cancel p {font-size:14px;line-height:1.5;margin:0 0 12px;}
+.web-current-research > .web-research-text-action {color:var(--research-muted);}
+.web-research-workspace .web-research-history {margin-top:12px;}
+.web-history-heading {display:flex;justify-content:space-between;align-items:center;}
+.web-research-workspace .web-history-heading h3 {font-size:19px;font-weight:650;letter-spacing:-.02em;margin:0 0 13px;}
+.web-research-workspace .web-research-history ul {border-color:var(--research-border);}
+.web-research-workspace .web-history-row {display:grid;grid-template-columns:8px minmax(0,1fr) auto;align-items:center;gap:12px;min-width:0;padding:15px 0;border-color:var(--research-border);}
+.web-history-status-dot {align-self:start;margin-top:6px;background:var(--research-muted);}
+.web-history-status-dot.is-complete {background:var(--research-green);}
+.web-history-status-dot.is-partial {background:var(--research-accent);}
+.web-history-status-dot.is-failed {background:var(--red,#ac5148);}
+.web-research-workspace .web-history-row .web-job-info {display:flex;flex-direction:column;gap:5px;min-width:0;}
+.web-history-row .web-job-info strong {font-size:15px;font-weight:600;line-height:1.35;overflow-wrap:anywhere;}
+.web-research-workspace .web-history-row .web-history-meta {display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 10px;color:var(--research-muted);font-size:12px;line-height:1.4;}
+.web-history-status {font-weight:600;}
+.web-history-status.is-complete {color:var(--research-green);}
+.web-history-status.is-partial {color:var(--research-accent);}
+.web-history-status.is-failed {color:var(--red,#ac5148);}
+.web-research-workspace .web-history-row .web-history-action {display:flex;flex-direction:row;justify-content:flex-end;align-items:center;}
+.web-history-row .web-history-action .web-research-text-action {min-height:44px;}
+.web-research-workspace .web-history-row small,.web-job-terminal-note,.web-research-job-date {color:var(--research-muted);font-size:12px;line-height:1.45;}
+.web-research-job-date {display:block;}
+.web-current-research>.web-research-job-date {margin:0 0 5px;}
+.web-history-empty {margin:0;padding:16px 0;border-top:1px solid var(--research-border);}
+.web-research-missing {background:var(--research-subtle);padding:14px 16px;margin-top:14px;border-radius:8px;}
+.web-research-missing h4 {margin:0 0 8px;font-size:15px;}
+.web-research-missing ul {padding-left:18px;margin:0;}
+.web-research-missing li {border:0;padding:3px 0;font-size:14px;line-height:1.5;}
+@media(max-width:620px){
+  .web-research-workspace .web-research-header {grid-template-columns:minmax(0,1fr) auto;gap:10px;padding-bottom:18px;}
+  .web-balance-inline {gap:6px;align-items:flex-end;flex-direction:column;padding:3px 0 0;}
+  .web-balance-inline span {font-size:11px;}
+  .web-balance-inline strong {font-size:22px;}
+  .web-new-investigation {padding:16px;}
+  .web-funding-options {grid-template-columns:minmax(0,1fr);gap:8px;}
+  .web-research-workspace .web-funding-option {grid-template-columns:18px minmax(0,1fr) auto;gap:6px 9px;}
+  .web-funding-state {grid-column:auto;text-align:right;}
+  .web-research-start-row {flex-direction:column;align-items:stretch;gap:10px;}
+  .web-research-workspace .web-research-start-row .primary-button {width:100%;}
+  .web-current-research {padding:16px;}
+  .web-current-research-heading h3 {font-size:18px;}
+  .web-current-phase {white-space:normal;text-align:right;}
+  .web-current-cancel .web-research-actions button,.web-research-retry .web-research-actions button {flex:1;padding:9px 12px;}
+  .web-research-workspace .web-history-row {grid-template-columns:8px minmax(0,1fr) auto;gap:10px;}
+  .web-history-action .web-research-text-action {white-space:normal;text-align:right;}
+}
+@media(max-width:390px){
+  .web-research-workspace .web-funding-option {grid-template-columns:18px minmax(0,1fr);}
+  .web-funding-state {grid-column:2;text-align:left;}
+  .web-funding-settings-link {align-items:flex-start;flex-direction:column;gap:2px;}
+}
+
+.web-research-workspace .web-unfinished-history{margin:18px 0 0;border-top:1px solid var(--research-border);color:var(--research-muted)}
+.web-research-workspace .web-unfinished-history summary{cursor:pointer;padding:12px 0;font-size:14px;font-weight:600}
+.web-research-workspace .web-unfinished-history summary span{margin-left:8px;font-size:12px;color:var(--research-muted);font-weight:400}
+.web-research-workspace .web-unfinished-history[open] summary{color:inherit}

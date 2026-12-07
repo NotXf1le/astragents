@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=70", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "astragents-ztf"
+version = "0.4.0"
+description = "Build and verify canonical ZTF Scientist evidence for Astragents Cloud"
+requires-python = ">=3.11"
+dependencies = [
+  "httpx==0.28.1",
+  "babamul==0.1.0a7",
+  "astropy==7.2.2",
+  "numpy==2.4.6",
+  "Pillow==12.3.0",
+  "jsonschema==4.26.0",
+]
+
+[project.scripts]
+astragents-ztf = "astragrid_ztf.cli:main"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]

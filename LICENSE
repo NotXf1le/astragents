@@ -1,0 +1,14 @@
+Copyright (c) 2026 Astragents contributors.
+
+All rights reserved.
+
+Except for components expressly covered by separate licenses, the source code,
+documentation and assets in this repository are proprietary. Their public
+availability grants no additional permission to use, reproduce, modify,
+redistribute, sublicense or commercialize them without prior written
+authorization from the respective copyright holders, subject to rights
+provided by applicable law and the hosting platform's terms of service.
+
+The scientific reference package in resources/pipeline/ remains subject to
+its own LICENSE. Separately licensed third-party components retain their
+original terms; this notice does not supersede those licenses.

@@ -1,0 +1,23 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/live_scientist_outcome.schema.json",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "accepted_raw_output_sha256",
+    "report"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": "live-scientist-outcome-v1"
+    },
+    "accepted_raw_output_sha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "report": {
+      "$ref": "live_scientist_report.schema.json"
+    }
+  },
+  "additionalProperties": false
+}

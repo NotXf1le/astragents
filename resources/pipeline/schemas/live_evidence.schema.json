@@ -1,0 +1,138 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/live_evidence.schema.json",
+  "type": "object",
+  "required": [
+    "schema_version", "evidence_policy_version", "packet_id", "trigger", "cutoff_jd",
+    "catalog_knowledge", "evidence_items", "associations", "missing_evidence", "model_visible_sources",
+    "omitted_visual_sources"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.2" },
+    "evidence_policy_version": { "type": "string", "minLength": 1 },
+    "packet_id": { "type": "string", "pattern": "^agpkt_[a-f0-9]{16}$" },
+    "trigger": {
+      "type": "object",
+      "required": ["candid", "jd"],
+      "properties": {
+        "candid": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+        "jd": { "type": "number" },
+        "object_id": { "type": "string", "minLength": 1 }
+      },
+      "additionalProperties": false
+    },
+    "cutoff_jd": { "type": "number" },
+    "catalog_knowledge": {
+      "type": "object",
+      "required": [
+        "schema_version", "mode", "observation_evidence_cutoff_jd", "decision_started_at_utc",
+        "catalog_knowledge_cutoff_utc", "trigger_to_decision_lag_seconds",
+        "freshness_policy_version", "freshness_state"
+      ],
+      "properties": {
+        "schema_version": { "const": "catalog-knowledge-v1" },
+        "mode": { "const": "trigger_embedded" },
+        "observation_evidence_cutoff_jd": { "type": "number" },
+        "decision_started_at_utc": { "type": "string", "pattern": "Z$" },
+        "catalog_knowledge_cutoff_utc": { "type": ["string", "null"], "pattern": "Z$" },
+        "trigger_to_decision_lag_seconds": { "type": ["number", "null"], "minimum": 0 },
+        "freshness_policy_version": { "type": "string", "minLength": 1 },
+        "freshness_state": { "enum": ["eligible", "stale", "unknown", "not_applicable"] }
+      },
+      "additionalProperties": false
+    },
+    "evidence_items": { "type": "array", "items": { "$ref": "#/$defs/evidenceItem" } },
+    "associations": { "type": "array", "items": { "$ref": "#/$defs/association" } },
+    "missing_evidence": { "type": "array", "items": { "$ref": "#/$defs/missingEvidence" } },
+    "model_visible_sources": { "type": "array", "items": { "$ref": "#/$defs/modelVisibleSource" } },
+    "omitted_visual_sources": { "type": "array", "items": { "$ref": "#/$defs/omittedSource" } }
+  },
+  "$defs": {
+    "scalar": { "type": ["string", "number", "boolean", "null"] },
+    "provenance": {
+      "type": "object",
+      "required": ["method", "version", "algorithm_dependencies", "source_ids", "as_of_jd"],
+      "properties": {
+        "method": { "type": "string", "minLength": 1 },
+        "version": { "type": "string", "minLength": 1 },
+        "algorithm_dependencies": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": { "pattern": "^[a-z][a-z0-9_]*$" },
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        },
+        "source_ids": { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1, "uniqueItems": true },
+        "as_of_jd": { "type": "number" }
+      },
+      "additionalProperties": false
+    },
+    "evidenceItem": {
+      "type": "object",
+      "required": ["id", "domain", "claim_code", "conclusion", "reliability", "origin", "measurements", "provenance"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "domain": { "enum": ["DATA_QUALITY", "SIGNAL", "MORPHOLOGY", "TEMPORAL", "MOTION", "ASSOCIATION", "CLASSIFIER"] },
+        "claim_code": { "type": "string", "minLength": 1 },
+        "conclusion": { "enum": ["SUPPORTS", "CONTRADICTS", "UNRESOLVED", "CONTEXT"] },
+        "reliability": { "enum": ["VALID", "LIMITED"] },
+        "origin": { "enum": ["ASTRAGENTS_DETERMINISTIC", "ZTF_ALERT_METADATA", "UPSTREAM_CLASSIFIER"] },
+        "measurements": { "type": "object", "additionalProperties": { "$ref": "#/$defs/scalar" } },
+        "unit": { "type": ["string", "null"] },
+        "provenance": { "$ref": "#/$defs/provenance" }
+      },
+      "additionalProperties": false
+    },
+    "association": {
+      "type": "object",
+      "required": ["id", "type", "designation", "angular_distance_arcsec", "origin", "source_ids", "as_of_jd", "eligible_to_explain_event", "limitation_codes"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "type": { "enum": ["SOLAR_SYSTEM_OBJECT", "KNOWN_VARIABLE", "OTHER_KNOWN_SOURCE"] },
+        "designation": { "type": "string", "minLength": 1 },
+        "angular_distance_arcsec": { "type": ["number", "null"], "minimum": 0 },
+        "origin": { "enum": ["ZTF_ALERT_METADATA", "AS_OF_CATALOG_SERVICE"] },
+        "source_ids": { "type": "array", "items": { "type": "string", "minLength": 1 }, "minItems": 1, "uniqueItems": true },
+        "as_of_jd": { "type": "number" },
+        "eligible_to_explain_event": { "type": "boolean" },
+        "limitation_codes": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true }
+      },
+      "additionalProperties": false
+    },
+    "missingEvidence": {
+      "type": "object",
+      "required": ["code", "domain", "detail", "source_ids"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "domain": { "enum": ["DATA_QUALITY", "SIGNAL", "MORPHOLOGY", "TEMPORAL", "MOTION", "ASSOCIATION", "CLASSIFIER"] },
+        "detail": { "type": "string", "minLength": 1 },
+        "source_ids": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true }
+      },
+      "additionalProperties": false
+    },
+    "modelVisibleSource": {
+      "type": "object",
+      "required": ["source_id", "path", "sha256", "media_type", "epoch_id", "plane"],
+      "properties": {
+        "source_id": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "media_type": { "const": "image/png" },
+        "epoch_id": { "type": "string", "pattern": "^epoch_[0-9]{3}$" },
+        "plane": { "enum": ["science", "template", "difference", "difference_annotated"] }
+      },
+      "additionalProperties": false
+    },
+    "omittedSource": {
+      "type": "object",
+      "required": ["source_id", "path", "sha256", "reason"],
+      "properties": {
+        "source_id": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" },
+        "reason": { "enum": ["EPOCH_NOT_SELECTED", "VERIFIER_ONLY", "SOURCE_MISSING", "EPOCH_LIMIT_REACHED"] }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

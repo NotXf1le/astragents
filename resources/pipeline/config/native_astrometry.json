@@ -1,0 +1,21 @@
+{
+  "schema_version": "ztf-native-astrometry-policy-v1",
+  "enabled": true,
+  "algorithm_version": "ztf-native-psf-wcs-covariance-v1",
+  "provider_version": "irsa-ztf-science-products-v1",
+  "metadata_endpoint": "https://irsa.ipac.caltech.edu/ibe/search/ztf/products/sci",
+  "product_root": "https://irsa.ipac.caltech.edu/ibe/data/ztf/products/sci",
+  "request_timeout_seconds": 30,
+  "max_metadata_bytes": 262144,
+  "max_product_bytes": 16777216,
+  "cutout_size_pixels": 63,
+  "fit_half_size_pixels": 12,
+  "search_radius_pixels": 2.0,
+  "minimum_fit_snr": 5.0,
+  "maximum_centroid_residual_pixels": 1.5,
+  "minimum_valid_fit_pixels": 200,
+  "fatal_mask_bits": 6141,
+  "minimum_position_uncertainty_arcsec": 0.01,
+  "maximum_position_uncertainty_arcsec": 2.0,
+  "metadata_jd_tolerance_days": 0.000001
+}

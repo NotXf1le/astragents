@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/cloud_bundle.schema.json",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "object_round_id",
+    "packet_id",
+    "packet_content_sha256",
+    "protocol_version",
+    "trigger_candid",
+    "created_at_utc",
+    "artifacts"
+  ],
+  "properties": {
+    "schema_version": { "const": "cloud-scientific-bundle-v2" },
+    "object_round_id": { "$ref": "#/$defs/uuid" },
+    "packet_id": { "type": "string", "pattern": "^agpkt_[a-f0-9]{16}$" },
+    "packet_content_sha256": { "$ref": "#/$defs/hash" },
+    "protocol_version": { "const": "cloud-analysis-protocol-v3" },
+    "trigger_candid": { "type": "string", "pattern": "^(0|[1-9][0-9]{0,31})$" },
+    "created_at_utc": { "type": "string", "format": "date-time" },
+    "artifacts": {
+      "type": "array",
+      "minItems": 5,
+      "maxItems": 5,
+      "items": { "$ref": "#/$defs/artifact" },
+      "allOf": [
+        { "contains": { "properties": { "kind": { "const": "PACKET_ARCHIVE" } }, "required": ["kind"] }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "kind": { "const": "PACKET_MANIFEST" } }, "required": ["kind"] }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "kind": { "const": "SSO_EVIDENCE" } }, "required": ["kind"] }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "kind": { "const": "SSO_SUMMARY" } }, "required": ["kind"] }, "minContains": 1, "maxContains": 1 },
+        { "contains": { "properties": { "kind": { "const": "PROTOCOL_MANIFEST" } }, "required": ["kind"] }, "minContains": 1, "maxContains": 1 }
+      ]
+    }
+  },
+  "$defs": {
+    "hash": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "uuid": { "type": "string", "format": "uuid" },
+    "artifact": {
+      "type": "object",
+      "required": ["kind", "sha256", "media_type", "byte_length"],
+      "properties": {
+        "kind": {
+          "enum": ["PACKET_ARCHIVE", "PACKET_MANIFEST", "SSO_EVIDENCE", "SSO_SUMMARY", "PROTOCOL_MANIFEST"]
+        },
+        "sha256": { "$ref": "#/$defs/hash" },
+        "media_type": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "byte_length": { "type": "integer", "minimum": 1, "maximum": 67108864 }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

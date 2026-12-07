@@ -1,0 +1,265 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/sso_provider_artifact.schema.json",
+  "title": "Scientist SSO provider transport artifacts",
+  "oneOf": [
+    { "$ref": "#/$defs/coneRequest" },
+    { "$ref": "#/$defs/statusRequest" },
+    { "$ref": "#/$defs/attemptsV1" },
+    { "$ref": "#/$defs/attemptsV2" },
+    { "$ref": "#/$defs/normalizedCone" },
+    { "$ref": "#/$defs/normalizedStatus" }
+  ],
+  "$defs": {
+    "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "uuid": { "type": "string", "format": "uuid" },
+    "candid": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+    "nonempty": { "type": "string", "minLength": 1 },
+    "count": { "type": "integer", "minimum": 0 },
+    "numberOrNull": { "type": ["number", "null"] },
+    "coneParams": {
+      "type": "object",
+      "required": ["-ep", "-ra", "-dec", "-rs", "-mime", "-output", "-observer", "-filter", "-objFilter", "-refsys", "-from"],
+      "properties": {
+        "-ep": { "type": "string" }, "-ra": { "type": "string" }, "-dec": { "type": "string" }, "-rs": { "type": "string" },
+        "-mime": { "const": "votable" }, "-output": { "const": "basic" }, "-observer": { "const": "I41" },
+        "-filter": { "const": "0" }, "-objFilter": { "const": "111" }, "-refsys": { "const": "EQJ2000" }, "-from": { "const": "Astragents" }
+      },
+      "additionalProperties": false
+    },
+    "coneRequest": {
+      "type": "object",
+      "required": [
+        "schema_version", "provider", "provider_contract_version", "adapter_version", "origin", "path", "method",
+        "observer_code", "measured_coordinate_frame", "provider_coordinate_frame", "coordinate_mapping_version",
+        "candid", "observation_start_jd", "exposure_seconds", "observation_midpoint_jd", "time_scale",
+        "time_scale_source", "query_time_jd", "query_center_ra_deg", "query_center_dec_deg", "query_radius_arcsec",
+        "params", "attempt_id", "request_order", "logical_request"
+      ],
+      "properties": {
+        "schema_version": { "const": "skybot-cone-request-v1" },
+        "provider": { "const": "IMCCE_SKYBOT" },
+        "provider_contract_version": { "enum": ["skybot-http-contract-2026-07-21", "skybot-http-contract-2026-07-21-empty-v1", "skybot-http-contract-2026-07-21-empty-v2"] },
+        "adapter_version": { "const": "skybot-fixed-host-v2" },
+        "origin": { "const": "https://ssp.imcce.fr" },
+        "path": { "const": "/webservices/skybot/api/conesearch.php" },
+        "method": { "const": "GET" },
+        "observer_code": { "const": "I41" },
+        "measured_coordinate_frame": { "const": "ZTF_J2000" },
+        "provider_coordinate_frame": { "const": "EQJ2000" },
+        "coordinate_mapping_version": { "const": "ztf-j2000-to-skybot-eqj2000-v1" },
+        "candid": { "$ref": "#/$defs/candid" },
+        "observation_start_jd": { "type": "number" },
+        "exposure_seconds": { "type": "number", "exclusiveMinimum": 0 },
+        "observation_midpoint_jd": { "type": "number" },
+        "time_scale": { "enum": ["UTC", "UNVERIFIED"] },
+        "time_scale_source": { "$ref": "#/$defs/nonempty" },
+        "query_time_jd": { "type": "number" },
+        "query_center_ra_deg": { "type": "number", "minimum": 0, "exclusiveMaximum": 360 },
+        "query_center_dec_deg": { "type": "number", "minimum": -90, "maximum": 90 },
+        "query_radius_arcsec": { "type": "number", "exclusiveMinimum": 0, "maximum": 180 },
+        "params": { "$ref": "#/$defs/coneParams" },
+        "attempt_id": { "$ref": "#/$defs/uuid" },
+        "request_order": { "type": "integer", "minimum": 2 },
+        "logical_request": { "type": "string", "pattern": "^epoch:(0|[1-9][0-9]*)$" }
+      },
+      "additionalProperties": false
+    },
+    "statusRequest": {
+      "type": "object",
+      "required": ["schema_version", "provider", "provider_contract_version", "adapter_version", "origin", "path", "method", "params", "attempt_id", "request_order", "logical_request"],
+      "properties": {
+        "schema_version": { "const": "skybot-status-request-v1" },
+        "provider": { "const": "IMCCE_SKYBOT" },
+        "provider_contract_version": { "enum": ["skybot-http-contract-2026-07-21", "skybot-http-contract-2026-07-21-empty-v1", "skybot-http-contract-2026-07-21-empty-v2"] },
+        "adapter_version": { "const": "skybot-fixed-host-v2" },
+        "origin": { "const": "https://ssp.imcce.fr" },
+        "path": { "const": "/webservices/skybot/api/status.php" },
+        "method": { "const": "GET" },
+        "params": {
+          "const": { "-mime": "json", "-project": "sbot2", "-from": "Astragents" }
+        },
+        "attempt_id": { "$ref": "#/$defs/uuid" },
+        "request_order": { "type": "integer", "minimum": 1 },
+        "logical_request": { "const": "status" },
+        "network_suppressed_reason": { "enum": ["NO_QUERYABLE_EPOCHS", "POSITIVE_ONLY_QUERY_STRATEGY"] }
+      },
+      "additionalProperties": false
+    },
+    "attemptV1": {
+      "type": "object",
+      "required": ["attempt", "started_at_utc", "completed_at_utc", "latency_milliseconds", "status_code", "transport_error", "media_type", "byte_count", "body_truncated", "response_artifact_id", "retryable"],
+      "properties": {
+        "attempt": { "type": "integer", "minimum": 1, "maximum": 2 },
+        "started_at_utc": { "type": "string", "format": "date-time" },
+        "completed_at_utc": { "type": "string", "format": "date-time" },
+        "latency_milliseconds": { "type": "number", "minimum": 0 },
+        "status_code": { "type": ["integer", "null"], "minimum": 100, "maximum": 599 },
+        "transport_error": { "type": ["string", "null"] },
+        "media_type": { "type": ["string", "null"], "maxLength": 256 },
+        "byte_count": { "$ref": "#/$defs/count" },
+        "body_truncated": { "type": "boolean" },
+        "response_artifact_id": { "type": ["string", "null"], "pattern": "^(status/(before|after)|epochs/[0-9]{3}_(0|[1-9][0-9]*))/responses/attempt_[0-9]{3}\\.bin$" },
+        "response_sha256": { "$ref": "#/$defs/sha256" },
+        "retryable": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "attemptV2": {
+      "type": "object",
+      "required": ["attempt", "started_at_utc", "completed_at_utc", "latency_milliseconds", "status_code", "transport_error", "media_type", "byte_count", "body_truncated", "response_artifact_id", "retryable"],
+      "properties": {
+        "attempt": { "type": "integer", "minimum": 1 },
+        "started_at_utc": { "type": "string", "format": "date-time" },
+        "completed_at_utc": { "type": "string", "format": "date-time" },
+        "latency_milliseconds": { "type": "number", "minimum": 0 },
+        "status_code": { "type": ["integer", "null"], "minimum": 100, "maximum": 599 },
+        "transport_error": { "type": ["string", "null"] },
+        "media_type": { "type": ["string", "null"], "maxLength": 256 },
+        "byte_count": { "$ref": "#/$defs/count" },
+        "body_truncated": { "type": "boolean" },
+        "response_artifact_id": { "type": ["string", "null"], "pattern": "^(status/(before|after)|epochs/[0-9]{3}_(0|[1-9][0-9]*))/responses/attempt_[0-9]{3}\\.bin$" },
+        "response_sha256": { "$ref": "#/$defs/sha256" },
+        "retryable": { "type": "boolean" }
+      },
+      "additionalProperties": false
+    },
+    "attemptsV1": {
+      "type": "object",
+      "required": ["schema_version", "attempt_id", "logical_request", "request_order", "max_attempts", "attempts", "accepted_attempt"],
+      "properties": {
+        "schema_version": { "const": "sso-transport-attempts-v1" },
+        "attempt_id": { "$ref": "#/$defs/uuid" },
+        "logical_request": { "type": "string", "pattern": "^(status|epoch:(0|[1-9][0-9]*))$" },
+        "request_order": { "type": "integer", "minimum": 1 },
+        "max_attempts": { "const": 2 },
+        "attempts": { "type": "array", "maxItems": 2, "items": { "$ref": "#/$defs/attemptV1" } },
+        "accepted_attempt": { "type": ["integer", "null"], "minimum": 1, "maximum": 2 }
+      },
+      "additionalProperties": false
+    },
+    "attemptsV2": {
+      "type": "object",
+      "required": [
+        "schema_version", "attempt_id", "logical_request", "request_order",
+        "retry_liveness_seconds", "attempts", "accepted_attempt", "stop_reason"
+      ],
+      "properties": {
+        "schema_version": { "const": "sso-transport-attempts-v2" },
+        "attempt_id": { "$ref": "#/$defs/uuid" },
+        "logical_request": { "type": "string", "pattern": "^(status|epoch:(0|[1-9][0-9]*))$" },
+        "request_order": { "type": "integer", "minimum": 1 },
+        "retry_liveness_seconds": { "type": "number", "exclusiveMinimum": 0 },
+        "attempts": { "type": "array", "items": { "$ref": "#/$defs/attemptV2" } },
+        "accepted_attempt": { "type": ["integer", "null"], "minimum": 1 },
+        "stop_reason": {
+          "enum": [
+            "ACCEPTED_TERMINAL_RESPONSE", "NON_RETRYABLE_TRANSPORT_ERROR",
+            "INVALID_TRANSPORT_RESPONSE", "RETRY_LIVENESS_EXHAUSTED", "NETWORK_SUPPRESSED"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "candidate": {
+      "type": "object",
+      "required": [
+        "canonical_identity", "identity_kind", "number", "designation", "aliases", "provider_external_reference",
+        "object_class", "predicted_ra_deg", "predicted_dec_deg", "display_ra_deg", "display_dec_deg",
+        "display_coordinate_residual_arcsec", "provider_uncertainty_arcsec", "provider_reported_distance_arcsec",
+        "predicted_dra_cosdec_arcsec_per_hour", "predicted_ddec_arcsec_per_hour", "predicted_magnitude_v",
+        "observer_distance_au", "heliocentric_distance_au", "computed_query_distance_arcsec",
+        "provider_distance_residual_arcsec", "limitation_codes"
+      ],
+      "properties": {
+        "canonical_identity": { "type": ["string", "null"], "pattern": "^mpc_number:(0|[1-9][0-9]*)$" },
+        "identity_kind": { "enum": ["MPC_NUMBER", "UNRESOLVED_DESIGNATION"] },
+        "number": { "type": ["string", "null"], "pattern": "^(0|[1-9][0-9]*)$" },
+        "designation": { "$ref": "#/$defs/nonempty" },
+        "aliases": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/nonempty" } },
+        "provider_external_reference": { "type": ["string", "null"] },
+        "object_class": { "type": ["string", "null"] },
+        "predicted_ra_deg": { "type": "number", "minimum": 0, "exclusiveMaximum": 360 },
+        "predicted_dec_deg": { "type": "number", "minimum": -90, "maximum": 90 },
+        "display_ra_deg": { "type": "number", "minimum": 0, "exclusiveMaximum": 360 },
+        "display_dec_deg": { "type": "number", "minimum": -90, "maximum": 90 },
+        "display_coordinate_residual_arcsec": { "type": "number", "minimum": 0, "maximum": 15.5 },
+        "provider_uncertainty_arcsec": { "$ref": "#/$defs/numberOrNull" },
+        "provider_reported_distance_arcsec": { "$ref": "#/$defs/numberOrNull" },
+        "predicted_dra_cosdec_arcsec_per_hour": { "$ref": "#/$defs/numberOrNull" },
+        "predicted_ddec_arcsec_per_hour": { "$ref": "#/$defs/numberOrNull" },
+        "predicted_magnitude_v": { "$ref": "#/$defs/numberOrNull" },
+        "observer_distance_au": { "$ref": "#/$defs/numberOrNull" },
+        "heliocentric_distance_au": { "$ref": "#/$defs/numberOrNull" },
+        "computed_query_distance_arcsec": { "type": "number", "minimum": 0 },
+        "provider_distance_residual_arcsec": { "type": ["number", "null"], "minimum": 0, "maximum": 1 },
+        "limitation_codes": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/nonempty" } }
+      },
+      "additionalProperties": false
+    },
+    "normalizedCone": {
+      "type": "object",
+      "required": ["schema_version", "parse_state", "response_completeness", "row_count", "candidates", "query_state"],
+      "properties": {
+        "schema_version": { "enum": ["skybot-normalized-response-v1", "skybot-normalized-response-v2"] },
+        "parse_state": { "enum": ["PARSED", "EMPTY_204", "EMPTY_VOTABLE", "UNAVAILABLE", "BOUND_EXCEEDED", "HTTP_FAILURE", "CONTENT_TYPE_REJECTED", "PARSE_FAILED", "SCHEMA_DRIFT"] },
+        "empty_signature_version": { "enum": ["skybot-http-200-empty-votable-v1", "skybot-http-200-empty-votable-v2"] },
+        "response_completeness": { "enum": ["complete", "partial", "unknown"] },
+        "row_count": { "$ref": "#/$defs/count" },
+        "trusted_field_ids": { "type": "array", "uniqueItems": true, "items": { "$ref": "#/$defs/nonempty" } },
+        "unknown_field_count": { "$ref": "#/$defs/count" },
+        "candidates": { "type": "array", "maxItems": 256, "items": { "$ref": "#/$defs/candidate" } },
+        "errors": { "type": "array", "items": { "type": "object" } },
+        "error_type": { "$ref": "#/$defs/nonempty" },
+        "query_state": { "enum": ["COMPLETE", "INCOMPLETE", "UNAVAILABLE"] }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "parse_state": { "const": "EMPTY_VOTABLE" } }, "required": ["parse_state"] },
+          "then": {
+            "required": ["empty_signature_version"],
+            "properties": {
+              "schema_version": { "const": "skybot-normalized-response-v2" },
+              "response_completeness": { "const": "complete" },
+              "row_count": { "const": 0 },
+              "candidates": { "maxItems": 0 },
+              "query_state": { "const": "COMPLETE" }
+            }
+          }
+        },
+        {
+          "if": { "properties": { "schema_version": { "const": "skybot-normalized-response-v1" } }, "required": ["schema_version"] },
+          "then": { "not": { "required": ["empty_signature_version"] } }
+        }
+      ],
+      "additionalProperties": false
+    },
+    "normalizedStatus": {
+      "type": "object",
+      "required": ["schema_version", "available", "state", "requested_epoch_count", "all_requested_epochs_covered"],
+      "properties": {
+        "schema_version": { "const": "skybot-status-normalized-v1" },
+        "available": { "type": "boolean" },
+        "state": { "enum": ["ok", "update in progress", "check in progress", "unavailable"] },
+        "date_start_jd": { "type": "number" },
+        "date_end_jd": { "type": "number" },
+        "last_update": { "type": "string" },
+        "object_counts": {
+          "type": "object",
+          "required": ["obj_aster", "obj_planet", "obj_satel", "obj_comet"],
+          "properties": {
+            "obj_aster": { "$ref": "#/$defs/count" }, "obj_planet": { "$ref": "#/$defs/count" },
+            "obj_satel": { "$ref": "#/$defs/count" }, "obj_comet": { "$ref": "#/$defs/count" }
+          },
+          "additionalProperties": false
+        },
+        "requested_epoch_count": { "$ref": "#/$defs/count" },
+        "all_requested_epochs_covered": { "type": "boolean" },
+        "observed_state_fingerprint": { "$ref": "#/$defs/sha256" },
+        "reason_code": { "$ref": "#/$defs/nonempty" },
+        "error_type": { "$ref": "#/$defs/nonempty" }
+      },
+      "additionalProperties": false
+    }
+  }
+}

@@ -1,0 +1,156 @@
+{
+  "schema_version": "sso-provider-contract-v3",
+  "provider": "IMCCE_SKYBOT",
+  "provider_contract_version": "skybot-http-contract-2026-07-21-empty-v2",
+  "reviewed_at_utc": "2026-07-21T00:00:00Z",
+  "origin": "https://ssp.imcce.fr",
+  "cone": {
+    "path": "/webservices/skybot/api/conesearch.php",
+    "method": "GET",
+    "params": {
+      "-mime": "votable",
+      "-output": "basic",
+      "-observer": "I41",
+      "-filter": "0",
+      "-objFilter": "111",
+      "-refsys": "EQJ2000",
+      "-from": "Astragents"
+    },
+    "epoch_jd_min": 2411320.0,
+    "epoch_jd_max": 2473540.0,
+    "http_204": "complete_empty_result",
+    "http_200_empty_votable": {
+      "signature_version": "skybot-http-200-empty-votable-v2",
+      "evidence_kind": "captured_official_provider_artifact",
+      "captured_at_utc": "2026-07-21T11:47:34.229659Z",
+      "raw_response_sha256": "a1fab084437f42418668136e75fd93f0dfe1d98366b7824c96f03a5dc05203d4",
+      "outer_query_status": "OK",
+      "resource_name": "Skybot.ConeSearch",
+      "result_query_status": "ERROR",
+      "message_prefix": "No solar system object was found in the requested FOV: RA(deg,hms) DEC(deg,dms): ",
+      "table_id": "SkybotConeSearch_results",
+      "table_name": "SkybotConeSearch",
+      "declared_rows": 0,
+      "field_count": 0,
+      "actual_rows": 0,
+      "request_binding_version": "skybot-empty-request-binding-v1",
+      "request_target_info_id": "reqTarget",
+      "request_target_info_name": "-c",
+      "request_epoch_info_id": "reqEpoch",
+      "request_epoch_info_name": "Epoch",
+      "message_coordinate_max_ulps": 4,
+      "message_epoch_fraction_digits": 2
+    },
+    "allowed_content_types": [
+      "text/xml",
+      "application/xml",
+      "application/x-votable+xml",
+      "text/xml;content=x-votable"
+    ]
+  },
+  "status": {
+    "path": "/webservices/skybot/api/status.php",
+    "method": "GET",
+    "params": {
+      "-mime": "json",
+      "-project": "sbot2",
+      "-from": "Astragents"
+    },
+    "content_type": "application/json",
+    "envelope": "one_element_array",
+    "required_fields": {
+      "Status": "string",
+      "Date_start": "julian_day_number",
+      "Date_end": "julian_day_number",
+      "obj_aster": "nonnegative_integer",
+      "obj_planet": "nonnegative_integer",
+      "obj_satel": "nonnegative_integer",
+      "obj_comet": "nonnegative_integer",
+      "Last_update": "iso_datetime"
+    },
+    "allowed_states": ["ok", "update in progress", "check in progress", "unavailable"]
+  },
+  "votable_basic_fields": [
+    { "id": "num", "unit": null, "datatypes": ["char", "unicodeChar", "int", "long"] },
+    { "id": "name", "unit": null, "datatypes": ["char", "unicodeChar"] },
+    { "id": "ra", "unit": "h:m:s", "datatypes": ["char", "unicodeChar"] },
+    { "id": "de", "unit": "d:m:s", "datatypes": ["char", "unicodeChar"] },
+    { "id": "class", "unit": null, "datatypes": ["char", "unicodeChar"] },
+    { "id": "magv", "unit": null, "datatypes": ["float", "double"] },
+    { "id": "errpos", "unit": "arcsec", "datatypes": ["float", "double"] },
+    { "id": "angdist", "unit": "arcsec", "datatypes": ["float", "double"] },
+    { "id": "dracosdec", "unit": "arcsec/h", "datatypes": ["float", "double"] },
+    { "id": "ddec", "unit": "arcsec/h", "datatypes": ["float", "double"] },
+    { "id": "dgeo", "unit": "AU", "datatypes": ["float", "double"] },
+    { "id": "dhelio", "unit": "AU", "datatypes": ["float", "double"] },
+    { "id": "_raj2000", "unit": "deg", "datatypes": ["float", "double"] },
+    { "id": "_decj2000", "unit": "deg", "datatypes": ["float", "double"] },
+    { "id": "externallink", "unit": null, "datatypes": ["char", "unicodeChar"] }
+  ],
+  "coordinate_crosschecks": {
+    "display_coordinate_max_residual_arcsec": 15.5,
+    "provider_distance_max_residual_arcsec": 1.0
+  },
+  "value_normalization": {
+    "unnumbered_object_number_sentinels": ["", "-"],
+    "dash_sentinel_evidence_kind": "captured_official_provider_artifacts",
+    "dash_sentinel_raw_response_sha256": [
+      "c7ea1d29ed3c9e02272fa175c11e8de852bf6aed1ebbfc1a01e6951d5dbdff74",
+      "ab90950c8ac92e4a75954314e2edb5cab46d1588627fcc1f9f315a6b21c0762c",
+      "2cd87f8f04087acf87e189ed1a08b5dc3b2d0a4c783c402cac25ee9cc6d2a200",
+      "52ac93617f1bff79f34a2497d2acb492f4d4f2d27268765da1d5d15242cf6d29",
+      "3a255263cb0a551870c4f7895fa13e7854171ed72b88e7c26d4f5106a9c6c89b",
+      "e03dd021d934fb665e78e83938cefc275a3b90a61b269a236917a5cae9e48e88"
+    ]
+  },
+  "observer": {
+    "code": "I41",
+    "designation": "Palomar Mountain--ZTF"
+  },
+  "ztf_time": {
+    "time_scale": "UTC",
+    "jd_field": "candidate.jd",
+    "jd_semantics": "exposure_start",
+    "exposure_field": "candidate.exptime",
+    "midpoint_formula": "jd + exptime / 2 / 86400",
+    "source_version": "ztf-candidate-4.02-plus-irsa-utc-v1"
+  },
+  "sources": [
+    {
+      "url": "https://ssp.imcce.fr/webservices/skybot/api/conesearch/",
+      "hash_scope": "normalized_review_record_utf8",
+      "source_sha256": "44bd08e6e210d30d037eb79dcd8dfbff7f1eabd64f908abda908f68a3faa75e4"
+    },
+    {
+      "url": "https://ssp.imcce.fr/webservices/skybot/api/status/",
+      "hash_scope": "normalized_review_record_utf8",
+      "source_sha256": "dafea578d90fd6c743c5e5fe41092124b6d00877a6f4e31ad76ccabacb2de482"
+    },
+    {
+      "url": "https://ssp.imcce.fr/webservices/skybot/release_notes/",
+      "hash_scope": "normalized_review_record_utf8",
+      "source_sha256": "9bf46dcada2bed328bac88a6ec1ba04c8608d81915bb6eac5ecd45380b9b02b0"
+    },
+    {
+      "url": "https://raw.githubusercontent.com/ZwickyTransientFacility/ztf-avro-alert/master/schema/candidate.avsc",
+      "hash_scope": "normalized_review_record_utf8",
+      "source_sha256": "d4272505267d41aa2fe1b1c6f26ec75396990d7f539c68c87eeacfe1c9e4d84e"
+    },
+    {
+      "url": "https://irsa.ipac.caltech.edu/data/ZTF/docs/releases/dr04/src/dr04.html",
+      "hash_scope": "normalized_review_record_utf8",
+      "source_sha256": "0bd04c24a25e862bde5171093a674c7c32d4bc80b3bebddf596017aae4f649ea"
+    },
+    {
+      "url": "https://ssp.imcce.fr/webservices/data/displayIAUObsCodes.php",
+      "hash_scope": "observer_code_review_record",
+      "source_sha256": "95d522c74a640ac259da785528c63f728127cd51d5296d91874ec98a6c11ac77"
+    }
+  ],
+  "sanitized_fixtures": [
+    { "path": "examples/skybot_basic_numbered.vot", "sha256": "bfe0f621fe0155028bc1e3b2c1c588a2c7e5cf3e595aba52503a896d89a1a732" },
+    { "path": "examples/skybot_basic_unnumbered.vot", "sha256": "8f963cb01ef8608154bcbcecee5748e51453de37fcc09e4101ac49fb7e199289" },
+    { "path": "examples/skybot_complete_empty.vot", "sha256": "0c2dfa7bfd2a136b35c86dc5f44000d56767b09a07954819ef51068e15271e29" }
+  ],
+  "miriade": { "implemented": false, "semantics_must_not_be_mixed": true }
+}

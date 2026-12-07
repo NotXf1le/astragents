@@ -1,0 +1,56 @@
+{
+  "schema_version": "2.0",
+  "policy_version": "astragents-evidence-state-v2",
+  "required_roles": {
+    "image_analyst": {
+      "independent_reports": 2
+    },
+    "temporal_analyst": {
+      "independent_reports": 2
+    },
+    "catalog_analyst": {
+      "independent_reports": 1
+    },
+    "skeptic": {
+      "independent_reports": 1
+    }
+  },
+  "minimum_distinct_lineages": 4,
+  "detection_rule": {
+    "version": "ztf-alert-positive-v1",
+    "minimum_snr_psf": 5.0,
+    "maximum_nbad": 0,
+    "require_nbad": true,
+    "minimum_mindtoedge_px": 10.0,
+    "require_mindtoedge": true,
+    "minimum_drb_when_available": 0.5,
+    "maximum_masked_fraction_center_5x5": 0.0
+  },
+  "motion_policy": {
+    "model_version": "astrometric-h0-h1-v1",
+    "default_position_uncertainty_arcsec": 0.5,
+    "minimum_motion_arcsec_per_day": 0.3,
+    "minimum_delta_bic": 6.0,
+    "known_sso_max_distance_arcsec": 2.0
+  },
+  "follow_up_requirements": {
+    "minimum_alert_positive_detections": 2,
+    "minimum_distinct_nights": 1,
+    "verifier_status": "PASS"
+  },
+  "tns_readiness_requirements": {
+    "minimum_alert_positive_detections": 2,
+    "minimum_distinct_nights": 2,
+    "stationary_motion_required": true,
+    "human_signoff_required": true
+  },
+  "lineage_components": {
+    "model_id": "gpt-5.6-sol",
+    "prompt_family_version": "role-prompts-v2",
+    "measurement_pipeline_version": "2.0.0",
+    "feature_extractor_version": "ztf-metrics-v1",
+    "renderer_version": "nan-mask-renderer-v2",
+    "packet_schema_version": "2.2"
+  },
+  "confidence_policy": "self-reported confidence is retained only as per-report diagnostic metadata and is never averaged"
+}

@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/embedded_field_availability.schema.json",
+  "$defs": {
+    "field": {
+      "type": "object",
+      "required": ["field", "availability"],
+      "properties": {
+        "field": { "type": "string", "pattern": "^candidate\\.[A-Za-z0-9_]+$" },
+        "availability": {
+          "enum": [
+            "PRESENT_AND_POPULATED", "PRESENT_BUT_NULL",
+            "NOT_EXPOSED_BY_PINNED_CLIENT", "LOST_BY_ASTRAGENTS_SANITIZER",
+            "NOT_RETAINED_BY_PACKET_POLICY"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "current_source_hashes": {
+      "type": "object",
+      "required": [
+        "src/babamul/raw_models.py.git_blob_sha1",
+        "src/babamul/models.py.git_blob_sha1"
+      ],
+      "properties": {
+        "src/babamul/raw_models.py.git_blob_sha1": { "const": "fbb23fa25c3de177279371b9b52ed86f66807d10" },
+        "src/babamul/models.py.git_blob_sha1": { "const": "0070a1f5c299ff021763aeaa0b6fcc51d3e2077f" }
+      },
+      "additionalProperties": false
+    },
+    "source_provenance": {
+      "type": "object",
+      "required": ["repository", "commit_sha", "pypi_sdist_sha256", "pypi_wheel_sha256"],
+      "properties": {
+        "repository": { "const": "boom-astro/babamul" },
+        "commit_sha": { "const": "63eee0afa920f16d87c50b7ba4dd90b163c08f32" },
+        "pypi_sdist_sha256": { "const": "0938438e7a218eb9794012f899e7e6554ea3db6f23a3662aa4205ea06d482206" },
+        "pypi_wheel_sha256": { "const": "4457f26a76e28c509926c16df9e8d6abd8d7a6ef3ccc44c4f68e789b55523791" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "required": [
+    "schema_version", "client_distribution", "client_version", "runtime_model",
+    "runtime_model_field_order_sha256", "packet_retention_policy_version",
+    "source_provenance", "source_hashes",
+    "ztf_candidate_schema_version", "coordinate_frame", "fields"
+  ],
+  "properties": {
+    "schema_version": { "const": "babamul-field-availability-v2" },
+    "client_distribution": { "const": "babamul" },
+    "client_version": { "const": "0.1.0a7" },
+    "runtime_model": { "const": "babamul.raw_models.ZtfCandidate" },
+    "runtime_model_field_order_sha256": { "const": "8203fdfe1844108791bca4633f947bf51773cc34ecc3b62292aa6079fe4961f9" },
+    "packet_retention_policy_version": { "const": "astragents-live-candidate-retention-v1" },
+    "source_provenance": { "$ref": "#/$defs/source_provenance" },
+    "source_hashes": { "$ref": "#/$defs/current_source_hashes" },
+    "ztf_candidate_schema_version": { "const": "4.02" },
+    "coordinate_frame": { "const": "ztf_j2000" },
+    "fields": {
+      "type": "array",
+      "minItems": 86,
+      "maxItems": 86,
+      "items": { "$ref": "#/$defs/field" }
+    }
+  },
+  "additionalProperties": false
+}

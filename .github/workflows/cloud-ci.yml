@@ -1,0 +1,52 @@
+name: Cloud CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.3
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            cloud/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.10"
+          cache: pip
+          cache-dependency-path: resources/pipeline/requirements.txt
+
+      - name: Install JavaScript dependencies
+        run: |
+          npm ci
+          npm --prefix cloud ci
+
+      - name: Install scientific test dependencies
+        run: |
+          python -m pip install -r resources/pipeline/requirements.txt
+          python -m pip install --no-deps ./resources/pipeline
+
+      - name: Verify portable browser and scientific resource contracts
+        run: npm test
+
+      - name: Verify Cloud control plane and Python differential reference
+        run: npm --prefix cloud run check:control-plane
+
+      - name: Verify Python reference runner
+        run: npm --prefix cloud run test:runner
+
+      - name: Verify scientific pipeline
+        run: npm --prefix cloud run test:pipeline

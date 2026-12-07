@@ -1,0 +1,209 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/native_astrometry.schema.json",
+  "type": "object",
+  "required": [
+    "schema_version", "algorithm_version", "provider_version", "policy_version",
+    "policy_sha256", "policy", "epoch_id",
+    "candid", "pid", "field", "rcid", "fid", "jd", "alert_ra_deg",
+    "alert_dec_deg", "status",
+    "limitation_codes", "metadata", "products", "measurement", "diagnostics"
+  ],
+  "properties": {
+    "schema_version": { "const": "ztf-native-astrometry-v1" },
+    "algorithm_version": { "const": "ztf-native-psf-wcs-covariance-v1" },
+    "provider_version": { "const": "irsa-ztf-science-products-v1" },
+    "policy_version": { "const": "ztf-native-astrometry-policy-v1" },
+    "policy_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "policy": {
+      "type": "object",
+      "required": [
+        "schema_version", "enabled", "algorithm_version", "provider_version",
+        "metadata_endpoint", "product_root", "request_timeout_seconds",
+        "max_metadata_bytes", "max_product_bytes", "cutout_size_pixels",
+        "fit_half_size_pixels", "search_radius_pixels", "minimum_fit_snr",
+        "maximum_centroid_residual_pixels", "minimum_valid_fit_pixels",
+        "fatal_mask_bits", "minimum_position_uncertainty_arcsec",
+        "maximum_position_uncertainty_arcsec", "metadata_jd_tolerance_days"
+      ],
+      "properties": {
+        "schema_version": { "const": "ztf-native-astrometry-policy-v1" },
+        "enabled": { "type": "boolean" },
+        "algorithm_version": { "const": "ztf-native-psf-wcs-covariance-v1" },
+        "provider_version": { "const": "irsa-ztf-science-products-v1" },
+        "metadata_endpoint": { "const": "https://irsa.ipac.caltech.edu/ibe/search/ztf/products/sci" },
+        "product_root": { "const": "https://irsa.ipac.caltech.edu/ibe/data/ztf/products/sci" },
+        "request_timeout_seconds": { "type": "number", "exclusiveMinimum": 0 },
+        "max_metadata_bytes": { "type": "integer", "minimum": 1 },
+        "max_product_bytes": { "type": "integer", "minimum": 1 },
+        "cutout_size_pixels": { "type": "integer", "minimum": 31, "maximum": 255 },
+        "fit_half_size_pixels": { "type": "integer", "minimum": 4 },
+        "search_radius_pixels": { "type": "number", "exclusiveMinimum": 0 },
+        "minimum_fit_snr": { "type": "number", "exclusiveMinimum": 0 },
+        "maximum_centroid_residual_pixels": { "type": "number", "exclusiveMinimum": 0 },
+        "minimum_valid_fit_pixels": { "type": "integer", "minimum": 1 },
+        "fatal_mask_bits": { "type": "integer", "minimum": 0 },
+        "minimum_position_uncertainty_arcsec": { "type": "number", "exclusiveMinimum": 0 },
+        "maximum_position_uncertainty_arcsec": { "type": "number", "exclusiveMinimum": 0 },
+        "metadata_jd_tolerance_days": { "type": "number", "exclusiveMinimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "epoch_id": { "type": "string", "pattern": "^epoch_[0-9]{3}$" },
+    "candid": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+    "pid": { "type": ["integer", "null"], "minimum": 0 },
+    "field": { "type": ["integer", "null"], "minimum": 1 },
+    "rcid": { "type": ["integer", "null"], "minimum": 0, "maximum": 63 },
+    "fid": { "type": ["integer", "null"], "minimum": 1, "maximum": 3 },
+    "jd": { "type": ["number", "null"] },
+    "alert_ra_deg": { "type": ["number", "null"], "minimum": 0, "maximum": 360 },
+    "alert_dec_deg": { "type": ["number", "null"], "minimum": -90, "maximum": 90 },
+    "status": { "enum": ["AVAILABLE", "UNAVAILABLE", "REJECTED", "NOT_APPLICABLE"] },
+    "limitation_codes": {
+      "type": "array", "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 }
+    },
+    "metadata": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": [
+            "endpoint", "query", "response_path", "response_sha256",
+            "response_bytes", "matched_row"
+          ],
+          "properties": {
+            "endpoint": { "const": "https://irsa.ipac.caltech.edu/ibe/search/ztf/products/sci" },
+            "query": {
+              "type": "object",
+              "required": ["WHERE", "COLUMNS", "ct"],
+              "properties": {
+                "WHERE": { "type": "string", "pattern": "^pid=[0-9]+$" },
+                "COLUMNS": { "const": "pid,filefracday,field,ccdid,qid,filtercode,imgtypecode,obsjd,seeing" },
+                "ct": { "const": "csv" }
+              },
+              "additionalProperties": false
+            },
+            "response_path": { "const": "native_metadata.csv" },
+            "response_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+            "response_bytes": { "type": "integer", "minimum": 1, "maximum": 262144 },
+            "matched_row": {
+              "oneOf": [
+                { "type": "null" },
+                {
+                  "type": "object",
+                  "required": [
+                    "pid", "filefracday", "field", "ccdid", "qid", "filtercode",
+                    "imgtypecode", "obsjd", "seeing"
+                  ],
+                  "properties": {
+                    "pid": { "type": ["string", "null"] },
+                    "filefracday": { "type": ["string", "null"] },
+                    "field": { "type": ["string", "null"] },
+                    "ccdid": { "type": ["string", "null"] },
+                    "qid": { "type": ["string", "null"] },
+                    "filtercode": { "type": ["string", "null"] },
+                    "imgtypecode": { "type": ["string", "null"] },
+                    "obsjd": { "type": ["string", "null"] },
+                    "seeing": { "type": ["string", "null"] }
+                  },
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "products": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["path", "source_url", "source_query", "sha256", "bytes"],
+        "properties": {
+          "path": { "enum": ["native_difference.fits", "native_difference_psf.fits", "native_science_mask.fits"] },
+          "source_url": { "type": "string", "pattern": "^https://irsa\\.ipac\\.caltech\\.edu/ibe/data/ztf/products/sci/" },
+          "source_query": { "type": ["object", "null"] },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+          "bytes": { "type": "integer", "minimum": 1, "maximum": 16777216 }
+        },
+        "additionalProperties": false
+      }
+    },
+    "measurement": {
+      "oneOf": [
+        { "type": "null" },
+        {
+          "type": "object",
+          "required": [
+            "position_uncertainty_arcsec", "position_uncertainty_origin",
+            "position_uncertainty_provenance", "position_sigma_ra_cosdec_arcsec",
+            "position_sigma_dec_arcsec", "position_correlation",
+            "position_covariance_arcsec2"
+          ],
+          "properties": {
+            "position_uncertainty_arcsec": { "type": "number", "exclusiveMinimum": 0 },
+            "position_uncertainty_origin": { "const": "MEASURED" },
+            "position_uncertainty_provenance": { "const": "ztf-native-psf-wcs-covariance-v1" },
+            "position_sigma_ra_cosdec_arcsec": { "type": "number", "exclusiveMinimum": 0 },
+            "position_sigma_dec_arcsec": { "type": "number", "exclusiveMinimum": 0 },
+            "position_correlation": { "type": "number", "minimum": -1, "maximum": 1 },
+            "position_covariance_arcsec2": {
+              "type": "array", "minItems": 2, "maxItems": 2,
+              "items": {
+                "type": "array", "minItems": 2, "maxItems": 2,
+                "items": { "type": "number" }
+              }
+            }
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "diagnostics": { "type": ["object", "null"] }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "const": "AVAILABLE" } } },
+      "then": {
+        "properties": {
+          "measurement": { "type": "object" },
+          "metadata": {
+            "type": "object",
+            "properties": { "matched_row": { "type": "object" } }
+          },
+          "products": { "minItems": 3, "maxItems": 3 },
+          "limitation_codes": { "maxItems": 0 },
+          "diagnostics": { "type": "object" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "const": "REJECTED" } } },
+      "then": {
+        "properties": {
+          "measurement": { "type": "null" },
+          "metadata": {
+            "type": "object",
+            "properties": { "matched_row": { "type": "object" } }
+          },
+          "products": { "minItems": 3, "maxItems": 3 },
+          "limitation_codes": { "minItems": 1 },
+          "diagnostics": { "type": "object" }
+        }
+      }
+    },
+    {
+      "if": { "properties": { "status": { "enum": ["UNAVAILABLE", "NOT_APPLICABLE"] } } },
+      "then": {
+        "properties": {
+          "measurement": { "type": "null" },
+          "products": { "maxItems": 0 },
+          "limitation_codes": { "minItems": 1 }
+        }
+      }
+    }
+  ],
+  "additionalProperties": false
+}

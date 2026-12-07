@@ -1,0 +1,111 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/association_epoch_index.schema.json",
+  "type": "object",
+  "required": [
+    "schema_version", "source", "selection_universe", "cutout_selection_independent",
+    "observation_evidence_cutoff_jd", "counts", "epochs"
+  ],
+  "properties": {
+    "schema_version": { "const": "association-epoch-index-v1" },
+    "source": {
+      "type": "object",
+      "required": [
+        "api", "client_version", "returned_record_count",
+        "deduplicated_full_alert_count", "fallback_source", "duplicate_candid_conflicts",
+        "duplicate_conflicts", "epoch_universe_completeness", "completeness_basis",
+        "limitation_codes"
+      ],
+      "properties": {
+        "api": { "const": "babamul_get_alerts_by_object_id" },
+        "client_version": { "const": "0.1.0a7" },
+        "returned_record_count": { "type": "integer", "minimum": 0 },
+        "deduplicated_full_alert_count": { "type": "integer", "minimum": 0 },
+        "fallback_source": { "enum": ["none", "get_object_current"] },
+        "duplicate_candid_conflicts": { "type": "integer", "minimum": 0 },
+        "duplicate_conflicts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["candid", "record_count", "normalized_record_sha256"],
+            "properties": {
+              "candid": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+              "record_count": { "type": "integer", "minimum": 2 },
+              "normalized_record_sha256": {
+                "type": "array", "minItems": 2, "uniqueItems": true,
+                "items": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+              }
+            },
+            "additionalProperties": false
+          }
+        },
+        "epoch_universe_completeness": { "enum": ["verified", "unverified", "partial"] },
+        "completeness_basis": { "type": "string", "minLength": 1 },
+        "limitation_codes": { "type": "array", "uniqueItems": true, "items": { "type": "string", "minLength": 1 } }
+      },
+      "additionalProperties": false
+    },
+    "selection_universe": { "const": "returned_full_alerts_before_cutoff" },
+    "cutout_selection_independent": { "const": true },
+    "observation_evidence_cutoff_jd": { "type": "number" },
+    "counts": {
+      "type": "object",
+      "required": ["indexed_epoch_count", "eligible_epoch_count", "cutout_selected_count"],
+      "properties": {
+        "indexed_epoch_count": { "type": "integer", "minimum": 0 },
+        "eligible_epoch_count": { "type": "integer", "minimum": 0 },
+        "cutout_selected_count": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "epochs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "candid", "jd_start", "exposure_seconds", "midpoint_jd", "time_source", "time_state",
+          "ra_deg", "dec_deg", "coordinate_frame", "coordinate_frame_source",
+          "ztf_candidate_schema_version", "valid_alert_positive_detection",
+          "association_epoch_eligible", "exclusion_reasons", "cutout_selected"
+        ],
+        "properties": {
+          "candid": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+          "jd_start": { "type": ["number", "null"] },
+          "exposure_seconds": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+          "midpoint_jd": { "type": ["number", "null"] },
+          "time_source": { "enum": ["full_alert_candidate", "unavailable"] },
+          "time_state": { "enum": ["midpoint_available", "start_only", "time_unusable"] },
+          "ra_deg": { "type": ["number", "null"] },
+          "dec_deg": { "type": ["number", "null"] },
+          "coordinate_frame": { "enum": ["ztf_j2000", "unverified"] },
+          "coordinate_frame_source": { "type": "string", "minLength": 1 },
+          "ztf_candidate_schema_version": { "type": ["string", "null"] },
+          "position_uncertainty_arcsec": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+          "position_uncertainty_origin": { "enum": ["MEASURED", "DERIVED", "CONFIG_DEFAULT", "UNKNOWN"] },
+          "position_uncertainty_provenance": { "type": ["string", "null"] },
+          "position_sigma_ra_cosdec_arcsec": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+          "position_sigma_dec_arcsec": { "type": ["number", "null"], "exclusiveMinimum": 0 },
+          "position_correlation": { "type": ["number", "null"], "minimum": -1, "maximum": 1 },
+          "position_covariance_arcsec2": {
+            "oneOf": [
+              { "type": "null" },
+              {
+                "type": "array", "minItems": 2, "maxItems": 2,
+                "items": {
+                  "type": "array", "minItems": 2, "maxItems": 2,
+                  "items": { "type": "number" }
+                }
+              }
+            ]
+          },
+          "valid_alert_positive_detection": { "type": "boolean" },
+          "association_epoch_eligible": { "type": "boolean" },
+          "exclusion_reasons": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+          "cutout_selected": { "type": "boolean" }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}

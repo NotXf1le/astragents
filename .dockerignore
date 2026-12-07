@@ -1,0 +1,17 @@
+.git
+.github
+.codex
+.playwright-cli
+node_modules
+cloud/node_modules
+dist
+dist-electron
+release
+resources/pipeline/build
+**/__pycache__
+**/*.pyc
+**/*.egg-info
+**/.env
+**/.dev.vars
+**/reports
+**/runtime

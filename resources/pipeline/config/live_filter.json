@@ -1,0 +1,16 @@
+{
+  "schema_version": "2.0",
+  "survey": "ZTF",
+  "window_days": 0.99,
+  "filters": {
+    "min_drb": 0.5,
+    "is_stationary": true,
+    "is_rock": false,
+    "is_star": false
+  },
+  "post_filters": {
+    "max_candidate_age_days": 30,
+    "require_valid_current_alert": true
+  },
+  "note": "ndethist is context-only survey history. Live eligibility uses the current alert and deterministic packet evidence."
+}

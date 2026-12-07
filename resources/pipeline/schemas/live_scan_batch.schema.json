@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.org/schemas/live_scan_batch.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "selection_version", "window", "filters", "post_filters", "candidates"],
+  "properties": {
+    "schema_version": { "const": "live-scan-batch-v1" },
+    "selection_version": { "const": "live-newest-eligible-per-object-v1" },
+    "window": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["start_jd", "end_jd"],
+      "properties": {
+        "start_jd": { "type": "number", "exclusiveMinimum": 0 },
+        "end_jd": { "type": "number", "exclusiveMinimum": 0 }
+      }
+    },
+    "filters": { "type": "object" },
+    "post_filters": { "type": "object" },
+    "candidates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["object_id", "candid", "jd", "ra", "dec", "magpsf", "drb", "ndethist"],
+        "properties": {
+          "object_id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[^\\u0000-\\u001f\\u007f]+$" },
+          "candid": { "type": "string", "pattern": "^(?:0|[1-9][0-9]{0,31})$" },
+          "jd": { "type": "number", "exclusiveMinimum": 0 },
+          "ra": { "type": ["number", "null"] },
+          "dec": { "type": ["number", "null"] },
+          "magpsf": { "type": ["number", "null"] },
+          "drb": { "type": ["number", "null"] },
+          "ndethist": { "type": ["number", "null"] }
+        }
+      }
+    }
+  }
+}

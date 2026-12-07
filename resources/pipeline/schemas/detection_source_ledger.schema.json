@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/detection_source_ledger.schema.json",
+  "title": "Astragents normalized detection source ledger",
+  "type": "object",
+  "required": ["schema_version", "reconciliation_version", "status", "counts", "records", "events"],
+  "properties": {
+    "schema_version": { "const": "ztf-detection-source-ledger-v1" },
+    "reconciliation_version": { "const": "ztf-detection-event-reconciliation-v2" },
+    "status": { "const": "COMPLETE" },
+    "counts": {
+      "type": "object",
+      "required": ["source_record_count", "canonical_event_count", "merged_source_record_count"],
+      "properties": {
+        "source_record_count": { "type": "integer", "minimum": 1 },
+        "canonical_event_count": { "type": "integer", "minimum": 1 },
+        "merged_source_record_count": { "type": "integer", "minimum": 0 }
+      },
+      "additionalProperties": false
+    },
+    "records": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "source_record_id", "source_kind", "source_index", "candid",
+          "measurement", "disposition", "canonical_event_id"
+        ],
+        "properties": {
+          "source_record_id": { "type": "string", "pattern": "^(get_alerts|get_object_current|prv_candidate):[0-9]{6}$" },
+          "source_kind": { "enum": ["get_alerts", "get_object_current", "prv_candidate"] },
+          "source_index": { "type": "integer", "minimum": 1 },
+          "candid": {
+            "oneOf": [
+              { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+              { "type": "null" }
+            ]
+          },
+          "measurement": { "$ref": "#/$defs/measurement" },
+          "disposition": { "enum": ["CANONICAL", "MERGED_ECHO"] },
+          "canonical_event_id": { "type": "string", "pattern": "^event_[0-9]{6}$" }
+        },
+        "allOf": [{
+          "if": {
+            "properties": { "candid": { "type": "null" } },
+            "required": ["candid"]
+          },
+          "then": {
+            "properties": {
+              "measurement": {
+                "allOf": [{
+                  "anyOf": [
+                    { "properties": { "pid": { "type": "integer" } }, "required": ["pid"] },
+                    {
+                      "properties": { "field": { "type": "integer" }, "rcid": { "type": "integer" } },
+                      "required": ["field", "rcid"]
+                    },
+                    {
+                      "properties": { "psfFlux": { "type": "number" }, "psfFluxErr": { "type": "number" } },
+                      "required": ["psfFlux", "psfFluxErr"]
+                    },
+                    {
+                      "properties": { "magpsf": { "type": "number" }, "sigmapsf": { "type": "number" } },
+                      "required": ["magpsf", "sigmapsf"]
+                    },
+                    {
+                      "properties": { "ra_offset_deg": { "type": "number" }, "dec_offset_deg": { "type": "number" } },
+                      "required": ["ra_offset_deg", "dec_offset_deg"]
+                    }
+                  ]
+                }]
+              }
+            }
+          }
+        }],
+        "additionalProperties": false
+      }
+    },
+    "events": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["canonical_event_id", "candid", "selected_source_record_id", "source_record_ids"],
+        "properties": {
+          "canonical_event_id": { "type": "string", "pattern": "^event_[0-9]{6}$" },
+          "candid": {
+            "oneOf": [
+              { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+              { "type": "null" }
+            ]
+          },
+          "selected_source_record_id": { "type": "string", "pattern": "^(get_alerts|get_object_current|prv_candidate):[0-9]{6}$" },
+          "source_record_ids": {
+            "type": "array",
+            "minItems": 1,
+            "uniqueItems": true,
+            "items": { "type": "string", "pattern": "^(get_alerts|get_object_current|prv_candidate):[0-9]{6}$" }
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "$defs": {
+    "nullableNumber": { "type": ["number", "null"] },
+    "nullableInteger": { "type": ["integer", "null"] },
+    "measurement": {
+      "type": "object",
+      "required": [
+        "jd", "band", "isdiffpos", "pid", "field", "rcid", "magpsf", "sigmapsf",
+        "diffmaglim", "psfFlux", "psfFluxErr", "snr_psf", "nbad", "nneg", "mindtoedge", "drb",
+        "drbversion", "ra_offset_deg", "dec_offset_deg"
+      ],
+      "properties": {
+        "jd": { "type": "number" },
+        "band": { "enum": ["g", "r", "i"] },
+        "isdiffpos": { "type": "boolean" },
+        "pid": { "$ref": "#/$defs/nullableInteger" },
+        "field": { "$ref": "#/$defs/nullableInteger" },
+        "rcid": { "$ref": "#/$defs/nullableInteger" },
+        "magpsf": { "$ref": "#/$defs/nullableNumber" },
+        "sigmapsf": { "$ref": "#/$defs/nullableNumber" },
+        "diffmaglim": { "$ref": "#/$defs/nullableNumber" },
+        "psfFlux": { "$ref": "#/$defs/nullableNumber" },
+        "psfFluxErr": { "$ref": "#/$defs/nullableNumber" },
+        "snr_psf": { "$ref": "#/$defs/nullableNumber" },
+        "nbad": { "$ref": "#/$defs/nullableInteger" },
+        "nneg": { "$ref": "#/$defs/nullableInteger" },
+        "mindtoedge": { "$ref": "#/$defs/nullableNumber" },
+        "drb": { "$ref": "#/$defs/nullableNumber" },
+        "drbversion": { "type": ["string", "number", "null"] },
+        "ra_offset_deg": { "$ref": "#/$defs/nullableNumber" },
+        "dec_offset_deg": { "$ref": "#/$defs/nullableNumber" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

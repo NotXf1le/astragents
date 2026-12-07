@@ -1,0 +1,18 @@
+{
+  "decisionAttemptIds": [
+    { "name": "canonical", "value": "01234567-89ab-4cde-8fab-0123456789ab", "valid": true },
+    { "name": "uppercase", "value": "01234567-89AB-4CDE-8FAB-0123456789AB", "valid": false },
+    { "name": "wrong_version", "value": "01234567-89ab-3cde-8fab-0123456789ab", "valid": false },
+    { "name": "wrong_variant", "value": "01234567-89ab-4cde-7fab-0123456789ab", "valid": false }
+  ],
+  "completedAts": [
+    { "name": "canonical", "value": "2026-08-21T12:34:56.789Z", "valid": true },
+    { "name": "leap_day", "value": "2024-02-29T00:00:00.000Z", "valid": true },
+    { "name": "offset", "value": "2026-08-21T14:34:56.789+02:00", "valid": false },
+    { "name": "date_only", "value": "2026-08-21", "valid": false },
+    { "name": "non_leap_day", "value": "2025-02-29T00:00:00.000Z", "valid": false },
+    { "name": "impossible_day", "value": "2026-04-31T00:00:00.000Z", "valid": false },
+    { "name": "missing_milliseconds", "value": "2026-08-21T12:34:56Z", "valid": false },
+    { "name": "trailing_garbage", "value": "2026-08-21T12:34:56.789Zjunk", "valid": false }
+  ]
+}

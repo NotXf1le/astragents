@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/verification_report.schema.json",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "status",
+    "reproduction_pass",
+    "inputs",
+    "algorithm_versions",
+    "checks",
+    "computed",
+    "discrepancies",
+    "warnings",
+    "hard_blocks"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "packet_id": { "type": ["string", "null"] },
+    "status": { "enum": ["PASS", "FAIL", "INDETERMINATE"] },
+    "reproduction_pass": { "type": "boolean" },
+    "inputs": { "type": "object" },
+    "algorithm_versions": { "type": "object" },
+    "checks": { "type": "object" },
+    "computed": { "type": "object" },
+    "discrepancies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["check", "code"],
+        "properties": {
+          "check": { "type": "string", "minLength": 1 },
+          "code": { "type": "string", "pattern": "^[A-Z0-9_]+$" }
+        },
+        "additionalProperties": true
+      }
+    },
+    "warnings": { "type": "array", "items": { "type": "string" } },
+    "hard_blocks": { "type": "array", "items": { "type": "string" } }
+  },
+  "additionalProperties": false
+}

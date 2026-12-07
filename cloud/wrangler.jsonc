@@ -1,0 +1,38 @@
+{
+  "$schema": "https://raw.githubusercontent.com/cloudflare/workers-sdk/main/packages/wrangler/config-schema.json",
+  "name": "astragents-cloud",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-07-21",
+  "assets": {
+    "directory": "./dist-web",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/download/windows", "/healthz", "/readyz"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "astragents-cloud",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "preview_database_id": "astragents-cloud-local",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "ARTIFACTS",
+      "bucket_name": "astragents-artifacts"
+    }
+  ],
+  "vars": {
+    "ENVIRONMENT": "development",
+    "PUBLIC_ORIGIN": "http://localhost:8787",
+    "CURRENT_TERMS_VERSION": "alpha-notice-v1",
+    "CURRENT_PRIVACY_VERSION": "alpha-notice-v1",
+    "CURRENT_ANALYSIS_PROTOCOL_VERSION": "cloud-analysis-protocol-v3",
+    "CURRENT_PROTOCOL_MANIFEST_SHA256": "c2eeb71fbc2883d134c9dac4676b9461807582cf891b18406bdb2fa64512c470",
+    "ASSIGNMENT_ISSUANCE_ENABLED": "false",
+    "MINIMUM_WINDOWS_VERSION": "0.4.0-alpha.1",
+    "ALLOW_DEV_AUTH": "false"
+  }
+}

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/live_model_input_manifest.schema.json",
+  "type": "object",
+  "required": [
+    "schema_version", "policy_version", "packet_id", "trigger_candid", "cutoff_jd",
+    "epoch_limit", "total_epoch_count", "visible_epoch_count", "selected_epoch_ids",
+    "omitted_epoch_ids", "visible_sources", "omitted_sources", "model_visible_input",
+    "source_manifest_sha256", "model_input_sha256"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "policy_version": { "type": "string", "minLength": 1 },
+    "packet_id": { "type": "string", "pattern": "^agpkt_[a-f0-9]{16}$" },
+    "trigger_candid": { "type": "string", "pattern": "^(0|[1-9][0-9]*)$" },
+    "cutoff_jd": { "type": "number" },
+    "epoch_limit": { "type": "integer", "minimum": 1 },
+    "total_epoch_count": { "type": "integer", "minimum": 1 },
+    "visible_epoch_count": { "type": "integer", "minimum": 0 },
+    "selected_epoch_ids": { "type": "array", "items": { "type": "string", "pattern": "^epoch_[0-9]{3}$" }, "uniqueItems": true },
+    "omitted_epoch_ids": { "type": "array", "items": { "type": "string", "pattern": "^epoch_[0-9]{3}$" }, "uniqueItems": true },
+    "visible_sources": { "type": "array", "items": { "$ref": "#/$defs/visibleSource" } },
+    "omitted_sources": { "type": "array", "items": { "$ref": "#/$defs/omittedSource" } },
+    "model_visible_input": { "type": "array", "items": { "$ref": "#/$defs/modelInput" } },
+    "source_manifest_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "model_input_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+  },
+  "$defs": {
+    "visibleSource": {
+      "type": "object",
+      "required": ["source_id", "epoch_id", "plane", "path", "sha256", "media_type"],
+      "properties": {
+        "source_id": { "type": "string", "minLength": 1 },
+        "epoch_id": { "type": "string", "pattern": "^epoch_[0-9]{3}$" },
+        "plane": { "enum": ["science", "template", "difference", "difference_annotated"] },
+        "path": { "type": "string", "pattern": "^observations/epoch_[0-9]{3}/[^/]+\\.png$" },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "media_type": { "const": "image/png" }
+      },
+      "additionalProperties": false
+    },
+    "omittedSource": {
+      "type": "object",
+      "required": ["source_id", "path", "sha256", "reason"],
+      "properties": {
+        "source_id": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "type": ["string", "null"], "pattern": "^[a-f0-9]{64}$" },
+        "reason": { "enum": ["EPOCH_NOT_SELECTED", "VERIFIER_ONLY", "SOURCE_MISSING", "EPOCH_LIMIT_REACHED"] }
+      },
+      "additionalProperties": false
+    },
+    "modelInput": {
+      "type": "object",
+      "required": ["type", "source_id", "path", "sha256", "media_type"],
+      "properties": {
+        "type": { "const": "image" },
+        "source_id": { "type": "string", "minLength": 1 },
+        "path": { "type": "string", "minLength": 1 },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+        "media_type": { "const": "image/png" }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

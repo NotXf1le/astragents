@@ -1,0 +1,40 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/live_preflight.schema.json",
+  "type": "object",
+  "required": [
+    "schema_version", "policy_version", "packet_id", "status", "verification_status",
+    "verifier_codes", "technical_blocker_codes", "scientific_limitation_codes",
+    "scientific_hard_block_codes", "warning_messages", "missing_evidence"
+  ],
+  "properties": {
+    "schema_version": { "const": "1.0" },
+    "policy_version": { "type": "string", "minLength": 1 },
+    "packet_id": { "type": "string", "pattern": "^agpkt_[a-f0-9]{16}$" },
+    "status": { "enum": ["READY", "BLOCKED"] },
+    "verification_status": { "enum": ["PASS", "FAIL", "INDETERMINATE"] },
+    "verifier_codes": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+    "technical_blocker_codes": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+    "scientific_limitation_codes": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+    "scientific_hard_block_codes": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true },
+    "warning_messages": { "type": "array", "items": { "type": "string" } },
+    "missing_evidence": {
+      "type": "array",
+      "items": { "$ref": "#/$defs/missingEvidence" }
+    }
+  },
+  "$defs": {
+    "missingEvidence": {
+      "type": "object",
+      "required": ["code", "domain", "detail", "source_ids"],
+      "properties": {
+        "code": { "type": "string", "minLength": 1 },
+        "domain": { "enum": ["DATA_QUALITY", "SIGNAL", "MORPHOLOGY", "TEMPORAL", "MOTION", "ASSOCIATION", "CLASSIFIER"] },
+        "detail": { "type": "string", "minLength": 1 },
+        "source_ids": { "type": "array", "items": { "type": "string", "minLength": 1 }, "uniqueItems": true }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

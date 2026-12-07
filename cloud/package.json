@@ -1,0 +1,48 @@
+{
+  "name": "@astragents/cloud",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Private Astragents Sites control plane for identity, Cloud assignments, canonical validation, and consensus.",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "build": "npm run build:api && npm run build:frontend && npm run build:sites",
+    "build:scientific-resources": "node scripts/build-scientific-resources.mjs",
+    "build:api": "node scripts/clean-build-output.mjs && node scripts/run-tsc.mjs -p tsconfig.json",
+    "build:frontend": "vite build --config vite.config.ts",
+    "build:sites": "node scripts/build-sites.mjs",
+    "typecheck": "npm run typecheck:api && npm run typecheck:frontend",
+    "typecheck:api": "node scripts/run-tsc.mjs -p tsconfig.json --noEmit",
+    "typecheck:frontend": "node scripts/run-tsc.mjs -p tsconfig.frontend.json --noEmit",
+    "dev:frontend": "vite --config vite.config.ts",
+    "dev:local": "node --no-warnings scripts/local-dev-server.mjs",
+    "test": "npm run build && node --experimental-sqlite --test tests/*.test.mjs",
+    "test:pipeline": "node ../resources/pipeline/run-tests.mjs",
+    "test:runner": "node runner/run-tests.mjs",
+    "validate:schema": "node scripts/validate-schema.mjs",
+    "verify:production-edge": "node scripts/verify-web-production.mjs",
+    "check:control-plane": "npm run typecheck && npm run validate:schema && npm test",
+    "check": "npm run check:control-plane && npm run test:pipeline && npm run test:runner",
+    "init:dev": "node scripts/generate-dev-vars.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.120.0",
+    "@upstash/qstash": "2.13.0",
+    "jose": "5.10.0",
+    "ml-matrix": "6.15.0",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "saxes": "6.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.30",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "@vitejs/plugin-react": "5.0.4",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  },
+  "license": "UNLICENSED"
+}

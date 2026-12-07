@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/sso_provider_contract.schema.json",
+  "type": "object",
+  "required": [
+    "schema_version", "provider", "provider_contract_version", "reviewed_at_utc", "origin",
+    "cone", "status", "votable_basic_fields", "coordinate_crosschecks", "value_normalization", "observer",
+    "ztf_time", "sources", "sanitized_fixtures", "miriade"
+  ],
+  "properties": {
+    "schema_version": { "const": "sso-provider-contract-v3" },
+    "provider": { "const": "IMCCE_SKYBOT" },
+    "provider_contract_version": { "const": "skybot-http-contract-2026-07-21-empty-v2" },
+    "reviewed_at_utc": { "type": "string", "format": "date-time" },
+    "origin": { "const": "https://ssp.imcce.fr" },
+    "cone": {
+      "type": "object",
+      "required": ["path", "method", "params", "epoch_jd_min", "epoch_jd_max", "http_204", "http_200_empty_votable", "allowed_content_types"],
+      "properties": {
+        "path": { "const": "/webservices/skybot/api/conesearch.php" },
+        "method": { "const": "GET" },
+        "params": { "const": { "-mime": "votable", "-output": "basic", "-observer": "I41", "-filter": "0", "-objFilter": "111", "-refsys": "EQJ2000", "-from": "Astragents" } },
+        "epoch_jd_min": { "const": 2411320.0 },
+        "epoch_jd_max": { "const": 2473540.0 },
+        "http_204": { "const": "complete_empty_result" },
+        "http_200_empty_votable": {
+          "const": {
+            "signature_version": "skybot-http-200-empty-votable-v2",
+            "evidence_kind": "captured_official_provider_artifact",
+            "captured_at_utc": "2026-07-21T11:47:34.229659Z",
+            "raw_response_sha256": "a1fab084437f42418668136e75fd93f0dfe1d98366b7824c96f03a5dc05203d4",
+            "outer_query_status": "OK",
+            "resource_name": "Skybot.ConeSearch",
+            "result_query_status": "ERROR",
+            "message_prefix": "No solar system object was found in the requested FOV: RA(deg,hms) DEC(deg,dms): ",
+            "table_id": "SkybotConeSearch_results",
+            "table_name": "SkybotConeSearch",
+            "declared_rows": 0,
+            "field_count": 0,
+            "actual_rows": 0,
+            "request_binding_version": "skybot-empty-request-binding-v1",
+            "request_target_info_id": "reqTarget",
+            "request_target_info_name": "-c",
+            "request_epoch_info_id": "reqEpoch",
+            "request_epoch_info_name": "Epoch",
+            "message_coordinate_max_ulps": 4,
+            "message_epoch_fraction_digits": 2
+          }
+        },
+        "allowed_content_types": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "type": "string", "minLength": 1 } }
+      },
+      "additionalProperties": false
+    },
+    "status": {
+      "type": "object",
+      "required": ["path", "method", "params", "content_type", "envelope", "required_fields", "allowed_states"],
+      "properties": {
+        "path": { "const": "/webservices/skybot/api/status.php" },
+        "method": { "const": "GET" },
+        "params": { "const": { "-mime": "json", "-project": "sbot2", "-from": "Astragents" } },
+        "content_type": { "const": "application/json" },
+        "envelope": { "const": "one_element_array" },
+        "required_fields": { "type": "object", "minProperties": 8, "maxProperties": 8 },
+        "allowed_states": { "const": ["ok", "update in progress", "check in progress", "unavailable"] }
+      },
+      "additionalProperties": false
+    },
+    "votable_basic_fields": {
+      "type": "array", "minItems": 15, "maxItems": 15,
+      "items": {
+        "type": "object", "required": ["id", "unit", "datatypes"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "unit": { "type": ["string", "null"] },
+          "datatypes": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "enum": ["char", "unicodeChar", "int", "long", "float", "double"] } }
+        },
+        "additionalProperties": false
+      }
+    },
+    "coordinate_crosschecks": {
+      "const": { "display_coordinate_max_residual_arcsec": 15.5, "provider_distance_max_residual_arcsec": 1.0 }
+    },
+    "value_normalization": {
+      "const": {
+        "unnumbered_object_number_sentinels": ["", "-"],
+        "dash_sentinel_evidence_kind": "captured_official_provider_artifacts",
+        "dash_sentinel_raw_response_sha256": [
+          "c7ea1d29ed3c9e02272fa175c11e8de852bf6aed1ebbfc1a01e6951d5dbdff74",
+          "ab90950c8ac92e4a75954314e2edb5cab46d1588627fcc1f9f315a6b21c0762c",
+          "2cd87f8f04087acf87e189ed1a08b5dc3b2d0a4c783c402cac25ee9cc6d2a200",
+          "52ac93617f1bff79f34a2497d2acb492f4d4f2d27268765da1d5d15242cf6d29",
+          "3a255263cb0a551870c4f7895fa13e7854171ed72b88e7c26d4f5106a9c6c89b",
+          "e03dd021d934fb665e78e83938cefc275a3b90a61b269a236917a5cae9e48e88"
+        ]
+      }
+    },
+    "observer": { "const": { "code": "I41", "designation": "Palomar Mountain--ZTF" } },
+    "ztf_time": { "const": { "time_scale": "UTC", "jd_field": "candidate.jd", "jd_semantics": "exposure_start", "exposure_field": "candidate.exptime", "midpoint_formula": "jd + exptime / 2 / 86400", "source_version": "ztf-candidate-4.02-plus-irsa-utc-v1" } },
+    "sources": {
+      "type": "array", "minItems": 6, "maxItems": 6,
+      "items": {
+        "type": "object", "required": ["url", "hash_scope", "source_sha256"],
+        "properties": {
+          "url": { "type": "string", "pattern": "^https://" },
+          "hash_scope": { "type": "string", "minLength": 1 },
+          "source_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "sanitized_fixtures": {
+      "type": "array", "minItems": 3, "maxItems": 3,
+      "items": {
+        "type": "object", "required": ["path", "sha256"],
+        "properties": {
+          "path": { "type": "string", "pattern": "^examples/skybot_.*\\.vot$" },
+          "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "miriade": { "const": { "implemented": false, "semantics_must_not_be_mixed": true } }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,328 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/live_scientist_decision.schema.json",
+  "type": "object",
+  "required": [
+    "result",
+    "primary_hypothesis",
+    "strongest_alternative",
+    "selected_association_id",
+    "unresolved_questions",
+    "visual_observations",
+    "next_test",
+    "watch_plan",
+    "tool_findings",
+    "investigation_completion"
+  ],
+  "properties": {
+    "result": {
+      "type": "string",
+      "enum": [
+        "LIKELY_ARTIFACT",
+        "KNOWN_OBJECT",
+        "WATCH",
+        "FOLLOW_UP_CANDIDATE"
+      ]
+    },
+    "primary_hypothesis": {
+      "$ref": "#/$defs/hypothesis"
+    },
+    "strongest_alternative": {
+      "$ref": "#/$defs/hypothesis"
+    },
+    "selected_association_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "unresolved_questions": {
+      "type": "array",
+      "maxItems": 12,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 800
+      }
+    },
+    "visual_observations": {
+      "type": "array",
+      "maxItems": 24,
+      "items": {
+        "type": "object",
+        "required": [
+          "source_id",
+          "observation",
+          "status"
+        ],
+        "properties": {
+          "source_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "observation": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1200
+          },
+          "status": {
+            "type": "string",
+            "const": "UNVERIFIED"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "next_test": {
+      "type": "object",
+      "required": [
+        "action",
+        "objective",
+        "basis_evidence_ids",
+        "flip_condition"
+      ],
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "WAIT_FOR_NEXT_ALERT",
+            "OBTAIN_SECOND_EPOCH",
+            "OBTAIN_ADDITIONAL_FILTER",
+            "CHECK_ASSOCIATION",
+            "HUMAN_REVIEW",
+            "NONE"
+          ]
+        },
+        "objective": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600
+        },
+        "basis_evidence_ids": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "flip_condition": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600
+        }
+      },
+      "additionalProperties": false
+    },
+    "watch_plan": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "revisit_after_hours"
+      ],
+      "properties": {
+        "revisit_after_hours": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "flip_condition": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600
+        }
+      },
+      "additionalProperties": false
+    },
+    "completed_evidence_artifact_ids": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^tool_[a-f0-9]{24}$"
+      }
+    },
+    "tool_findings": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "artifact_id",
+          "kind",
+          "result_pointer",
+          "reported_value",
+          "subject",
+          "predicate",
+          "value",
+          "scope",
+          "uncertainty",
+          "limitations"
+        ],
+        "properties": {
+          "artifact_id": {
+            "type": "string",
+            "pattern": "^tool_[a-f0-9]{24}$"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "QUANTITATIVE",
+              "QUALITATIVE",
+              "LIMITATION",
+              "PROVIDER_STATE"
+            ]
+          },
+          "finding": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1600
+          },
+          "result_pointer": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 512
+          },
+          "reported_value": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ]
+          },
+          "subject": {
+            "type": "string",
+            "minLength": 1
+          },
+          "predicate": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ]
+          },
+          "scope": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "uncertainty": {
+            "type": [
+              "string",
+              "number",
+              "boolean",
+              "null"
+            ]
+          },
+          "limitations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "uniqueItems": true
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "investigation_completion": {
+      "type": "object",
+      "required": [
+        "stopping_reason",
+        "action_stability",
+        "rationale"
+      ],
+      "properties": {
+        "stopping_reason": {
+          "type": "string",
+          "enum": [
+            "ACTION_STABLE",
+            "NO_APPLICABLE_TEST",
+            "FUTURE_OBSERVATION_REQUIRED",
+            "INFORMATION_DECAY_DOMINATES",
+            "TECHNICAL_LIMITATION"
+          ]
+        },
+        "action_stability": {
+          "type": "string",
+          "enum": [
+            "STABLE",
+            "PROVISIONAL"
+          ]
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1600
+        }
+      },
+      "additionalProperties": false
+    },
+    "failed_tool_attempt_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      },
+      "uniqueItems": true
+    },
+    "cumulative_result_bytes": {
+      "type": "integer",
+      "minimum": 0
+    }
+  },
+  "$defs": {
+    "hypothesis": {
+      "type": "object",
+      "required": [
+        "name",
+        "explanation",
+        "supporting_evidence_ids",
+        "contradicting_evidence_ids"
+      ],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "explanation": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2400
+        },
+        "supporting_evidence_ids": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "contradicting_evidence_ids": {
+          "type": "array",
+          "maxItems": 32,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  "additionalProperties": false
+}

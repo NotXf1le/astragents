@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.org/schemas/live_scan_policy.schema.json",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema_version", "provider_window_days", "late_arrival_overlap_days"],
+  "properties": {
+    "schema_version": { "const": "live-scan-policy-v1" },
+    "provider_window_days": { "type": "number", "exclusiveMinimum": 0, "exclusiveMaximum": 1 },
+    "late_arrival_overlap_days": { "type": "number", "minimum": 0, "exclusiveMaximum": 1 }
+  }
+}

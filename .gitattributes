@@ -1,0 +1,4 @@
+# Scientific protocol resources are hashed byte-for-byte and must be identical
+# in Windows Node builds and Linux Cloud runner images.
+/resources/pipeline/** text=auto eol=lf
+/cloud/runner/** text=auto eol=lf

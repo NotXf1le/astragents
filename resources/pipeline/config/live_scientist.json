@@ -1,0 +1,14 @@
+{
+  "schema_version": "live-scientist-policy-v3",
+  "policy_version": "live-scientist-session-v3-adaptive",
+  "requested_model": "gpt-5.6-luna",
+  "reasoning_effort": "max",
+  "valid_positive_signal_claim_codes": [
+    "TRIGGER_POSITIVE_DETECTION_QUALITY_PASS"
+  ],
+  "terminal_artifact_claim_codes": [
+    "TRIGGER_CENTRAL_BAD_PIXELS_PRESENT",
+    "TRIGGER_CENTRAL_MASK_CONTAMINATION"
+  ],
+  "association_coverage_claim_code": "AS_OF_ASSOCIATION_COVERAGE_COMPLETE"
+}

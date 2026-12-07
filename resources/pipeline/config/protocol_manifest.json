@@ -1,0 +1,43 @@
+{
+  "schema_version": "astragents-protocol-manifest-v2",
+  "analysis_protocol_version": "cloud-analysis-protocol-v3",
+  "pipeline": {
+    "package": "astragents-ztf",
+    "version": "0.4.0"
+  },
+  "live_filter": {
+    "version": "2.0",
+    "sha256": "65b2aff726200a7ab7ee44a472408a671a1c2061c1fd0bda66b5f3a40706e958"
+  },
+  "packet": {
+    "schema_version": "2.2",
+    "schema_sha256": "9d8e80ca58c4d0da80a1ca055c70e0d5a4922d7356e4917bf8c3a472c685628d"
+  },
+  "sso": {
+    "artifact_version": "sso-investigation-evidence-v1",
+    "verifier_version": "sso-investigation-evidence-verifier-v1",
+    "provider_contract_version": "skybot-http-contract-2026-07-21-empty-v2",
+    "provider_contract_sha256": "5d5c4618a4a3855c9c81ad9a0737c1f95bfcae107a4f5e7e41a119da2565a723",
+    "parser_version": "skybot-votable-strict-v4",
+    "matcher_version": "sso-multiepoch-spherical-residual-v4-independent-confirmation",
+    "query_strategy_version": "sso-trigger-first-evidence-stability-v2",
+    "matcher_policy_sha256": "abfc316a8502b661e93b2b5ad9dd5945636a7108427e9b75f860173586fb86d6"
+  },
+  "runner_replay": {
+    "verifier_version": "cloud-scientist-replay-v1",
+    "node_version": "22.12.0"
+  },
+  "scientist": {
+    "policy_version": "live-scientist-session-v3-adaptive",
+    "policy_sha256": "83fb9c0582c8fee0048fa3ee712c4267ee37090df298f5f9fe3cf0da61a86c4b",
+    "prompt_version": "live-scientist-prompt-v1",
+    "prompt_sha256": "204f790d7744cefb45748298bf7800cda4570ee39bb0f943ff6206481b9cae72",
+    "decision_schema_sha256": "bf7efb6ab86a9786fc00c4f52cc3bd34a699542e997b273be1952ca6f4373872",
+    "report_schema_sha256": "f328ea12c91239e00f0682cdcfb2147c489f3941ceba15041d53bbc1629bfc2c",
+    "outcome_schema_sha256": "5b767dab3196dc16aa73c34297f70548e514ad7155873f52acd3b40c1356041c",
+    "completion_schema_sha256": "4ae490da6eaf0cf8d6aaff89da428a42503767b9691f0786b731fa08c3a7d113",
+    "required_model": "gpt-5.6-luna",
+    "reasoning_effort": "max",
+    "maximum_turns": 1
+  }
+}

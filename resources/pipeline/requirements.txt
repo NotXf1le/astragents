@@ -1,0 +1,6 @@
+httpx==0.28.1
+babamul==0.1.0a7
+astropy==7.2.2
+numpy==2.4.6
+Pillow==12.3.0
+jsonschema==4.26.0

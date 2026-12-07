@@ -1,0 +1,99 @@
+import type { WebResearchDetail, WebResearchFunding, WebResearchJob, WebResearchPhase, WebResearchState } from '../../web-frontend/src/WebResearchWorkspace';
+import { researchStartRejection } from '../../web-frontend/src/lib/research-start';
+import { CloudResponseError } from './cloud-response';
+import { isRecord, requireCanonicalUuid, requireNonNegativeInteger, requireRecord, requireString } from './cloud-validation';
+import type { CloudTransport } from './cloud-transport';
+
+const UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u;
+export class CloudResearchClient {
+  constructor(private readonly transport: Pick<CloudTransport, 'read' | 'mutate'>) {}
+  async loadWebResearch(signal?:AbortSignal):Promise<WebResearchState>{
+    const body=requireRecord(await this.transport.read('/api/v1/me/web-research',signal),'Research response is invalid.');
+    if(!Array.isArray(body.jobs)||body.jobs.length>50)throw new Error('Research history is invalid.');
+    const phases=new Set<WebResearchPhase>(['QUEUED','RUNNING','COMPLETE','PARTIAL','FAILED','CANCELLED']);
+    const jobs=body.jobs.map((item:unknown):WebResearchJob=>{
+      const row=requireRecord(item,'Research job is invalid.');
+      if(!phases.has(row.phase as WebResearchPhase)||(row.funding!=='PLATFORM'&&row.funding!=='BYOK'))throw new Error('Research status is invalid.');
+      const stages=['QUEUED','CANDIDATE_QUEUED','ACQUIRING_CANDIDATE','PREPARING_CANDIDATE','CHECKING_EVIDENCE','ASSESSING_EVIDENCE','FINISHED'];
+      const creditStates=['BYOK','NOT_CHARGED','CHARGED','REFUNDED'];
+      if(row.stage!==undefined&&(typeof row.stage!=='string'||!stages.includes(row.stage)))throw new Error('Research stage is invalid.');
+      if(row.creditState!==undefined&&(typeof row.creditState!=='string'||!creditStates.includes(row.creditState)))throw new Error('Research funding state is invalid.');
+      const maxModelCalls=row.maxModelCalls===null||row.maxModelCalls===undefined?null:requireNonNegativeInteger(row.maxModelCalls,'Model call limit is invalid.');
+      const modelCalls=requireNonNegativeInteger(row.modelCalls,'Model call count is invalid.');
+      if(maxModelCalls!==null&&(maxModelCalls<1||maxModelCalls>32||modelCalls>maxModelCalls))throw new Error('Research budget is invalid.');
+      const checksCompleted=row.checksCompleted===undefined?undefined:requireNonNegativeInteger(row.checksCompleted,'Completed checks are invalid.');
+      if(checksCompleted!==undefined&&checksCompleted>32)throw new Error('Research check count is invalid.');
+      const createdAt=row.createdAt;
+      if(createdAt!==undefined&&(typeof createdAt!=='string'||!UTC_TIMESTAMP.test(createdAt)||!Number.isFinite(Date.parse(createdAt))||new Date(createdAt).toISOString()!==createdAt))throw new Error('Research creation date is invalid.');
+      return {id:requireCanonicalUuid(row.id,'Research identifier is invalid.'),phase:row.phase as WebResearchPhase,modelCalls,funding:row.funding,
+        ...(typeof row.objectLabel==='string'?{objectLabel:row.objectLabel.slice(0,100)}:{}),
+        ...(row.stage!==undefined?{stage:row.stage as WebResearchJob['stage']}:{}),
+        ...(row.creditState!==undefined?{creditState:row.creditState as WebResearchJob['creditState']}:{}),
+        ...(checksCompleted!==undefined?{checksCompleted}:{}),...(maxModelCalls!==null?{maxModelCalls}:{}),...(createdAt!==undefined?{createdAt}:{})};
+    });
+    return {balance:requireNonNegativeInteger(body.balance,'Credit balance is invalid.'),jobs,byokAvailable:body.byokAvailable===true,byokConfigured:body.byokConfigured===true,...(typeof body.platformReady==='boolean'?{platformReady:body.platformReady}:{}),...(body.platformUnavailableReason==='NOT_CONFIGURED'||body.platformUnavailableReason==='TEMPORARY_LIMIT'?{platformUnavailableReason:body.platformUnavailableReason}:{}),...(typeof body.personalReady==='boolean'?{personalReady:body.personalReady}:{}),...(body.recordedTestOnly===true?{recordedTestOnly:true}:{}),...(body.temporaryModel===true?{temporaryModel:true}:{})};
+  }
+
+  async loadWebResearchDetail(jobId:string):Promise<WebResearchDetail>{
+    requireCanonicalUuid(jobId,'Research identifier is invalid.');
+    const body=requireRecord(await this.transport.read('/api/v1/me/web-research/'+jobId),'Research report is invalid.');
+    const job=requireRecord(body.job,'Research job is invalid.');
+    if(job.id!==jobId||!Array.isArray(body.evidence)||body.evidence.length>32)throw new Error('Research report is invalid.');
+    if(body.report!==null&&!isRecord(body.report))throw new Error('Research report is invalid.');
+    const phases=new Set<WebResearchPhase>(['QUEUED','RUNNING','COMPLETE','PARTIAL','FAILED','CANCELLED']);
+    if(!phases.has(job.phase as WebResearchPhase)||(job.funding!=='PLATFORM'&&job.funding!=='BYOK'))throw new Error('Research status is invalid.');
+    const evidence=body.evidence.map((item:unknown)=>{
+      const e=requireRecord(item,'Research evidence is invalid.');
+      if(typeof e.sha256!=='string'||!/^[a-f0-9]{64}$/u.test(e.sha256)||typeof e.availableAt!=='string'||!Number.isFinite(Date.parse(e.availableAt))||!isRecord(e.data))throw new Error('Research evidence is invalid.');
+      return {id:requireString(e.id,'Evidence identifier is invalid.'),sha256:e.sha256,availableAt:e.availableAt,data:e.data};
+    });
+    const report=body.report===null?null:(()=>{
+      const r=requireRecord(body.report,'Research report is invalid.');
+      // Controller report text is bounded at 1,500 characters. The general
+      // 256-character string parser is for short identifiers and labels.
+      const field=(key:string)=>{
+        const value=r[key];
+        if(value===null)return null;
+        if(typeof value!=='string'||!value.trim()||value.length>1500)throw new Error('Research report field is invalid.');
+        return value;
+      };
+      if(!Array.isArray(r.evidenceIds)||r.evidenceIds.some((id:unknown)=>typeof id!=='string'||!evidence.some(e=>e.id===id)))throw new Error('Research report references invalid evidence.');
+      return {action:field('action'),reason:field('reason'),rationale:field('rationale'),limitation:field('limitation'),revisitBy:field('revisitBy'),flipCondition:field('flipCondition'),evidenceIds:r.evidenceIds as string[]};
+    })();
+    const checks=body.checks===undefined?undefined:(()=>{
+      if(!Array.isArray(body.checks)||body.checks.length>32)throw new Error('Research checks are invalid.');
+      const statuses=['COMPLETE','UNAVAILABLE','INVALID','OUTSIDE_COVERAGE','INDETERMINATE'];
+      return body.checks.map((item:unknown)=>{
+        const check=requireRecord(item,'Research check is invalid.');
+        if(typeof check.status!=='string'||!statuses.includes(check.status)||typeof check.tool!=='string'||typeof check.purpose!=='string'||(check.evidenceId!==null&&(typeof check.evidenceId!=='string'||!evidence.some(e=>e.id===check.evidenceId)))||(check.status!=='COMPLETE'&&check.evidenceId!==null))throw new Error('Research check is invalid.');
+        return {tool:check.tool.slice(0,50),purpose:check.purpose.slice(0,50),status:check.status as NonNullable<WebResearchDetail['checks']>[number]['status'],evidenceId:check.evidenceId as string|null};
+      });
+    })();
+    return {job:{id:jobId,phase:job.phase as WebResearchPhase,modelCalls:requireNonNegativeInteger(job.modelCalls,'Model call count is invalid.'),funding:job.funding},report,evidence,...(typeof body.cutoff==='string'?{cutoff:body.cutoff}:{}),...(typeof body.objectLabel==='string'?{objectLabel:body.objectLabel.slice(0,100)}:{}),...(checks?{checks}:{}),publication:body.publication==='PUBLIC'?'PUBLIC':'PRIVATE_DRAFT',publicationReason:body.publicationReason==='NO_CONSENT'||body.publicationReason==='VERIFICATION_FAILED'||body.publicationReason==='INCOMPLETE'?body.publicationReason:null};
+  }
+
+  async publishWebResearch(jobId:string):Promise<void>{
+    requireCanonicalUuid(jobId,'Research identifier is invalid.');
+    await this.transport.mutate('/api/v1/me/web-research/'+jobId+'/publish','POST',{publication:'PUBLIC'});
+  }
+
+  async startWebResearch(requestKey:string,funding:WebResearchFunding):Promise<void>{
+    requireCanonicalUuid(requestKey,'Research request identifier is invalid.');
+    try{await this.transport.mutate('/api/v1/me/web-research','POST',{requestKey,funding,publication:'PUBLIC'});}
+    catch(error){if(error instanceof CloudResponseError){const rejected=researchStartRejection(error.status,error.code);if(rejected)throw rejected;}throw error;}
+  }
+
+  async connectResearchKey(apiKey:string):Promise<void>{
+    await this.transport.mutate('/api/v1/me/web-research/credential','POST',{apiKey});
+  }
+
+  async removeResearchKey():Promise<void>{
+    await this.transport.mutate('/api/v1/me/web-research/credential','DELETE',{});
+  }
+
+  async cancelWebResearch(jobId:string):Promise<void>{
+    requireCanonicalUuid(jobId,'Research identifier is invalid.');
+    await this.transport.mutate('/api/v1/me/web-research/'+jobId+'/cancel','POST',{});
+  }
+
+}

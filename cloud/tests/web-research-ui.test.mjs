@@ -1,0 +1,161 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {fileURLToPath} from 'node:url';
+import {build} from 'esbuild';
+import React from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+
+async function loadModule(relative){
+ const url=new URL(relative,import.meta.url);
+ let output=(await build({entryPoints:[fileURLToPath(url)],bundle:true,write:false,platform:'node',format:'esm',packages:'external',jsx:'automatic',loader:{'.css':'empty'}})).outputFiles[0].text;
+ // Preserve the application's React and authentication dependencies in the
+ // Node test runtime instead of substituting a renderer or adapter.
+ output=output.replace(/from ["'](react(?:\/jsx-runtime)?|@supabase\/supabase-js)["']/g,(_,name)=>`from '${import.meta.resolve(name)}'`);
+ return import(`data:text/javascript;base64,${Buffer.from(output).toString('base64')}`);
+}
+const {researchStartStatus,researchLaunchPresentation,ResearchReport,ResearchJobDate,ResearchFundingMethods,ResearchHistory,WebResearchWorkspace,nextResearchStart,readPendingResearchStart,savePendingResearchStart,researchCancellationNotice,researchTerminalNotice}=await loadModule('../../web-frontend/src/WebResearchWorkspace.tsx');
+const {CloudFrontendApi}=await loadModule('../frontend/cloud-adapter.ts');
+const id='1c18aed0-9548-4fae-97fb-2e547fa34855';
+const job={id,phase:'QUEUED',modelCalls:0,funding:'PLATFORM',stage:'ACQUIRING_CANDIDATE',creditState:'NOT_CHARGED',checksCompleted:0};
+const state={balance:4,jobs:[job],byokAvailable:true,byokConfigured:true,platformReady:false,personalReady:true,temporaryModel:true,platformUnavailableReason:'TEMPORARY_LIMIT'};
+
+test('a valid queued/running investigation takes precedence over disabled admission funding',()=>{
+ const queued=researchStartStatus(state,'PLATFORM');
+ assert.equal(queued.canStart,false);assert.match(queued.note,/Acquiring astronomical data/);assert.match(queued.note,/continues in the background/i);assert.doesNotMatch(queued.note,/unavailable|reached its limit/i);
+ const running=researchStartStatus({...state,jobs:[{...job,stage:'CHECKING_EVIDENCE',phase:'RUNNING',modelCalls:2}]},'PLATFORM');
+ assert.equal(running.canStart,false);assert.match(running.note,/evidence check/);
+});
+
+test('a finished investigation distinguishes pilot cap, credit funding unavailable and personal funding',()=>{
+ const terminal={...state,jobs:[{...job,phase:'PARTIAL',stage:'FINISHED'}]};
+ assert.match(researchStartStatus(terminal,'PLATFORM').note,/has reached its limit/);
+ assert.match(researchStartStatus({...terminal,platformUnavailableReason:'NOT_CONFIGURED'},'PLATFORM').note,/Credit-funded investigations are currently unavailable/);
+ assert.equal(researchStartStatus(terminal,'BYOK').canStart,true);
+ assert.match(researchStartStatus({...terminal,balance:0},'PLATFORM').note,/No research credits remain/);
+ assert.match(researchStartStatus({...terminal,byokConfigured:false},'BYOK').note,/Connect your OpenAI API key/);
+ assert.equal(researchStartStatus(null,'PLATFORM').canStart,false);
+});
+const evidence={id:'epochs-fixture',sha256:'a'.repeat(64),availableAt:'2026-12-03T12:00:00.000Z',data:{source:'PACKET_ARCHIVE',sourceSha256:'b'.repeat(64),pointer:'timeline/epoch_metrics.json#/epochs',scope:'Selected alert epochs; not the complete light curve',epochs:[{jd:2461374.8,band:'g',magpsf:null,sigmapsf:null,isdiffpos:false,snr_psf:8}]}};
+const report={action:null,reason:'MODEL_BUDGET_EXHAUSTED',rationale:null,limitation:null,revisitBy:null,flipCondition:null,evidenceIds:[evidence.id]};
+const detail={job:{...job,phase:'PARTIAL',modelCalls:5},report,evidence:[evidence],objectLabel:'ZTF26fixture',cutoff:'2026-12-03T12:05:00.000Z',checks:[{tool:'photometry',purpose:'epochs',status:'COMPLETE',evidenceId:evidence.id},{tool:'solar_system',purpose:'motion',status:'UNAVAILABLE',evidenceId:null}]};
+
+test('the real report component renders a private partial dossier with missing values, check outcomes and source hashes',()=>{
+ const html=renderToStaticMarkup(React.createElement(ResearchReport,{detail,onClose:()=>{}}));
+ for(const wanted of [/ZTF26fixture/,/Model call limit reached/,/Private report. No final scientific conclusion was reached./,/without a verified classification/,/Selected alert epochs/,/not the complete light curve/,/<table/,/missing values shown as —/,/<td>—<\/td>/,/<td>No<\/td>/,/Source unavailable/,/do not establish a non-detection/,/Cited in report/,/href="#research-evidence-0"/,/Source artifact SHA-256/,/a{64}/,/b{64}/])assert.match(html,wanted);
+ assert.doesNotMatch(html,/Confirmed discovery|FOLLOW_UP_CANDIDATE/);
+ const empty=renderToStaticMarkup(React.createElement(ResearchReport,{detail:{...detail,evidence:[],checks:[],report:{...report,evidenceIds:[]}},onClose:()=>{}}));
+ assert.match(empty,/No verified evidence summary is available/);assert.match(empty,/No completed scientific check was recorded/);
+});
+
+function api(){return new CloudFrontendApi({authenticated:true,registrationRequired:false,accountState:'NONE',user:null,csrfToken:'fixture'});}
+function fixtureResponse(body){return new Response(JSON.stringify(body),{headers:{'content-type':'application/json'}});}
+test('the adapter preserves typed persisted research stages, budget, charges and availability through the real API entry',async t=>{
+ globalThis.window={location:{origin:'https://fixture.test'}};t.after(()=>{delete globalThis.window;});
+ t.mock.method(globalThis,'fetch',async path=>{assert.equal(path,'https://fixture.test/api/v1/me/web-research');return fixtureResponse({...state,jobs:[job]});});
+ const parsed=await api().loadWebResearch();
+ assert.equal(parsed.jobs[0].stage,'ACQUIRING_CANDIDATE');assert.equal(parsed.jobs[0].creditState,'NOT_CHARGED');assert.equal(parsed.jobs[0].checksCompleted,0);assert.equal(parsed.platformUnavailableReason,'TEMPORARY_LIMIT');
+});
+test('the adapter accepts only evidence-bound scientific check summaries',async t=>{
+ let value=detail;
+ globalThis.window={location:{origin:'https://fixture.test'}};t.after(()=>{delete globalThis.window;});
+ t.mock.method(globalThis,'fetch',async path=>{assert.equal(path,'https://fixture.test/api/v1/me/web-research/'+id);return fixtureResponse(value);});
+ assert.equal((await api().loadWebResearchDetail(id)).checks[1].status,'UNAVAILABLE');
+ value={...detail,checks:[{...detail.checks[1],evidenceId:evidence.id}]};
+ await assert.rejects(api().loadWebResearchDetail(id),/Research check is invalid/);
+ value={...detail,checks:[{...detail.checks[0],evidenceId:'unverified'}]};
+ await assert.rejects(api().loadWebResearchDetail(id),/Research check is invalid/);
+});
+
+
+test('retry preserves the original request and funding even if a different option is selected',()=>{
+ const first=nextResearchStart(null,'PLATFORM',()=>id);
+ assert.deepEqual(first,{key:id,funding:'PLATFORM'});
+ assert.equal(nextResearchStart(first,'BYOK',()=>{throw new Error('new key generated') }),first);
+});
+test('opaque retry storage is scoped to the signed-in account and survives reload without retaining secrets',()=>{
+ const values=new Map();
+ const storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value),removeItem:key=>values.delete(key)};
+ const retry={key:'1c18aed0-9548-4fae-97fb-2e547fa34855',funding:'BYOK'};
+ savePendingResearchStart('owner-a',retry,storage);
+ assert.deepEqual(readPendingResearchStart('owner-a',storage),retry);assert.equal(readPendingResearchStart('owner-b',storage),null);
+ assert.equal(readPendingResearchStart(undefined,storage),null);
+ assert.equal(values.size,1);assert.deepEqual(Object.keys(JSON.parse([...values.values()][0])).sort(),['funding','key']);
+ savePendingResearchStart('owner-a',null,storage);assert.equal(readPendingResearchStart('owner-a',storage),null);
+});
+test('cancellation and retry notices distinguish uncharged, refunded and already submitted work',()=>{
+ assert.match(researchCancellationNotice(job),/No research credit has been charged/);
+ assert.match(researchCancellationNotice({...job,creditState:'CHARGED',modelCalls:0}),/before the first model call is reserved/);
+ assert.match(researchCancellationNotice({...job,creditState:'CHARGED',modelCalls:1}),/may be retained/);
+ assert.match(researchCancellationNotice({...job,funding:'BYOK'}),/OpenAI may still charge/);
+ assert.match(researchTerminalNotice({...job,phase:'FAILED',creditState:'REFUNDED'}),/credit was returned/);
+ assert.match(researchTerminalNotice({...job,phase:'FAILED'}),/no credit was charged/);
+ assert.match(researchTerminalNotice({...job,phase:'PARTIAL'}),/report is available/);
+});
+test('partial draft separates model inference from evidence and explicit missing checks',()=>{
+ const html=renderToStaticMarkup(React.createElement(ResearchReport,{detail:{...detail,report:{...report,rationale:'The available epochs suggest variability but do not establish classification.',limitation:'Motion source unavailable.'}},onClose:()=>{}}));
+ assert.match(html,/PARTIAL RESULT/);assert.match(html,/Model interpretation/);assert.match(html,/Verified evidence summaries/);assert.match(html,/Missing or inconclusive evidence/);assert.match(html,/Solar-system motion fit: Source unavailable/);assert.doesNotMatch(html,/Publish result/);
+});
+
+
+test('job date shows only a validated supplied creation timestamp and never invents one',()=>{
+ const createdAt='2026-12-04T01:35:20.000Z';
+ const html=renderToStaticMarkup(React.createElement(ResearchJobDate,{job:{...job,createdAt}}));
+ assert.match(html,/dateTime="2026-12-04T01:35:20.000Z"/i);assert.match(html,/Created 2026-12-04 01:35:20 UTC/);
+ assert.equal(renderToStaticMarkup(React.createElement(ResearchJobDate,{job})), '');
+ assert.equal(renderToStaticMarkup(React.createElement(ResearchJobDate,{job:{...job,createdAt:'not a date'}})), '');
+});
+
+test('start rejection distinguishes a known pre-admission denial from a transport or scheduler ambiguity',async t=>{
+  let reply;
+  globalThis.window={location:{origin:'https://fixture.test'}};t.after(()=>{delete globalThis.window;});
+  t.mock.method(globalThis,'fetch',async()=>reply);
+  const failure=(status,code,message='Server message')=>new Response(JSON.stringify({error:{code,message}}),{status,headers:{'content-type':'application/json'}});
+  for(const [status,code,expected] of [[409,'INSUFFICIENT_CREDITS',true],[409,'NO_ELIGIBLE_CANDIDATE',true],[503,'BACKGROUND_NOT_READY',true],[503,'SCHEDULER_UNAVAILABLE',false],[409,'IDEMPOTENCY_CONFLICT',false],[500,'INSUFFICIENT_CREDITS',false]]){
+    reply=failure(status,code);
+    await assert.rejects(api().startWebResearch(id,'PLATFORM'),error=>{assert.equal(error.name==='ResearchStartRejected',expected);return true;});
+  }
+});
+
+test('research status checks are frequent while active and less frequent while idle',async()=>{
+ const {researchPollInterval}=await loadModule('../../web-frontend/src/WebResearchWorkspace.tsx');
+ assert.equal(researchPollInterval(null),5000);
+ assert.equal(researchPollInterval(state),5000);
+ assert.equal(researchPollInterval({...state,jobs:[{...job,phase:'RUNNING'}]}),5000);
+ assert.equal(researchPollInterval({...state,jobs:[{...job,phase:'PARTIAL'}]}),20000);
+ assert.equal(researchPollInterval({...state,jobs:[]}),20000);
+});
+
+
+test('research funding choices stay visible without a connected key and link only to Settings',()=>{
+ const disconnected={...state,jobs:[],platformReady:true,byokConfigured:false};
+ const html=renderToStaticMarkup(React.createElement(ResearchFundingMethods,{data:disconnected,funding:'BYOK',locked:false,onChange:()=>{},onOpenFundingSettings:()=>{}}));
+ assert.equal((html.match(/type="radio"/g)??[]).length,2);assert.match(html,/Not connected/);assert.match(html,/Connect API key/);assert.match(researchStartStatus(disconnected,'BYOK').note,/Connect your OpenAI API key in Settings/);assert.doesNotMatch(html,/type="password"|name="apiKey"|Remove API key|Connect key/);
+ assert.doesNotMatch(html,/disabled=""/);assert.equal(researchStartStatus(disconnected,'BYOK').canStart,false);
+ const connected=renderToStaticMarkup(React.createElement(ResearchFundingMethods,{data:{...disconnected,byokConfigured:true},funding:'BYOK',locked:true,onChange:()=>{},onOpenFundingSettings:()=>{}}));
+ assert.match(connected,/Connected/);assert.match(connected,/no fallback to credits/);assert.equal((connected.match(/disabled=""/g)??[]).length,2);assert.doesNotMatch(connected,/type="password"|Remove API key/);
+ const initial=renderToStaticMarkup(React.createElement(WebResearchWorkspace,{port:{load:async()=>{throw new Error('SSR did not mount')},detail:async()=>{},start:async()=>{},cancel:async()=>{},connectKey:async()=>{throw new Error('must not connect from research')},removeKey:async()=>{throw new Error('must not remove from research')}},onOpenFundingSettings:()=>{}}));
+ assert.match(initial,/Funding method/);assert.doesNotMatch(initial,/type="password"|sk-…|Remove API key|Connect key/);
+});
+test('history keeps server chronology, actual credit outcome and only terminal report actions',()=>{
+ const jobs=[{...job,id:'recent',objectLabel:'ZTF26recent',phase:'PARTIAL',createdAt:'2026-12-04T08:00:00.000Z',creditState:'CHARGED',modelCalls:5},{...job,id:'older',phase:'FAILED',createdAt:'2026-12-03T08:00:00.000Z',creditState:'REFUNDED'}];
+ const html=renderToStaticMarkup(React.createElement(ResearchHistory,{jobs,loaded:true,refreshError:'',detailLoading:null,onOpenReport:()=>{}}));
+ assert.match(html,/Past investigations/);assert.match(html,/<details class="web-unfinished-history"><summary>Unfinished investigations/);assert.ok(html.indexOf('ZTF26recent')<html.indexOf('Credit returned'));assert.match(html,/Partial result/);assert.match(html,/1 credit charged/);assert.match(html,/Credit returned/);assert.equal((html.match(/View report/g)??[]).length,1);assert.match(html,/Created 2026-12-04 08:00:00 UTC/);
+});
+test('the launch workspace has no general refund policy; history records actual refund status once',()=>{
+ const initial=renderToStaticMarkup(React.createElement(WebResearchWorkspace,{port:{}}));
+ assert.doesNotMatch(initial,/Cancellation and refunds/);
+ const html=renderToStaticMarkup(React.createElement(ResearchHistory,{jobs:[{...job,phase:'CANCELLED',creditState:'REFUNDED'}],loaded:true,refreshError:'',detailLoading:null,onOpenReport:()=>{}}));
+ assert.equal((html.match(/Credit returned/g)??[]).length,1);
+ assert.doesNotMatch(html,/your credit was returned|Cancel investigation/);
+});
+
+test('stale funding never suggests a fresh start, while an uncertain idempotent attempt remains retryable',()=>{
+ const ready={...state,jobs:[],platformReady:true};
+ assert.equal(researchLaunchPresentation(ready,'PLATFORM','',false,false,null).disabled,false);
+ const stale=researchLaunchPresentation(ready,'PLATFORM','offline',false,false,null);
+ assert.equal(stale.disabled,true);assert.equal(stale.fresh,false);assert.match(stale.note,/Refresh before starting/);assert.doesNotMatch(stale.note,/Continues with/);
+ const awaiting=researchLaunchPresentation(ready,'PLATFORM','',true,false,null);
+ assert.equal(awaiting.disabled,true);assert.match(awaiting.note,/Waiting for updated/);
+ const retry=researchLaunchPresentation(ready,'PLATFORM','offline',false,false,{key:id,funding:'PLATFORM'});
+ assert.equal(retry.disabled,false);assert.match(retry.note,/Retry the same request/);
+});

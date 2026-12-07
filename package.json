@@ -1,0 +1,41 @@
+{
+  "name": "astragents",
+  "version": "0.4.0-alpha.2",
+  "private": true,
+  "description": "Astragents browser research workspace",
+  "type": "module",
+  "author": "Astragents",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24.14.1"
+  },
+  "scripts": {
+    "build": "npm --prefix cloud run build",
+    "typecheck": "npm --prefix cloud run typecheck",
+    "test": "node --test tests/pipeline-manifest.test.mjs tests/pipeline-package-integration.test.mjs tests/protocol-release-config.test.mjs tests/browser-diagnostics.test.mjs tests/renderer-parity.test.mjs",
+    "test:python": "node resources/pipeline/run-tests.mjs",
+    "test:all": "npm test && npm --prefix cloud run check",
+    "check:workspace": "npm run test:all",
+    "check:cloud": "npm --prefix cloud run check",
+    "init:cloud": "npm --prefix cloud run init:dev",
+    "manifest:pipeline": "node scripts/generate-pipeline-manifest.mjs"
+  },
+  "dependencies": {
+    "adm-zip": "0.6.1",
+    "ajv": "8.20.0",
+    "ml-matrix": "6.15.0",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "saxes": "6.0.0"
+  },
+  "devDependencies": {
+    "@types/adm-zip": "0.5.7",
+    "@types/node": "22.15.30",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "typescript": "5.9.3"
+  },
+  "overrides": {
+    "fast-uri": "3.1.9"
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://astragents.local/schemas/cloud_scientific_summary.schema.json",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "packet_id",
+    "packet_content_sha256",
+    "deterministic_verification",
+    "sso_verification"
+  ],
+  "properties": {
+    "schema_version": { "const": "cloud-scientific-summary-v2" },
+    "packet_id": { "type": "string", "pattern": "^agpkt_[a-f0-9]{16}$" },
+    "packet_content_sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$" },
+    "deterministic_verification": { "type": "object" },
+    "sso_verification": { "type": "object" }
+  },
+  "additionalProperties": false
+}
