@@ -23,6 +23,7 @@ export type ProfileIdentity = {
   name: string;
   handle: string;
   palette: string[];
+  avatarSeed?: string;
 };
 
 export type Result = {
@@ -95,6 +96,7 @@ type Leader = {
   handle: string;
   name: string;
   palette: string[];
+  avatarSeed?: string;
   score: number;
   results: number;
   supported: number;
@@ -119,7 +121,7 @@ export type ToastMessage = {
 
 export type AppAuthStep = 'public' | 'signin' | 'profile';
 
-export type BrowserProfile = { name: string; handle: string; palette: [string, string, string] };
+export type BrowserProfile = { name: string; handle: string; palette: [string, string, string]; avatarSeed?: string };
 export interface BrowserProfileSnapshot { profile: BrowserProfile | null }
 
 export interface ProfileSaveResult {

@@ -243,9 +243,6 @@
 .astragents-cloud-theme .object-findings li{display:list-item;padding:3px 0;margin-left:18px;list-style:disc;color:inherit}
 .astragents-cloud-theme .object-curve{width:100%;max-width:100%;height:auto;display:block}
 .astragents-cloud-theme .object-curve text{font:11px system-ui;fill:#b0b4bd}
-.astragents-cloud-theme .object-band-filter{display:flex;gap:4px}
-.astragents-cloud-theme .object-band-filter button{font:inherit;border:1px solid #353b45;border-radius:5px;background:transparent;color:#b0b4bd;padding:6px 10px;cursor:pointer}
-.astragents-cloud-theme .object-band-filter button[aria-pressed=true]{color:#f4f1eb;background:#30353c}
 .astragents-cloud-theme .object-source-link{display:inline-block;color:#e8b978;font-size:13px;margin:12px 0;text-decoration:none}
 .astragents-cloud-theme .object-more{border-top:1px solid #292e36;margin-top:12px;padding-top:12px;color:#b0b4bd;font-size:13px}
 .astragents-cloud-theme .object-more summary,.astragents-cloud-theme .candidate-missing-evidence summary{cursor:pointer;color:#e4e4e6;font-weight:550}
@@ -343,3 +340,9 @@ html.astragents-cloud-theme:root :is(code,pre,kbd,samp,.device-code,.candidate-o
 .astragents-cloud-theme .edit-modal .edit-profile-actions{display:flex;gap:10px;margin-top:4px}
 .astragents-cloud-theme .edit-modal .edit-profile-actions>*{flex:1 1 0;min-height:46px;margin:0}
 .astragents-cloud-theme .edit-modal .edit-profile-actions .secondary-button{border:1px solid #535a65!important;border-radius:7px;font-size:14px;font-weight:650;cursor:pointer}
+.astragents-cloud-theme .avatar-shell.agent-avatar{position:relative;border-radius:50%;overflow:visible;background:transparent!important}
+.astragents-cloud-theme .agent-avatar-image{display:block;width:100%;height:100%;border-radius:50%;image-rendering:auto;user-select:none}
+.astragents-cloud-theme .avatar-shell.agent-avatar.is-active::before{background:conic-gradient(#e8b978,#f4ca8b,#8ac7b0,#e8b978)}
+.astragents-cloud-theme .web-publication-author-avatar .avatar-shell{width:26px;height:26px;min-width:26px;min-height:26px}
+.astragents-cloud-theme .palette-choice{width:32px;height:32px;min-width:32px;min-height:32px;flex:0 0 32px}
+.astragents-cloud-theme .palette-swatch{display:block;width:100%;height:100%;border-radius:50%;pointer-events:none}

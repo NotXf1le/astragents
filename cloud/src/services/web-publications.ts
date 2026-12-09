@@ -9,7 +9,7 @@ import {ApiError} from '../http/errors.js';
 import {restore} from '../../runner-js/web-scientific-controller.mjs';
 // @ts-ignore Runtime-neutral hashing.
 import {sha256Hex,stableJson} from '../../runner-js/json.mjs';
-export type PublicationRow={id:string;phase:string;snapshot:string;packet_id:string;packet_hash:string;source_object_id:string;username:string;palette_json:string;updated_at:number};
+export type PublicationRow={id:string;phase:string;snapshot:string;packet_id:string;packet_hash:string;source_object_id:string;user_id:string;username:string;palette_json:string;updated_at:number};
 const statuses=new Set(['COMPLETE','UNAVAILABLE','INVALID','OUTSIDE_COVERAGE','INDETERMINATE']);
 const actions=new Set(['LIKELY_ARTIFACT','KNOWN_OBJECT','WATCH','FOLLOW_UP_CANDIDATE']);
 const reasons=new Set(['INSUFFICIENT_EVIDENCE','BUDGET_EXHAUSTED','MODEL_BUDGET_EXHAUSTED']);
@@ -49,13 +49,14 @@ export async function publicWebPublication(db:D1Database,row:PublicationRow){
   if(!Array.isArray(palette)||palette.length!==3||palette.some(x=>typeof x!=='string'||!/^#[0-9a-f]{6}$/i.test(x)))return null;
   // Public projection is allowlisted: no model free text, raw evidence,
   // internal job identifiers, source archive URLs, financial or account data.
-  return {id:await sha256Hex('public-web-research:'+row.id),object:row.source_object_id,author:row.username,palette,phase:row.phase,outcome,publishedAt:new Date(row.updated_at*1000).toISOString(),observationJd,facts:[...facts],epochs,checks};
+  // authorId is the same public user id the profile endpoint already returns; it seeds the avatar.
+  return {id:await sha256Hex('public-web-research:'+row.id),object:row.source_object_id,author:row.username,authorId:row.user_id,palette,phase:row.phase,outcome,publishedAt:new Date(row.updated_at*1000).toISOString(),observationJd,facts:[...facts],epochs,checks};
  }catch{return null;}
 }
 async function publicationRows(db:D1Database,author:string|null=null,jobId:string|null=null,after:string|null=null){
  const ready=await db.prepare("SELECT 1 AS ready FROM sqlite_master WHERE type='table' AND name='web_research_publication_intents'").first();
  if(!ready)return [];
- const result=await db.prepare(`SELECT j.id,j.phase,j.snapshot,j.updated_at,a.packet_id,a.packet_hash,r.source_object_id,u.username,p.palette_json
+ const result=await db.prepare(`SELECT j.id,j.phase,j.snapshot,j.updated_at,a.packet_id,a.packet_hash,r.source_object_id,u.id AS user_id,u.username,p.palette_json
  FROM web_research_jobs j JOIN web_research_admissions a ON a.id=j.id
  JOIN web_research_publication_intents i ON i.user_id=a.user_id AND i.request_key=a.request_key
  JOIN users u ON u.id=a.user_id AND u.status='ACTIVE'
@@ -116,7 +117,7 @@ export async function webPublicationImage(env:Env,id:string,author:string,object
  if(!/^[a-f0-9]{64}$/.test(id)||!/^[a-z0-9_]{3,24}$/.test(author)||!/^ZTF[0-9]{2}[a-z]+$/i.test(object)||!['science','template','difference'].includes(plane))throw new ApiError(404,'PUBLIC_IMAGE_NOT_FOUND','Published image is unavailable');
  const jobId=await findWebPublicationJobId(env.DB,id,author,object);
  if(!jobId)throw new ApiError(404,'PUBLIC_IMAGE_NOT_FOUND','Published image is unavailable');
- const rows=await env.DB.prepare(`SELECT j.id,j.phase,j.snapshot,j.updated_at,a.packet_id,a.packet_hash,r.source_object_id,u.username,p.palette_json,receipt.trigger_candid
+ const rows=await env.DB.prepare(`SELECT j.id,j.phase,j.snapshot,j.updated_at,a.packet_id,a.packet_hash,r.source_object_id,u.id AS user_id,u.username,p.palette_json,receipt.trigger_candid
  FROM web_research_jobs j JOIN web_research_admissions a ON a.id=j.id AND j.user_id=a.user_id
  JOIN web_research_publication_intents i ON i.user_id=a.user_id AND i.request_key=a.request_key
  JOIN users u ON u.id=a.user_id AND u.status='ACTIVE'
@@ -127,13 +128,18 @@ export async function webPublicationImage(env:Env,id:string,author:string,object
  for(const row of rows.results??[]){
   if(await sha256Hex('public-web-research:'+row.id)!==id)continue;
   if(!await publicWebPublication(env.DB,row))break;
-  const repository=new ScientificRepository(env.DB),artifact=await repository.findArtifact(row.packet_hash);
-  if(!artifact||artifact.artifact_kind!=='PACKET_ARCHIVE'||artifact.byte_length>32*1024*1024)break;
-  const packet=await new ArtifactService(env,repository).read(artifact);
-  const epoch=await authoritativeTriggerEpoch(packet,row.trigger_candid);
-  const bytes=await readBoundedZipEntry(packet,`observations/${epoch}/${plane}.png`,4*1024*1024);
-  if(!isPng(bytes))break;
+  const bytes=await packetPlaneImage(env,row.packet_hash,row.trigger_candid,plane);
+  if(!bytes)break;
   return bytes;
  }
  throw new ApiError(404,'PUBLIC_IMAGE_NOT_FOUND','Published image is unavailable');
+}
+export async function packetPlaneImage(env:Env,packetHash:string,triggerCandid:string,plane:string):Promise<Uint8Array|null>{
+ if(!['science','template','difference'].includes(plane))return null;
+ const repository=new ScientificRepository(env.DB),artifact=await repository.findArtifact(packetHash);
+ if(!artifact||artifact.artifact_kind!=='PACKET_ARCHIVE'||artifact.byte_length>32*1024*1024)return null;
+ const packet=await new ArtifactService(env,repository).read(artifact);
+ const epoch=await authoritativeTriggerEpoch(packet,triggerCandid);
+ const bytes=await readBoundedZipEntry(packet,`observations/${epoch}/${plane}.png`,4*1024*1024);
+ return isPng(bytes)?bytes:null;
 }

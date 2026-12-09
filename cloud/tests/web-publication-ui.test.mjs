@@ -6,7 +6,7 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 let code=(await build({entryPoints:[fileURLToPath(new URL('../../web-frontend/src/WebPublications.tsx',import.meta.url))],bundle:true,write:false,platform:'node',format:'esm',packages:'external',jsx:'automatic',loader:{'.css':'empty'}})).outputFiles[0].text;
 code=code.replace(/from ["'](react(?:\/jsx-runtime)?)["']/g,(_,name)=>`from '${import.meta.resolve(name)}'`);
-const {parseWebPublications,publicationUpdate,WebPublicationStatus,matchPublications,publicPublicationPath,selectedPublicationId,WebPublications,plotDomain,fetchWebPublications,fetchWebPublication}=await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+const {parseWebPublications,publicationUpdate,WebPublicationStatus,matchPublications,publicPublicationPath,selectedPublicationId,WebPublications,plotDomain,fetchWebPublications,fetchWebPublication,curveSummary}=await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 const item={id:'a'.repeat(64),object:'ZTF26fixture',author:'test_user',palette:['#123456','#abcdef','#ffffff'],phase:'COMPLETE',outcome:'WATCH',publishedAt:'2026-12-06T00:00:00.000Z',checks:[]};
 test('empty success is distinct from unavailable and stale publication responses',()=>{
  const initial={items:[],status:'loading'};
@@ -38,7 +38,7 @@ test('public result link opens the exact selected publication even after reload'
  assert.equal(selectedPublicationId(new URL(path,'https://example.test').search),item.id);
  assert.equal(selectedPublicationId('?publication=invalid'),null);
  const html=renderToStaticMarkup(React.createElement(WebPublications,{items:[item],selectedId:item.id}));
- assert.match(html,/aria-expanded="true"/);assert.match(html,/Evidence/);
+ assert.match(html,/aria-expanded="true"/);assert.match(html,/Hide evidence/);
  const normal=renderToStaticMarkup(React.createElement(WebPublications,{items:[item]}));
  assert.match(normal,/aria-expanded="false"/);assert.doesNotMatch(normal,/Scientific checks/);
 });
@@ -49,7 +49,7 @@ test('one-point light curve uses consistent padded axes, with actual measurement
  const measured={...item,epochs:[{jd:2461015.5,band:'g',mag:20,error:null}]};
  assert.equal(parseWebPublications({publications:[measured]}).length,1);
  const html=renderToStaticMarkup(React.createElement(WebPublications,{items:[measured],selectedId:item.id}));
- assert.match(html,/<circle cx="292" cy="87" r="4"/);
+ assert.match(html,/<circle cx="294" cy="59" r="4"/);
  assert.doesNotMatch(html,/NaN|Invalid Date/);
  assert.match(html,/20\.000 mag/);
 });
@@ -95,4 +95,12 @@ test('direct publication lookup does not depend on the newest Feed page',async()
  assert.deepEqual(result,[item]);
  assert.deepEqual(await fetchWebPublication(item.id,signal,async()=>new Response('{}',{status:404})),[]);
  await assert.rejects(fetchWebPublication(item.id,signal,async()=>new Response(JSON.stringify({publications:[{...item,id:'b'.repeat(64)}]}))),/unavailable/);
+});
+test('post headline describes the measured brightness change, and only with two or more points in one band',()=>{
+ const e=(jd,band,mag)=>({jd,band,mag,error:0.05});
+ assert.deepEqual(curveSummary([e(2460600,'g',19.4),e(2460641,'g',18.6),e(2460620,'r',19.1)]),{text:'Brightened 0.8 mag over 41 days in g and r',trend:'up'});
+ assert.equal(curveSummary([e(2460600,'r',18.6),e(2460600.25,'r',18.9)])?.text,'Faded 0.3 mag over 6 h in r');
+ assert.equal(curveSummary([e(2460600,'g',18.6),e(2460610,'g',18.62)])?.trend,'flat');
+ assert.equal(curveSummary([e(2460600,'g',18.6),e(2460610,'r',18.2)]),null);
+ assert.equal(curveSummary(undefined),null);
 });

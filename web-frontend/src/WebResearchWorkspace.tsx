@@ -1,14 +1,21 @@
 import {useEffect,useRef,useState} from 'react';
 import './web-research-workspace.css';
 import {ResearchStartRejected} from './lib/research-start';
+import {EvidenceTriplet,LightCurve,VerdictChip,factLabels,navigateInApp,publicPublicationPath,summaryLabels,useWebPublications,type Publication} from './WebPublications';
+export const researchImageUrl=(jobId:string,plane:string)=>'/api/v1/me/web-research/'+encodeURIComponent(jobId)+'/images/'+plane;
+function ResearchThumb({jobId,className}:{jobId:string;className:string}){const [failed,setFailed]=useState(false);return failed?null:<img className={className} src={researchImageUrl(jobId,'science')} alt="" loading="lazy" decoding="async" onError={()=>setFailed(true)}/>;}
+function reportEpochs(evidence:WebResearchEvidence[]){
+  const rows=evidence.find(e=>e.id.startsWith('epochs-')&&Array.isArray(e.data.epochs))?.data.epochs as Record<string,unknown>[]|undefined;
+  return (rows??[]).filter(r=>typeof r.jd==='number'&&typeof r.magpsf==='number'&&typeof r.band==='string'&&['g','r','i'].includes(r.band)&&[true,'t','1',1].includes(r.isdiffpos as never)).map(r=>({jd:r.jd as number,band:r.band as string,mag:r.magpsf as number,error:typeof r.sigmapsf==='number'?r.sigmapsf:null}));
+}
 
 export type WebResearchPhase='QUEUED'|'RUNNING'|'COMPLETE'|'PARTIAL'|'FAILED'|'CANCELLED';
 export type WebResearchStage='QUEUED'|'CANDIDATE_QUEUED'|'ACQUIRING_CANDIDATE'|'PREPARING_CANDIDATE'|'CHECKING_EVIDENCE'|'ASSESSING_EVIDENCE'|'FINISHED';
-export type WebResearchJob={id:string;phase:WebResearchPhase;modelCalls:number;funding:'PLATFORM'|'BYOK';objectLabel?:string;stage?:WebResearchStage;checksCompleted?:number;maxModelCalls?:number;creditState?:'BYOK'|'NOT_CHARGED'|'CHARGED'|'REFUNDED';createdAt?:string};
+export type WebResearchJob={id:string;phase:WebResearchPhase;modelCalls:number;funding:'PLATFORM'|'BYOK';objectLabel?:string;stage?:WebResearchStage;checksCompleted?:number;maxModelCalls?:number;creditState?:'BYOK'|'NOT_CHARGED'|'CHARGED'|'REFUNDED';createdAt?:string;outcome?:string};
 export type WebResearchFunding='PLATFORM'|'BYOK';
 export type PendingResearchStart={key:string;funding:WebResearchFunding};
 export type WebResearchState={balance:number;jobs:WebResearchJob[];byokAvailable:boolean;byokConfigured:boolean;platformReady?:boolean;personalReady?:boolean;recordedTestOnly?:boolean;temporaryModel?:boolean;platformUnavailableReason?:'NOT_CONFIGURED'|'TEMPORARY_LIMIT'};
-export type WebResearchCheck={tool:string;purpose:string;status:'COMPLETE'|'UNAVAILABLE'|'INVALID'|'OUTSIDE_COVERAGE'|'INDETERMINATE';evidenceId:string|null};
+export type WebResearchCheck={tool:string;purpose:string;status:'COMPLETE'|'UNAVAILABLE'|'INVALID'|'OUTSIDE_COVERAGE'|'INDETERMINATE';evidenceId:string|null;facts?:string[]};
 export type WebResearchEvidence={id:string;sha256:string;availableAt:string;data:Record<string,unknown>};
 export type WebResearchDetail={job:WebResearchJob;report:{action:string|null;reason:string|null;rationale:string|null;limitation:string|null;revisitBy:string|null;flipCondition:string|null;evidenceIds:string[]}|null;evidence:WebResearchEvidence[];cutoff?:string;objectLabel?:string;checks?:WebResearchCheck[];publication?:'PUBLIC'|'PRIVATE_DRAFT';publicationReason?:'NO_CONSENT'|'VERIFICATION_FAILED'|'INCOMPLETE'|null};
 export interface WebResearchPort{
@@ -124,10 +131,19 @@ export function localTime(date:string){
   catch{return new Date(date).toLocaleString();}
 }
 const cutoffText=localTime;
-export function ResearchJobDate({job}:{job:WebResearchJob}){
-  if(!job.createdAt||!Number.isFinite(Date.parse(job.createdAt)))return null;
-  return <time className="web-research-job-date" dateTime={job.createdAt}>Created {cutoffText(job.createdAt)}</time>;
+export function relativeTime(date:string,now=Date.now()){
+  const minutes=Math.max(0,Math.floor((now-Date.parse(date))/60000));
+  if(minutes<1)return 'just now';
+  if(minutes<60)return minutes+' min ago';
+  if(minutes<1440)return Math.floor(minutes/60)+' h ago';
+  const days=Math.floor(minutes/1440);
+  return days<7?days+(days===1?' day ago':' days ago'):localTime(date);
 }
+export function ResearchJobDate({job,prefix=''}:{job:WebResearchJob;prefix?:string}){
+  if(!job.createdAt||!Number.isFinite(Date.parse(job.createdAt)))return null;
+  return <time className="web-research-job-date" dateTime={job.createdAt} title={cutoffText(job.createdAt)}>{prefix}{relativeTime(job.createdAt)}</time>;
+}
+const ownPublication=(items:readonly Publication[]|undefined,object:string|undefined)=>object?items?.find(p=>p.object===object):undefined;
 export function ResearchFundingMethods({data,funding,locked,onChange,onOpenFundingSettings}:{data:WebResearchState|null;funding:WebResearchFunding;locked:boolean;onChange:(funding:WebResearchFunding)=>void;onOpenFundingSettings?:()=>void}){
   const configured=data?.byokConfigured===true;
   const available=data?data.byokAvailable&&data.personalReady!==false:null;
@@ -136,6 +152,10 @@ export function ResearchFundingMethods({data,funding,locked,onChange,onOpenFundi
   const platformUnavailable=platformState==='Unavailable';
   const personalUnavailable=personalState==='Unavailable';
   const platformWhy=data?.platformUnavailableReason==='TEMPORARY_LIMIT'?'The shared model is busy or at its limit right now.':'Credit-funded research is not available right now.';
+  if(data&&funding==='PLATFORM'&&!configured)return <div className="web-funding-compact">
+    <p>{platformUnavailable?platformWhy:data.balance<1?'You have no credits left.':`Uses 1 credit · ${data.balance} left`}</p>
+    {onOpenFundingSettings&&!personalUnavailable&&(data.balance<1?<button type="button" className="secondary-button" onClick={onOpenFundingSettings}>Connect an API key</button>:<button type="button" className="web-research-text-action" onClick={onOpenFundingSettings}>Use your own API key</button>)}
+  </div>;
   return <fieldset className="web-research-funding" aria-label="Funding method">
     <legend>Funding method</legend>
     <div className="web-funding-options">
@@ -152,24 +172,30 @@ export function ResearchFundingMethods({data,funding,locked,onChange,onOpenFundi
     </div>}
   </fieldset>;
 }
-export function ResearchHistory({jobs,loaded,refreshError,detailLoading,onOpenReport}:{jobs:WebResearchJob[];loaded:boolean;refreshError:string;detailLoading:string|null;onOpenReport:(id:string)=>void}){
+export function ResearchHistory({jobs,loaded,refreshError,detailLoading,onOpenReport,publications}:{jobs:WebResearchJob[];loaded:boolean;refreshError:string;detailLoading:string|null;onOpenReport:(id:string)=>void;publications?:readonly Publication[]}){
   const completed=jobs.filter(job=>job.phase==='COMPLETE');
   const unfinished=jobs.filter(job=>job.phase!=='COMPLETE');
-  const renderRows=(items:WebResearchJob[])=><ul>{items.map((job)=><li key={job.id} className="web-history-row">
-      <span aria-hidden="true" className={'web-history-status-dot is-'+job.phase.toLowerCase()}/>
-      <div className="web-job-info"><strong>{job.objectLabel??labels[job.phase]}</strong><div className="web-history-meta"><span className={'web-history-status is-'+job.phase.toLowerCase()}>{labels[job.phase]}</span><ResearchJobDate job={job}/><span>{fundingLabel(job)}</span></div><small>{spendLabel(job)}{job.checksCompleted!==undefined?` · ${job.checksCompleted} checks finished`:null}</small>{(job.funding==='BYOK'||job.phase==='PARTIAL')&&researchTerminalNotice(job)&&<span className="web-job-terminal-note">{researchTerminalNotice(job)}</span>}</div>
+  const renderRows=(items:WebResearchJob[])=><ul>{items.map((job)=>{
+    const outcome=job.outcome??ownPublication(publications,job.objectLabel)?.outcome;
+    const hasReport=job.phase==='COMPLETE'||job.phase==='PARTIAL';
+    return <li key={job.id} className={'web-history-row'+(hasReport&&job.objectLabel?' has-thumb':'')}>
+      {hasReport&&job.objectLabel?<span className="web-history-thumb-slot"><ResearchThumb jobId={job.id} className="web-history-thumb"/></span>:<span aria-hidden="true" className={'web-history-status-dot is-'+job.phase.toLowerCase()}/>}
+      <div className="web-job-info"><div className="web-history-title"><strong>{job.objectLabel??labels[job.phase]}</strong>{outcome&&outcomes[outcome]&&<VerdictChip outcome={outcome}/>}</div><div className="web-history-meta">{(!outcome||job.phase!=='COMPLETE')&&<span className={'web-history-status is-'+job.phase.toLowerCase()}>{labels[job.phase]}</span>}<ResearchJobDate job={job}/><span>{fundingLabel(job)}</span></div>{(job.funding==='BYOK'||job.phase==='PARTIAL')&&researchTerminalNotice(job)&&<span className="web-job-terminal-note">{researchTerminalNotice(job)}</span>}</div>
       <div className="web-history-action">{(job.phase==='COMPLETE'||job.phase==='PARTIAL')&&<button className="web-research-text-action" type="button" data-report-job={job.id} disabled={detailLoading===job.id} onClick={()=>onOpenReport(job.id)}>{detailLoading===job.id?'Loading report…':'View report'} <span aria-hidden="true">→</span></button>}</div>
-    </li>)}</ul>;
+    </li>;})}</ul>;
   return <section className="web-research-history" aria-label="Past investigations">
     <div className="web-history-heading"><h3>Past investigations</h3></div>
-    {!loaded?<p role="status">{refreshError?'Research history unavailable.':'Loading research…'}</p>:completed.length?renderRows(completed):<p className="web-history-empty">No completed investigations yet.</p>}
+    {!loaded?<p role="status">{refreshError?'Research history unavailable.':'Loading research…'}</p>:completed.length?renderRows(completed):<p className="web-history-empty">No completed investigations yet. Your first result will appear here.</p>}
     {loaded&&unfinished.length>0&&<details className="web-unfinished-history"><summary>Unfinished investigations <span>{unfinished.length}</span></summary>{renderRows(unfinished)}</details>}
   </section>;
 }
 const scalar=(value:unknown)=>value===null||value===undefined?'—':typeof value==='boolean'?(value?'Yes':'No'):typeof value==='number'||typeof value==='string'?String(value):'—';
 const record=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
-const measurementLabels:Record<string,string>={jd:'Julian date',magpsf:'PSF mag',sigmapsf:'PSF mag uncertainty',isdiffpos:'Positive subtraction',snr_psf:'PSF S/N',centroid_offset_px:'Centroid offset (px)',fwhm_px:'FWHM (px)',psf_fit_chi2:'PSF fit χ²'};
-const labelField=(key:string)=>measurementLabels[key]??key.replaceAll('_',' ').replace(/([a-z])([A-Z])/g,'$1 $2');
+const measurementLabels:Record<string,string>={jd:'Observed',magpsf:'PSF mag',sigmapsf:'PSF mag uncertainty',isdiffpos:'Positive subtraction',snr_psf:'PSF S/N',centroid_offset_px:'Centroid offset (px)',fwhm_px:'FWHM (px)',psf_fit_chi2:'PSF fit χ²'};
+const sentence=(text:string)=>{const s=text.replaceAll('_',' ').replace(/([a-z])([A-Z])/g,'$1 $2').toLowerCase();return s.charAt(0).toUpperCase()+s.slice(1);};
+const labelField=(key:string)=>measurementLabels[key]??sentence(key);
+const jdText=(jd:unknown)=>typeof jd==='number'&&jd>2400000&&jd<2600000?new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short',timeZone:'UTC'}).format(new Date((jd-2440587.5)*86400000))+' UTC':scalar(jd);
+const cell=(key:string,value:unknown)=>key==='jd'?jdText(value):scalar(value);
 const evidenceTitle=(e:WebResearchEvidence)=>{
   if(e.id.startsWith('epochs-'))return 'Selected alert epochs';
   if(e.id.startsWith('morphology-'))return 'Image morphology measurements';
@@ -181,7 +207,7 @@ const evidenceTitle=(e:WebResearchEvidence)=>{
 
 function ScalarFields({data}:{data:Record<string,unknown>}){
   const fields=Object.entries(data).filter(([,v])=>v===null||['string','number','boolean'].includes(typeof v));
-  return fields.length?<dl className="web-report-fields">{fields.map(([k,v])=><div key={k}><dt>{labelField(k)}</dt><dd>{scalar(v)}</dd></div>)}</dl>:null;
+  return fields.length?<dl className="web-report-fields">{fields.map(([k,v])=><div key={k}><dt>{labelField(k)}</dt><dd>{cell(k,v)}</dd></div>)}</dl>:null;
 }
 function PacketAssessment({data}:{data:Record<string,unknown>}){
   if(!record(data.packetAssessment))return null;
@@ -190,7 +216,7 @@ function PacketAssessment({data}:{data:Record<string,unknown>}){
   return <div className="web-packet-assessment"><h5>Automated image checks</h5>
     {typeof assessment.scope==='string'&&<p>{assessment.scope}</p>}
     {claims.length===0?<p>No automated image check produced a qualifying finding.</p>:claims.map((claim,i)=><div key={i} className="web-report-explanation">
-      <h5>{typeof claim.claimCode==='string'?claim.claimCode.replaceAll('_',' ').toLowerCase():'Packet finding'}</h5>
+      <h5>{typeof claim.claimCode==='string'?sentence(claim.claimCode):'Image finding'}</h5>
       <p>{scalar(claim.conclusion)} · {scalar(claim.reliability)}</p>
       {record(claim.measurements)&&<ScalarFields data={claim.measurements}/>}
     </div>)}
@@ -201,59 +227,99 @@ function EvidenceMeasurements({evidence:e}:{evidence:WebResearchEvidence}){
     const rows=e.data.epochs as Record<string,unknown>[];
     const possible=e.id.startsWith('morphology-')?['epoch_id','jd','band','isdiffpos','centroid_offset_px','dipole_score','masked_fraction','fwhm_px','elong','psf_fit_chi2']:['jd','band','magpsf','sigmapsf','isdiffpos','snr_psf'];
     const cols=possible.filter(k=>rows.some(row=>Object.hasOwn(row,k)));
-    if(cols.length)return <div tabIndex={0} aria-label="Evidence measurements, scroll horizontally if needed" className="web-evidence-table-wrap"><table className="web-evidence-table"><caption>{rows.length} selected epochs · missing values shown as —</caption><thead><tr>{cols.map(c=><th scope="col" key={c}>{labelField(c)}</th>)}</tr></thead><tbody>{rows.map((row,i)=><tr key={i}>{cols.map(c=><td key={c}>{scalar(row[c])}</td>)}</tr>)}</tbody></table></div>;
+    if(cols.length)return <div tabIndex={0} aria-label="Evidence measurements, scroll horizontally if needed" className="web-evidence-table-wrap"><table className="web-evidence-table"><caption>{rows.length} selected {rows.length===1?'observation':'observations'}</caption><thead><tr>{cols.map(c=><th scope="col" key={c}>{labelField(c)}</th>)}</tr></thead><tbody>{rows.map((row,i)=><tr key={i}>{cols.map(c=><td key={c}>{cell(c,row[c])}</td>)}</tr>)}</tbody></table></div>;
   }
   if(record(e.data.fit))return <>{record(e.data.fit.parameters)&&<><h5>Fit parameters</h5><ScalarFields data={e.data.fit.parameters}/></>}{record(e.data.fit.fit_quality)&&<><h5>Fit quality</h5><ScalarFields data={e.data.fit.fit_quality}/></>}{Array.isArray(e.data.fit.limitations)&&e.data.fit.limitations.filter(x=>typeof x==='string').length>0&&<p>{e.data.fit.limitations.filter(x=>typeof x==='string').join(' ')}</p>}</>;
   if(record(e.data.summary))return <ScalarFields data={e.data.summary}/>;
   if(Array.isArray(e.data.records))return <p>{e.data.records.length} time-bounded archive records. Full records are under Provenance.</p>;
   return null;
 }
-export function ResearchReport({detail,onClose,onPublish,publishing=false}:{detail:WebResearchDetail;onClose:()=>void;onPublish?:()=>void;publishing?:boolean}){
+export function ResearchReport({detail,onClose,onPublish,publishing=false,publication}:{detail:WebResearchDetail;onClose:()=>void;onPublish?:()=>void;publishing?:boolean;publication?:Publication}){
   const report=detail.report;
   const back=<button type="button" className="web-research-back" onClick={onClose}><span aria-hidden="true">←</span> Back to research</button>;
-  if(!report)return <section className="web-private-report" aria-label="Research report">{back}<div className="web-report-heading"><h3>Research report</h3></div><p>A verified report is not available for this investigation.</p></section>;
+  if(!report)return <section className="web-private-report" aria-label="Research report">{back}<div className="web-report-heading"><h3>{detail.objectLabel??'Research report'}</h3></div><p>A verified report is not available for this investigation.</p></section>;
   const result=report.action??report.reason;
   const partial=detail.job.phase==='PARTIAL';
+  const feedPath=publication&&detail.publication==='PUBLIC'?publicPublicationPath(publication.id):null;
+  const openChecks=(detail.checks??[]).filter(c=>c.status!=='COMPLETE'||!c.evidenceId).length;
   return <section className="web-private-report" aria-label="Research report">
     {back}
-    <div className="web-report-heading"><div><p className="web-research-kicker">{partial?'UNFINISHED RESEARCH':detail.publication==='PUBLIC'?'PUBLIC RESEARCH REPORT':'PRIVATE RESEARCH REPORT'}</p><h3>{detail.objectLabel??'Astronomical investigation'}</h3></div></div>
-    <p className="web-report-warning">{partial?'Private report. No final scientific conclusion was reached.':detail.publication==='PUBLIC'?'Published to the Feed under your public profile.':'Private report. Not published to the Feed.'} The recommendation is an AI assessment, not a confirmed discovery; it is shown separately from the verified evidence.</p>
+    <div className="web-report-heading"><h3>{detail.objectLabel??'Astronomical investigation'}</h3>{partial?<span className="verdict-chip verdict-muted">Partial result</span>:result&&outcomes[result]?<VerdictChip outcome={result}/>:null}</div>
+    <p className="web-report-status">{partial?'Private. The investigation ended before a final conclusion.':detail.publication==='PUBLIC'?'Published to the Feed under your profile.':'Private. Not on the Feed.'} AI assessment, not a confirmed discovery.{feedPath&&<> <a href={feedPath} onClick={event=>navigateInApp(feedPath,event)}>View on Feed →</a></>}</p>
     {!partial&&detail.publication==='PRIVATE_DRAFT'&&detail.publicationReason==='NO_CONSENT'&&<div className="web-research-retry"><p>This report was created before automatic publishing. You can publish its scientific summary to the Feed under your public profile, at no additional cost.</p>{onPublish&&<button type="button" className="primary-button" disabled={publishing} onClick={onPublish}>{publishing?'Publishing…':'Publish report'}</button>}</div>}
     {!partial&&detail.publication==='PRIVATE_DRAFT'&&detail.publicationReason==='VERIFICATION_FAILED'&&<p className="web-research-error" role="status">This report did not pass the automatic checks required for publishing, so it stays private. The report itself is kept.</p>}
-    {detail.cutoff&&<p className="web-report-meta">Assessment started {cutoffText(detail.cutoff)} · {spendLabel(detail.job)}</p>}
-    <div className="web-report-result"><p className="web-research-kicker">{partial?'PARTIAL RESULT':'MODEL RECOMMENDATION'}</p><h2>{result?(outcomes[result]??result.replaceAll('_',' ')):'Result unavailable'}</h2>
+    <div className="web-report-visuals"><EvidenceTriplet url={plane=>researchImageUrl(detail.job.id,plane)}/><LightCurve epochs={Array.isArray(publication?.epochs)&&publication.epochs.length?publication.epochs:reportEpochs(detail.evidence)}/></div>
+    <div className="web-report-result">
+      <h2>{result?(outcomes[result]??sentence(result)):partial?'No final verdict':'Result unavailable'}</h2>
+      {!partial&&result&&summaryLabels[result]&&<p className="web-report-summary">{summaryLabels[result]}</p>}
       {partial&&<p>The investigation ended without a verified classification or follow-up recommendation.</p>}
-      {report.rationale&&<div className="web-report-explanation"><h4>Model interpretation</h4><p>{report.rationale}</p></div>}
-      {!report.rationale&&partial&&<p>No model interpretation was recorded. See observations and missing checks below.</p>}
+      {report.rationale&&<div className="web-report-explanation"><h4>Why the agent thinks so</h4><p>{report.rationale}</p></div>}
+      {!report.rationale&&partial&&<p>No model interpretation was recorded. See the checks below.</p>}
+      {report.flipCondition&&<div className="web-report-explanation"><h4>What would change this</h4><p>{report.flipCondition}</p></div>}
       {report.limitation&&<div className="web-report-explanation"><h4>Limitations</h4><p>{report.limitation}</p></div>}
-      {report.revisitBy&&<div className="web-report-explanation"><h4>Revisit by</h4><p>{cutoffText(report.revisitBy)}</p></div>}
-      {report.flipCondition&&<div className="web-report-explanation"><h4>What would change this decision?</h4><p>{report.flipCondition}</p></div>}
+      {report.revisitBy&&<div className="web-report-explanation"><h4>Look again by</h4><p>{cutoffText(report.revisitBy)}</p></div>}
     </div>
-    {detail.checks&&<div className="web-report-checks"><h3>Scientific checks</h3>{detail.checks.length===0?<p>No completed scientific check was recorded.</p>:<ol>{detail.checks.map((check,i)=>{
+    {detail.checks&&<div className="web-report-checks"><h3>Scientific checks{openChecks>0&&<small> · {openChecks} without a result</small>}</h3>{detail.checks.length===0?<p>No completed scientific check was recorded.</p>:<ul>{detail.checks.map((check,i)=>{
       const evidenceIndex=detail.evidence.findIndex(e=>e.id===check.evidenceId);
       const evidenceAnchor='research-evidence-'+evidenceIndex;
-      return <li key={i}><span>{checkLabel(check.tool,check.purpose)}</span><span className="web-check-disposition">{dispositions[check.status]}{check.status==='COMPLETE'&&!check.evidenceId?' · no verified summary':''}</span>{evidenceIndex>=0&&<a href={'#'+evidenceAnchor} onClick={event=>{event.preventDefault();const target=document.getElementById(evidenceAnchor);target?.focus();target?.scrollIntoView({block:'start'});}}>Evidence</a>}</li>;
-    })}</ol>}
-    {detail.checks.some(c=>c.status!=='COMPLETE'||!c.evidenceId)&&<div className="web-research-missing"><h4>Missing or inconclusive evidence</h4><ul>{detail.checks.filter(c=>c.status!=='COMPLETE'||!c.evidenceId).map((check,i)=><li key={i}>{checkLabel(check.tool,check.purpose)}: {check.status==='COMPLETE'?'No verified summary':dispositions[check.status]}</li>)}</ul></div>}
-    <p>Unavailable, invalid or inconclusive checks do not establish a non-detection.</p></div>}
-    <h3>Verified evidence summaries <small>({detail.evidence.length})</small></h3>
+      const done=check.status==='COMPLETE'&&!!check.evidenceId;
+      return <li key={i} className={done?'is-done':'is-open'}><span className="web-check-icon" aria-hidden="true">{done?'✓':'–'}</span><span>{checkLabel(check.tool,check.purpose)}</span><span className="web-check-disposition">{check.status==='COMPLETE'&&!check.evidenceId?'No verified summary':dispositions[check.status]}</span>{evidenceIndex>=0&&<a href={'#'+evidenceAnchor} onClick={event=>{event.preventDefault();const target=document.getElementById(evidenceAnchor);const box=target?.closest('details');if(box)box.open=true;target?.focus();target?.scrollIntoView({block:'start'});}}>Evidence</a>}</li>;
+    })}</ul>}
+    {openChecks>0&&<p className="web-report-note">Checks without a result don't rule anything out.</p>}</div>}
+    <details className="web-report-technical"><summary>Technical details <small>{detail.evidence.length} verified evidence {detail.evidence.length===1?'summary':'summaries'}</small></summary>
+    {detail.cutoff&&<p className="web-report-meta">Assessment started {cutoffText(detail.cutoff)} · {spendLabel(detail.job)}</p>}
     {detail.evidence.length===0&&<p>No verified evidence summary is available.</p>}
     {detail.evidence.map((e,i)=><article id={'research-evidence-'+i} key={e.id} tabIndex={-1} className="web-evidence-card">
       <div className="web-evidence-heading"><h4>{evidenceTitle(e)}</h4><span>{report.evidenceIds.includes(e.id)?'Cited in report':'Collected evidence'}</span></div>
-      <p className="web-report-meta">Evidence available {cutoffText(e.availableAt)}</p>
       {typeof e.data.scope==='string'&&<p>{e.data.scope}</p>}
-      {typeof e.data.conclusion==='string'&&<p><strong>Source conclusion:</strong> {e.data.conclusion.replaceAll('_',' ')}</p>}
+      {typeof e.data.conclusion==='string'&&<p><strong>Result:</strong> {sentence(e.data.conclusion)}</p>}
       <EvidenceMeasurements evidence={e}/>
       <PacketAssessment data={e.data}/>
       <details className="web-evidence-provenance"><summary>Provenance</summary>
-        <dl className="web-report-fields">{record(e.data.packetAssessment)&&typeof e.data.packetAssessment.policyVersion==='string'&&<div><dt>Policy version</dt><dd><code>{e.data.packetAssessment.policyVersion}</code></dd></div>}<div><dt>Source pointer</dt><dd><code>{scalar(e.data.pointer)}</code></dd></div><div><dt>Summary SHA-256</dt><dd><code>{e.sha256}</code></dd></div>{typeof e.data.sourceSha256==='string'&&<div><dt>Source artifact SHA-256</dt><dd><code>{e.data.sourceSha256}</code></dd></div>}<div><dt>Evidence ID</dt><dd><code>{e.id}</code></dd></div></dl>
-        <pre>{JSON.stringify(e.data,null,2)}</pre>
+        <dl className="web-report-fields"><div><dt>Evidence available</dt><dd>{cutoffText(e.availableAt)}</dd></div>{record(e.data.packetAssessment)&&typeof e.data.packetAssessment.policyVersion==='string'&&<div><dt>Policy version</dt><dd><code>{e.data.packetAssessment.policyVersion}</code></dd></div>}<div><dt>Source pointer</dt><dd><code>{scalar(e.data.pointer)}</code></dd></div><div><dt>Summary SHA-256</dt><dd><code>{e.sha256}</code></dd></div>{typeof e.data.sourceSha256==='string'&&<div><dt>Source artifact SHA-256</dt><dd><code>{e.data.sourceSha256}</code></dd></div>}<div><dt>Evidence ID</dt><dd><code>{e.id}</code></dd></div></dl>
+        <p className="web-raw-label">Raw evidence data</p><pre>{JSON.stringify(e.data,null,2)}</pre>
       </details>
     </article>)}
+    </details>
   </section>
 }
-
-export function WebResearchWorkspace({port,ownerScope,onOpenFundingSettings,fundingRevision,onStateChange}:{port:WebResearchPort;ownerScope?:string;onOpenFundingSettings?:()=>void;fundingRevision?:number;onStateChange?:(state:WebResearchState)=>void}){
+function ResultReveal({job,publication,fresh,onOpen,onDismiss}:{job:WebResearchJob;publication?:Publication;fresh:boolean;onOpen:()=>void;onDismiss:()=>void}){
+  const result=job.outcome??publication?.outcome??null;
+  const partial=job.phase==='PARTIAL';
+  const highlight=result==='FOLLOW_UP_CANDIDATE'||result==='WATCH';
+  const feedPath=publication?publicPublicationPath(publication.id):null;
+  return <section className={'web-result-reveal'+(highlight?' is-highlight':'')+(fresh?' is-fresh':'')} aria-label="Latest result" aria-live="polite">
+    <ResearchThumb jobId={job.id} className="web-reveal-thumb"/>
+    <div className="web-reveal-copy">
+      <p className="web-research-kicker">{fresh?'Investigation finished':'Latest result'} · <ResearchJobDate job={job}/></p>
+      <div className="web-reveal-title"><h3>{job.objectLabel??'Investigation'}</h3>{partial?<span className="verdict-chip verdict-muted">Partial result</span>:result&&outcomes[result]?<VerdictChip outcome={result}/>:null}</div>
+      <p>{partial?'It ended before a final conclusion. The report shows what was found.':result&&summaryLabels[result]?summaryLabels[result]:'The report is ready.'}</p>
+      <div className="web-research-actions"><button type="button" className="primary-button" onClick={onOpen}>View report</button>{feedPath&&<a className="secondary-button" href={feedPath} onClick={event=>navigateInApp(feedPath,event)}>See it on the Feed</a>}</div>
+    </div>
+    <button type="button" className="web-reveal-dismiss" onClick={onDismiss} aria-label="Dismiss latest result">×</button>
+  </section>;
+}
+function liveFinding(check:WebResearchCheck){
+  const fact=check.facts?.find(f=>factLabels[f]&&f!=='TRIGGER_TRIPLET_PRESENT');
+  return fact?factLabels[fact]!:check.status==='COMPLETE'?'Checked.':dispositions[check.status];
+}
+function LiveCase({job,checks}:{job:WebResearchJob;checks:WebResearchCheck[]}){
+  return <>
+    {job.objectLabel&&<div className="web-live-object">{(['science','template','difference'] as const).map(plane=><LiveImage key={plane} jobId={job.id} plane={plane}/>)}</div>}
+    {checks.length>0&&<ol className="web-live-findings" aria-label="Findings so far">{checks.map((check,i)=><li key={i} className={check.status==='COMPLETE'?'is-done':'is-open'}><span className="web-check-icon" aria-hidden="true">{check.status==='COMPLETE'?'✓':'–'}</span><span><strong>{checkLabel(check.tool,check.purpose)}</strong><br/><small>{liveFinding(check)}</small></span></li>)}</ol>}
+  </>;
+}
+function LiveImage({jobId,plane}:{jobId:string;plane:string}){
+  const [failed,setFailed]=useState(false);
+  if(failed)return null;
+  return <figure><img src={researchImageUrl(jobId,plane)} alt={plane+' image'} decoding="async" onError={()=>setFailed(true)}/><figcaption>{plane==='template'?'Reference':plane==='science'?'Science':'Difference'}</figcaption></figure>;
+}
+export function WebResearchWorkspace({port,ownerScope,author,onOpenFundingSettings,fundingRevision,onStateChange}:{port:WebResearchPort;ownerScope?:string;author?:string;onOpenFundingSettings?:()=>void;fundingRevision?:number;onStateChange?:(state:WebResearchState)=>void}){
+  const own=useWebPublications(author,{active:!!author,poll:false});
+  const [reveal,setReveal]=useState<{job:WebResearchJob;fresh:boolean}|null>(null);
+  const [liveChecks,setLiveChecks]=useState<WebResearchCheck[]>([]);
+  const seenActive=useRef(new Set<string>());
+  const [dismissed,setDismissed]=useState<string|null>(null);
   const [data,setData]=useState<WebResearchState|null>(null);
   const [error,setError]=useState('');
   const [refreshError,setRefreshError]=useState('');
@@ -263,7 +329,6 @@ export function WebResearchWorkspace({port,ownerScope,onOpenFundingSettings,fund
   const [pendingStart,setPendingStart]=useState<PendingResearchStart|null>(()=>readPendingResearchStart(ownerScope));
   const pendingKey=useRef<PendingResearchStart|null>(pendingStart);
   const [funding,setFunding]=useState<WebResearchFunding>(pendingStart?.funding??'PLATFORM');
-  const [lastChecked,setLastChecked]=useState<string|null>(null);
   const [awaitingState,setAwaitingState]=useState(false);
   const [cancelId,setCancelId]=useState<string|null>(null);
   const [forgetRetry,setForgetRetry]=useState(false);
@@ -282,7 +347,7 @@ export function WebResearchWorkspace({port,ownerScope,onOpenFundingSettings,fund
     const generation=++requestGeneration.current;
     try{
       const value=await port.load(signal);
-      if(mounted.current&&generation===requestGeneration.current&&!signal?.aborted){latestState.current=value;setData(value);setLastChecked(new Date().toISOString());setRefreshError('');setAwaitingState(false);onStateChangeRef.current?.(value);}
+      if(mounted.current&&generation===requestGeneration.current&&!signal?.aborted){latestState.current=value;setData(value);setRefreshError('');setAwaitingState(false);onStateChangeRef.current?.(value);}
     }catch(reason){
       if(mounted.current&&generation===requestGeneration.current&&!signal?.aborted)setRefreshError(message(reason));
     }
@@ -352,6 +417,21 @@ export function WebResearchWorkspace({port,ownerScope,onOpenFundingSettings,fund
     finally{if(mounted.current&&generation===detailGeneration.current)setDetailLoading(null);}
   };
   const closeReport=()=>{detailGeneration.current++;setDetail(null);setDetailLoading(null);};
+  const latest=data?.jobs.find(job=>!active(job));
+  const activeForLive=data?.jobs.find(active);
+  useEffect(()=>{
+    for(const job of data?.jobs??[])if(active(job))seenActive.current.add(job.id);
+    if(!latest||(latest.phase!=='COMPLETE'&&latest.phase!=='PARTIAL')||latest.id===dismissed||reveal?.job.id===latest.id)return;
+    const fresh=seenActive.current.has(latest.id);
+    if(!fresh&&(!latest.createdAt||Date.now()-Date.parse(latest.createdAt)>86400000))return;
+    setReveal({job:latest,fresh});
+  },[data,latest,dismissed,reveal]);
+  useEffect(()=>{
+    if(!activeForLive){setLiveChecks([]);return;}
+    let cancelled=false;
+    port.detail(activeForLive.id).then(value=>{if(!cancelled&&mounted.current)setLiveChecks(value.checks??[]);}).catch(()=>{});
+    return()=>{cancelled=true;};
+  },[activeForLive?.id,activeForLive?.checksCompleted,activeForLive?.stage,port]);
   const launch=researchLaunchPresentation(data,funding,refreshError,awaitingState,busy,pendingStart);
   const {fresh}=launch;
   const activeJob=data?.jobs.find(active);
@@ -360,33 +440,42 @@ export function WebResearchWorkspace({port,ownerScope,onOpenFundingSettings,fund
   const confirmedCancel=()=>{if(!activeJob||!cancellation||!fresh)return;const id=activeJob.id;setCancelId(null);void mutate(()=>port.cancel(id));};
   if(detail)return <section className="web-research-workspace" aria-label="Cloud research">
     {error&&<p className="web-research-error" role="alert">{error}</p>}
-    <div className="web-report-focus" ref={reportRef} tabIndex={-1}><ResearchReport detail={detail} onClose={closeReport} publishing={busy} onPublish={port.publish?()=>{const id=detail.job.id;void mutate(async()=>{await port.publish!(id);await openReport(id);});}:undefined}/></div>
+    <div className="web-report-focus" ref={reportRef} tabIndex={-1}><ResearchReport detail={detail} onClose={closeReport} publishing={busy} publication={ownPublication(own.items,detail.objectLabel)} onPublish={port.publish?()=>{const id=detail.job.id;void mutate(async()=>{await port.publish!(id);await openReport(id);});}:undefined}/></div>
   </section>;
+  const completedCount=data?.jobs.filter(job=>job.phase==='COMPLETE').length??0;
+  const notable=(data?.jobs??[]).filter(job=>job.outcome==='FOLLOW_UP_CANDIDATE'||job.outcome==='WATCH').length;
+  const showReveal=reveal&&reveal.job.id!==dismissed&&latest?.id===reveal.job.id;
   return <section className="web-research-workspace" aria-label="Cloud research">
     <header className="web-research-header">
-      <div><h2>Research</h2><p>{data?.recordedTestOnly?'Recorded test candidate.':'Investigate astronomical candidates and review your findings.'}</p></div>
+      <div><h2>Research</h2><p>{data?.recordedTestOnly?'Recorded test candidate.':'Your agent picks a fresh ZTF candidate, investigates it and publishes the result to the Feed.'}</p></div>
       <div className="web-balance-inline" aria-label={data?`${data.balance} credits available`:'Loading credit balance'}><span>Credits</span><strong>{data?.balance??'—'}</strong></div>
     </header>
+    {completedCount>0&&<div className="web-research-record" aria-label="Your research so far">
+      <span><strong>{completedCount}</strong><small>{completedCount===1?'Investigation':'Investigations'}</small></span>
+      <span><strong>{notable}</strong><small>Worth a second look</small></span>
+      {author&&own.status==='ready'&&<span><strong>{own.items.length}</strong><small>On the Feed</small></span>}
+      <a href="/profile" onClick={event=>navigateInApp('/profile',event)}>Your results →</a>
+    </div>}
+    {showReveal&&!activeJob&&<ResultReveal job={reveal.job} fresh={reveal.fresh} publication={ownPublication(own.items,reveal.job.objectLabel)} onOpen={()=>void openReport(reveal.job.id)} onDismiss={()=>setDismissed(reveal.job.id)}/>}
     {activeJob&&<section className="web-current-research" aria-label="Current investigation">
-      <div className="web-current-research-heading"><div><p className="web-research-kicker">CURRENT INVESTIGATION</p><h3>{activeJob.objectLabel??'Candidate acquisition'}</h3></div><span className="web-current-phase"><span aria-hidden="true" className="web-active-indicator"/>{labels[activeJob.phase]}</span></div>
+      <div className="web-current-research-heading"><div><p className="web-research-kicker">Your agent is working</p><h3>{activeJob.objectLabel??'Finding a candidate…'}</h3></div><span className="web-current-phase"><span aria-hidden="true" className="web-active-indicator"/>{labels[activeJob.phase]}</span></div>
       <ResearchStageStepper job={activeJob}/>
-      <p className="web-current-stage">{activeJob.stage&&activeJob.stage!=='FINISHED'?stages[activeJob.stage]:activeJob.phase==='QUEUED'?'Waiting to start':'Investigating'}</p>
-      <p className="web-current-meta">{spendLabel(activeJob)}{activeJob.checksCompleted!==undefined?` · ${activeJob.checksCompleted} checks finished`:''} · {fundingLabel(activeJob)}</p>
-      <ResearchJobDate job={activeJob}/>
+      <p className="web-current-stage">{activeJob.stage&&activeJob.stage!=='FINISHED'?stages[activeJob.stage]:activeJob.phase==='QUEUED'?'Waiting to start':'Investigating'}<span className="web-thinking" aria-hidden="true"><i/><i/><i/></span></p>
+      <p className="web-current-meta">{activeJob.checksCompleted!==undefined&&activeJob.checksCompleted>0?`${activeJob.checksCompleted} ${activeJob.checksCompleted===1?'check':'checks'} done · `:''}<ResearchJobDate job={activeJob} prefix="Started "/> · {fundingLabel(activeJob)}</p>
+      <LiveCase job={activeJob} checks={liveChecks}/>
+      <p className="web-current-note">You can close this tab. The result will be waiting here.</p>
       {cancellation?<div role="group" aria-label="Confirm cancellation" className="web-current-cancel"><p><strong>Stop this investigation?</strong> {researchCancellationNotice(activeJob)}</p>{!fresh&&<p role="status">Refresh investigation status before stopping.</p>}<div className="web-research-actions"><button type="button" className="secondary-button" disabled={busy||!fresh} onClick={confirmedCancel}>Stop investigation</button><button type="button" className="secondary-button" onClick={()=>setCancelId(null)}>Keep running</button></div></div>:<button className="web-research-text-action" disabled={busy} type="button" onClick={()=>setCancelId(activeJob.id)}>Cancel investigation</button>}
     </section>}
-    <section className="web-new-investigation" aria-labelledby="web-new-investigation-title">
-      <div className="web-new-investigation-heading"><h3 id="web-new-investigation-title">New investigation</h3><p>Astragents picks an available ZTF candidate for you. When an investigation completes and passes the automatic publishing checks, its report is published to the Feed under your public profile. Unfinished investigations stay private.</p></div>
+    {!activeJob&&<section className="web-new-investigation" aria-labelledby="web-new-investigation-title">
+      <div className="web-new-investigation-heading"><h3 id="web-new-investigation-title">{completedCount>0?'Investigate another candidate':'Start your first investigation'}</h3></div>
       <ResearchFundingMethods data={data} funding={funding} locked={busy||!!pendingStart||!data} onChange={setFunding} onOpenFundingSettings={onOpenFundingSettings}/>
-      <div className="web-research-cost"><p>{funding==='PLATFORM'?'No credit is charged until an investigation starts.':'Actual charges depend on API usage.'}</p></div>
       <div className="web-research-start-row"><button className="primary-button" type="button" aria-describedby="web-research-start-status" disabled={launch.disabled} onClick={start}>{busy?'Working…':pendingStart?'Retry same start request':'Start investigation'}</button><p id="web-research-start-status" className="web-research-note" role="status">{launch.note}</p></div>
-    </section>
-    <div className="web-refresh-line">{lastChecked&&<p className="web-research-last-check">Last checked: <time dateTime={lastChecked}>{cutoffText(lastChecked)}</time></p>}<button className="web-research-text-action" type="button" disabled={busy} onClick={()=>void refresh()}>Refresh <span aria-hidden="true">↻</span></button></div>
-    {refreshError&&<p className="web-research-error" role="alert">{data?'Could not refresh live status. Showing the last successful check. New starts are disabled until status is refreshed. ':''}{refreshError}</p>}
+    </section>}
+    {refreshError&&<div className="web-refresh-line"><p className="web-research-error" role="alert">{data?'Could not refresh live status. Showing the last successful check. New starts are disabled until status is refreshed. ':''}{refreshError}</p><button className="web-research-text-action" type="button" disabled={busy} onClick={()=>void refresh()}>Try again <span aria-hidden="true">↻</span></button></div>}
     {error&&<p className="web-research-error" role="alert">{error}</p>}
     {pendingStart&&!busy&&<div className="web-research-retry"><p>The previous start request has not been confirmed. Retrying uses the same request and funding method, so it cannot create a second charge for that request. If it was not accepted previously, the normal cost applies.</p>
       {forgetRetry?<><p>Forgetting this retry does not cancel any accepted investigation. A new start may incur a separate charge.</p><div className="web-research-actions"><button type="button" className="secondary-button" onClick={()=>{updatePending(null);setForgetRetry(false);setAwaitingState(true);void refresh();}}>Forget retry</button><button type="button" className="secondary-button" onClick={()=>setForgetRetry(false)}>Keep retry</button></div></>:<button type="button" className="secondary-button" onClick={()=>setForgetRetry(true)}>Use a new request instead</button>}
     </div>}
-    <ResearchHistory jobs={history} loaded={!!data} refreshError={refreshError} detailLoading={detailLoading} onOpenReport={id=>void openReport(id)}/>
+    <ResearchHistory jobs={history} loaded={!!data} refreshError={refreshError} detailLoading={detailLoading} onOpenReport={id=>void openReport(id)} publications={own.items}/>
   </section>
 }

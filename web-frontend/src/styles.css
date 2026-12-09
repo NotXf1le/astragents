@@ -2530,7 +2530,7 @@ body { overflow-x: hidden; }
 /* Scientific report and persisted stage indicators (browser research). */
 .web-job-info { min-width:0; overflow-wrap:anywhere; }
 .web-research-history li > button { flex-shrink:0; }
-.web-report-focus:focus { outline:2px solid #34745f; outline-offset:5px; }
+.web-report-focus:focus { outline:none; }
 .web-private-report { min-width:0; overflow-wrap:anywhere; }
 .web-report-heading,.web-evidence-heading { display:flex; justify-content:space-between; align-items:start; gap:15px; }
 .web-report-heading h3 { font-size:26px; letter-spacing:-.025em; margin:0; }
