@@ -32,7 +32,7 @@ test('queued->terminal across wake-ups, owner/legal recheck, real request shape,
  const clock=()=>now++,loader=makeResearchBundleLoader({db:d1,readArtifact:async h=>stored.get(h),protocolVersion:'v3',manifestHash:hashes[4],termsVersion:'v',privacyVersion:'v',clock});
  const tools=makeVerifiedBundleTools({loadBundle:(_id,args)=>loader.load(args),verifyBundle:async ({bundle,artifacts})=>{assert.equal(artifacts.size,5);return bundle},readZip:async()=>new Map([['packet.json',enc({packet_id:packetId,snapshot:{cutoff_jd:2461042}})],['timeline/epoch_metrics.json',enc({time_basis:'absolute_jd',epochs:[{jd:2461041,band:'g',magpsf:18.1,sigmapsf:0.1,isdiffpos:true,snr_psf:10}]})]])});
  let calls=0;
- const model=makeResponsesResearchModel({apiKey:'fixture-only',fetcher:async(url,request)=>{assert.equal(url,'https://api.openai.com/v1/responses');const body=JSON.parse(request.body);assert.equal(body.model,'gpt-6.1-terra');assert.equal(body.reasoning.effort,'medium');assert.equal(body.store,false);assert.equal(body.max_output_tokens,2048);const state=JSON.parse(body.input);assert(!body.input.includes('fixture-only'));calls++;
+ const model=makeResponsesResearchModel({apiKey:'fixture-only',fetcher:async(url,request)=>{assert.equal(url,'https://api.openai.com/v1/responses');const body=JSON.parse(request.body);assert.equal(body.model,'gpt-6.1-terra');assert.equal(body.reasoning.effort,'medium');assert.equal(body.store,false);assert.equal(body.max_output_tokens,2048);const state=JSON.parse(body.input[1].content);assert(!JSON.stringify(body.input).includes('fixture-only'));calls++;
  let decision;if(calls===1)decision={kind:'tool',tool:'photometry',purpose:'epochs',question:'Brightness history?',hypothesis:'Possible transient',expectedEvidence:'Selected observed epochs'};else{assert.equal(state.evidence[0].data.epochs[0].magpsf,18.1);decision={kind:'finish',action:'WATCH',evidenceIds:[state.evidence[0].id],rationale:'One selected epoch',limitation:'Incomplete light curve',revisitBy:'2027-01-01T00:00:00Z',flipCondition:'Additional epochs establish trend'};}
  return new Response(JSON.stringify({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(decision)}]}]}),{status:200});
  }});
@@ -59,8 +59,8 @@ test('queued->terminal across wake-ups, owner/legal recheck, real request shape,
  let byokCalls=0;
  const fundedModel=makeFundedResearchModel({loader,vault,platformKey:'unused-platform-fixture',platformProvider:'OPENAI',fetcher:async(url,req)=>{
    assert.equal(url,'https://api.openai.com/v1/responses');assert.equal(req.headers.authorization,'Bearer '+replacementKey);
-   const body=JSON.parse(req.body);assert(!body.input.includes(replacementKey));assert(!body.input.includes('unused-platform-fixture'));assert.equal(body.store,false);
-   byokCalls++;const state=JSON.parse(body.input);
+   const body=JSON.parse(req.body);assert(!JSON.stringify(body.input).includes(replacementKey));assert(!JSON.stringify(body.input).includes('unused-platform-fixture'));assert.equal(body.store,false);
+   byokCalls++;const state=JSON.parse(body.input[1].content);
    const decision=byokCalls===1?{kind:'tool',tool:'photometry',purpose:'epochs',question:'Brightness?',hypothesis:'Possible transient',expectedEvidence:'Epochs'}:{kind:'finish',action:'WATCH',evidenceIds:[state.evidence[0].id],rationale:'One selected epoch',limitation:'Incomplete light curve',revisitBy:'2027-01-01T00:00:00Z',flipCondition:'Additional epochs establish trend'};
    return Response.json({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(decision)}]}]});
  }});

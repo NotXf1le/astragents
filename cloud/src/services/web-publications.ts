@@ -52,7 +52,7 @@ export async function publicWebPublication(db:D1Database,row:PublicationRow){
   return {id:await sha256Hex('public-web-research:'+row.id),object:row.source_object_id,author:row.username,palette,phase:row.phase,outcome,publishedAt:new Date(row.updated_at*1000).toISOString(),observationJd,facts:[...facts],epochs,checks};
  }catch{return null;}
 }
-export async function listWebPublications(db:D1Database,author:string|null=null,jobId:string|null=null){
+async function publicationRows(db:D1Database,author:string|null=null,jobId:string|null=null,after:string|null=null){
  const ready=await db.prepare("SELECT 1 AS ready FROM sqlite_master WHERE type='table' AND name='web_research_publication_intents'").first();
  if(!ready)return [];
  const result=await db.prepare(`SELECT j.id,j.phase,j.snapshot,j.updated_at,a.packet_id,a.packet_hash,r.source_object_id,u.username,p.palette_json
@@ -62,9 +62,26 @@ export async function listWebPublications(db:D1Database,author:string|null=null,
  JOIN user_profiles p ON p.user_id=u.id
  JOIN object_rounds r ON r.id=a.round_id
  WHERE j.phase='COMPLETE' AND j.user_id=a.user_id AND (? IS NULL OR u.username=?) AND (? IS NULL OR j.id=?) AND (i.created_at<=a.created_at OR i.explicit_existing=1)
- ORDER BY j.updated_at DESC,j.id LIMIT 50`).bind(author,author,jobId,jobId).all<PublicationRow>();
+ AND (? IS NULL OR j.id>?)
+ ORDER BY CASE WHEN ? IS NULL THEN j.updated_at END DESC,j.id LIMIT 50`).bind(author,author,jobId,jobId,after,after,after).all<PublicationRow>();
  if(!result.success)throw new Error('PUBLICATIONS_UNAVAILABLE');
- return (await Promise.all((result.results??[]).map(row=>publicWebPublication(db,row)))).filter(x=>x!==null);
+ return result.results??[];
+}
+export async function listWebPublications(db:D1Database,author:string|null=null,jobId:string|null=null){
+ const rows=await publicationRows(db,author,jobId);
+ return (await Promise.all(rows.map(row=>publicWebPublication(db,row)))).filter(x=>x!==null);
+}
+
+export async function countRankedPublications(db:D1Database){
+ const counts=new Map<string,number>();
+ let after='';
+ for(;;){
+  const rows=await publicationRows(db,null,null,after);
+  const publications=await Promise.all(rows.map(row=>publicWebPublication(db,row)));
+  for(const publication of publications)if(publication)counts.set(publication.author,(counts.get(publication.author)??0)+1);
+  if(rows.length<50)return counts;
+  after=rows[rows.length-1]!.id;
+ }
 }
 
 // Resolve legacy opaque share links independently of the paginated Feed.

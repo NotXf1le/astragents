@@ -33,7 +33,7 @@ export class CloudCommunityClient {
     if (response.status === 404) return null;
     const body = requireRecord(await readJsonResponse(response), 'Public profile response is invalid.');
     const user = parsePublicUser(body.user);
-    const {rank:_rank,...stats} = parseBrowserAccountStats(body.stats);
+    const stats = parseBrowserAccountStats(body.stats);
     if (user.username !== normalized) throw new Error('Public profile identity is invalid.');
     return {
       identity: { handle: user.username, name: user.displayName, palette: [...user.palette] },
@@ -56,12 +56,24 @@ export class CloudCommunityClient {
 
   private async fetchCommunityContent(): Promise<CommunityContent> {
     const content: CommunityContent = { feed: [], ownResults: [], leaderboard: [], activities: [] };
+    try {
+      const body = requireRecord(await this.transport.read('/api/v1/community/ranking'), 'Ranking response is invalid.');
+      if (!Array.isArray(body.leaderboard)) throw new Error('Ranking response is invalid.');
+      content.leaderboard = body.leaderboard.map(value => {
+        const row = requireRecord(value, 'Ranking entry is invalid.');
+        const stats = parseBrowserAccountStats(row);
+        if (stats.rank === null || stats.rank < 1 || typeof row.username !== 'string' || !/^[a-z0-9_]{3,24}$/.test(row.username) || typeof row.displayName !== 'string' || !Array.isArray(row.palette) || row.palette.length !== 3 || !row.palette.every(c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c))) throw new Error('Ranking entry is invalid.');
+        return { rank: stats.rank, handle: row.username, name: row.displayName, palette: row.palette, score: stats.consensusContributionCount, results: stats.completedCount, supported: stats.consensusContributionCount };
+      });
+    } catch {
+      content.availabilityIssues = ['PUBLIC_RESULTS_UNAVAILABLE'];
+    }
     if (!this.isActive()) return content;
     try {
       const body = requireRecord(await this.transport.read('/api/v1/me/results'), 'Account results response is invalid.');
       return { ...content, currentUser: parseBrowserAccountStats(body.stats) };
     } catch {
-      return { ...content, availabilityIssues: ['PERSONAL_RESULTS_UNAVAILABLE'] };
+      return { ...content, availabilityIssues: [...(content.availabilityIssues??[]), 'PERSONAL_RESULTS_UNAVAILABLE'] };
     }
   }
 

@@ -142,6 +142,7 @@ function bootstrapFetch(authContext, fallback) {
     const url = fixturePath(input);
     if (url === "/api/v1/auth/managed/config") return response({ enabled: false });
     if (url === "/api/v1/auth/context") return response(authContext);
+    if (url === "/api/v1/community/ranking") return response({leaderboard: []});
     if (url === "/api/v1/me/results") return response({ results: [], stats: resultStats() });
     if (fallback) return fallback(input, init);
     throw new Error(`Unexpected frontend request: ${url}`);
@@ -178,6 +179,7 @@ test("public profile lookup resolves zero-result usernames and treats missing pr
       completedCount: 0,
       consensusContributionCount: 0,
       calibrationScore: 0,
+      rank: null,
     },
     results: [],
   });
@@ -295,6 +297,7 @@ test("concurrent Cloud refresh requests are deduplicated", async (t) => {
   globalThis.fetch = async (input) => {
     requests += 1;
     await ready;
+    if (fixturePath(input) === "/api/v1/community/ranking") return response({leaderboard: []});
     assert.equal(fixturePath(input), "/api/v1/me/results");
     return response({ results: [], stats: resultStats() });
   };
@@ -306,6 +309,7 @@ test("concurrent Cloud refresh requests are deduplicated", async (t) => {
   assert.equal(requests, 1);
   release();
   await Promise.all([first, second]);
+  assert.equal(requests, 2);
 });
 
 test("verified account intent never routes an existing profile into registration", async t => {
@@ -498,6 +502,7 @@ test("browser profile and statistics never rehydrate retired report payloads", a
   globalThis.fetch=async input=>{
     const path=fixturePath(input);requested.push(path);
     const stats={completedCount:1,consensusContributionCount:0,calibrationScore:0,rank:null};
+    if(path==="/api/v1/community/ranking")return response({leaderboard:[{username:"same_account",displayName:"Same Account",palette:["#ff765c","#7148db","#ffd85f"],...stats,rank:1}]});
     if(path==="/api/v1/me/results")return response({results:[{id:"retired-report"}],stats});
     if(path==="/api/v1/community/profiles/same_account")return response({user:publicUser(),results:[{id:"retired-report"}],stats});
     throw new Error("Unexpected request");
@@ -507,10 +512,11 @@ test("browser profile and statistics never rehydrate retired report payloads", a
   assert.deepEqual(state.feed,[]);
   assert.deepEqual(state.ownResults,[]);
   assert.equal(state.currentUser.completedCount,1);
+  assert.equal(state.leaderboard[0].rank,1);
   const profile=await api.loadPublicProfile("same_account");
   assert.equal(profile.identity.handle,"same_account");
   assert.deepEqual(profile.results,[]);
-  assert.deepEqual(requested,["/api/v1/me/results","/api/v1/community/profiles/same_account"]);
+  assert.deepEqual(requested,["/api/v1/community/ranking","/api/v1/me/results","/api/v1/community/profiles/same_account"]);
 });
 
 test("bootstrap has bounded read signals and remains usable when account summary is unavailable", async t=>{
@@ -521,6 +527,7 @@ test("bootstrap has bounded read signals and remains usable when account summary
   assert.ok(init?.signal instanceof AbortSignal, path+" must have a bounded cancellation signal");
   if(path==='/api/v1/auth/managed/config')return response({enabled:false});
   if(path==='/api/v1/auth/context')return response(context());
+  if(path==='/api/v1/community/ranking')return response({leaderboard:[]});
   if(path==='/api/v1/me/results')throw new DOMException('The operation timed out','TimeoutError');
   throw new Error(path);
  };
@@ -528,5 +535,5 @@ test("bootstrap has bounded read signals and remains usable when account summary
  const boot=await bootstrapCloudFrontend();
  assert.equal(boot.initialSnapshot.profile.handle,'same_account');
  assert.deepEqual(boot.communityContent.availabilityIssues,['PERSONAL_RESULTS_UNAVAILABLE']);
- assert.deepEqual(requests,['/api/v1/auth/managed/config','/api/v1/auth/context','/api/v1/me/results']);
+ assert.deepEqual(requests,['/api/v1/auth/managed/config','/api/v1/auth/context','/api/v1/community/ranking','/api/v1/me/results']);
 });

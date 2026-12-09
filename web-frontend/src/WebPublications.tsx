@@ -104,6 +104,15 @@ export function matchPublications(items:Publication[],query:string):Publication[
  if(!q)return [];
  return items.filter(p=>p.object.toLowerCase().includes(q)||p.author.toLowerCase().includes(q)).slice(0,6);
 }
+export function WebPublicationTile({publication:p}:{publication:Publication}){
+ const [failed,setFailed]=useState(false);
+ const imageUrl='/api/v1/community/web-publications/'+p.id+'/images/difference?'+new URLSearchParams({author:p.author,object:p.object}).toString();
+ return <a className="result-tile web-publication-tile" href={publicPublicationPath(p.id)} aria-label={`Open ${p.object}: ${label[p.outcome]}`}>
+  {failed?<span className="result-image-unavailable">Image unavailable</span>:<img src={imageUrl} alt={`Difference cutout for ${p.object}`} loading="lazy" decoding="async" onError={()=>setFailed(true)}/>}
+  <span className="result-overlay"><span className="status-pill">{label[p.outcome]}</span><strong>{p.object}</strong></span>
+ </a>;
+}
+
 function PublicationPost({p,renderAvatar,initiallyOpen=false}:{p:Publication;renderAvatar?:(palette:string[])=>ReactNode;initiallyOpen?:boolean}){
  const [difference,setDifference]=useState(false),[expanded,setExpanded]=useState(initiallyOpen),[imageError,setImageError]=useState(false);
  const anchor=useRef<HTMLElement>(null);

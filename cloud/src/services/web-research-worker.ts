@@ -40,6 +40,6 @@ export async function runStagingWebResearch(env:Env):Promise<{status:string}>{
  }
  const mwTools=mwEnabled?makeWebMwReceiptTools({repository:new WebMwReceiptRepository(env.DB),bucket:env.ARTIFACTS,clock,loadContext:makeWebMwContext(loader),acquire:makeWebMwAcquisition(),authorize}):null;
  const tools={execute:(args:any)=>args.pending.tool==="multiwavelength"&&mwTools?mwTools.execute(args):packetTools.execute(args)};
- const result=await runResearchTurn({repository:new WebResearchRepository(env.DB),owner:"web-stage:"+crypto.randomUUID(),clock,model:makeFundedResearchModel({loader,vault,platformKey:env.WEB_RESEARCH_PLATFORM_API_KEY,platformProvider:env.WEB_RESEARCH_PLATFORM_PROVIDER,enabledExtraTests:mwEnabled?WEB_MW_TESTS:[]}),tools,authorize});
+ const result=await runResearchTurn({repository:new WebResearchRepository(env.DB),owner:"web-stage:"+crypto.randomUUID(),clock,model:makeFundedResearchModel({loader,vault,platformKey:env.WEB_RESEARCH_PLATFORM_API_KEY,platformProvider:env.WEB_RESEARCH_PLATFORM_PROVIDER,enabledExtraTests:mwEnabled?WEB_MW_TESTS:[]}),tools,authorize,onDiagnostic:(event:{code:string;modelCalls:number;checks:number})=>console.info("Web research decision rejected",event)});
  return {status:result.status};
 }
