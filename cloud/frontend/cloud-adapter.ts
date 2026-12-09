@@ -21,7 +21,19 @@ export interface CloudFrontendBootstrap {
   accountIntentNotice?: "existing" | "missing";
 }
 
-const DEFAULT_PALETTE: [string, string, string] = ['#ff765c', '#7148db', '#ffd85f'];
+// Same choices as the profile settings picker; a new account starts with a random one.
+const PROFILE_PALETTES: Array<[string, string, string]> = [
+  ['#f5df52', '#f3a623', '#84cbb7'],
+  ['#ff765c', '#7148db', '#ffd85f'],
+  ['#59c8b4', '#f6d44f', '#1c746b'],
+  ['#c5a8ff', '#5b63d8', '#ff8768'],
+  ['#f1a1b4', '#ef6f56', '#243043'],
+  ['#91d4c8', '#b7e26b', '#f4dd74'],
+];
+function randomProfilePalette(): [string, string, string] {
+  const index = crypto.getRandomValues(new Uint32Array(1))[0]! % PROFILE_PALETTES.length;
+  return [...PROFILE_PALETTES[index]!];
+}
 
 export async function bootstrapCloudFrontend(): Promise<CloudFrontendBootstrap> {
   const managedAuth = await prepareManagedAuth();
@@ -44,7 +56,7 @@ export async function bootstrapCloudFrontend(): Promise<CloudFrontendBootstrap> 
     ? {
         name: context.suggestedName ?? '',
         handle: context.suggestedUsername ?? '',
-        palette: [...DEFAULT_PALETTE] as [string, string, string],
+        palette: randomProfilePalette(),
       }
     : undefined;
   const registrationLegalConsent = context.accountState === 'UNREGISTERED' && context.legalAcceptance

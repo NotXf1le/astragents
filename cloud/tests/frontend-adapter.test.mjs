@@ -174,6 +174,7 @@ test("public profile lookup resolves zero-result usernames and treats missing pr
       handle: "same_account",
       name: "Same Account",
       palette: ["#ff765c", "#7148db", "#ffd85f"],
+      avatarSeed: "9c18aed0-9548-4fae-97fb-2e547fa34855",
     },
     stats: {
       completedCount: 0,

@@ -4,6 +4,8 @@ import { CloudResponseError } from './cloud-response';
 import { isRecord, requireCanonicalUuid, requireNonNegativeInteger, requireRecord, requireString } from './cloud-validation';
 import type { CloudTransport } from './cloud-transport';
 
+const OUTCOMES=['LIKELY_ARTIFACT','KNOWN_OBJECT','WATCH','FOLLOW_UP_CANDIDATE','INSUFFICIENT_EVIDENCE','BUDGET_EXHAUSTED','MODEL_BUDGET_EXHAUSTED'];
+const LIVE_FACTS=['TERMINAL_ARTIFACT','EXPLANATORY_ASSOCIATION','POSITIVE_SIGNAL','TRIGGER_TRIPLET_PRESENT','MOTION_STATIONARY_RELIABLE','SSO_NO_ELIGIBLE_MATCH'];
 const UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u;
 export class CloudResearchClient {
   constructor(private readonly transport: Pick<CloudTransport, 'read' | 'mutate'>) {}
@@ -29,7 +31,8 @@ export class CloudResearchClient {
         ...(typeof row.objectLabel==='string'?{objectLabel:row.objectLabel.slice(0,100)}:{}),
         ...(row.stage!==undefined?{stage:row.stage as WebResearchJob['stage']}:{}),
         ...(row.creditState!==undefined?{creditState:row.creditState as WebResearchJob['creditState']}:{}),
-        ...(checksCompleted!==undefined?{checksCompleted}:{}),...(maxModelCalls!==null?{maxModelCalls}:{}),...(createdAt!==undefined?{createdAt}:{})};
+        ...(checksCompleted!==undefined?{checksCompleted}:{}),...(maxModelCalls!==null?{maxModelCalls}:{}),...(createdAt!==undefined?{createdAt}:{}),
+        ...(typeof row.outcome==='string'&&OUTCOMES.includes(row.outcome)?{outcome:row.outcome}:{})};
     });
     return {balance:requireNonNegativeInteger(body.balance,'Credit balance is invalid.'),jobs,byokAvailable:body.byokAvailable===true,byokConfigured:body.byokConfigured===true,...(typeof body.platformReady==='boolean'?{platformReady:body.platformReady}:{}),...(body.platformUnavailableReason==='NOT_CONFIGURED'||body.platformUnavailableReason==='TEMPORARY_LIMIT'?{platformUnavailableReason:body.platformUnavailableReason}:{}),...(typeof body.personalReady==='boolean'?{personalReady:body.personalReady}:{}),...(body.recordedTestOnly===true?{recordedTestOnly:true}:{}),...(body.temporaryModel===true?{temporaryModel:true}:{})};
   }
@@ -66,7 +69,8 @@ export class CloudResearchClient {
       return body.checks.map((item:unknown)=>{
         const check=requireRecord(item,'Research check is invalid.');
         if(typeof check.status!=='string'||!statuses.includes(check.status)||typeof check.tool!=='string'||typeof check.purpose!=='string'||(check.evidenceId!==null&&(typeof check.evidenceId!=='string'||!evidence.some(e=>e.id===check.evidenceId)))||(check.status!=='COMPLETE'&&check.evidenceId!==null))throw new Error('Research check is invalid.');
-        return {tool:check.tool.slice(0,50),purpose:check.purpose.slice(0,50),status:check.status as NonNullable<WebResearchDetail['checks']>[number]['status'],evidenceId:check.evidenceId as string|null};
+        const facts=Array.isArray(check.facts)?check.facts.filter((f:unknown):f is string=>typeof f==='string'&&LIVE_FACTS.includes(f)):[];
+        return {tool:check.tool.slice(0,50),purpose:check.purpose.slice(0,50),status:check.status as NonNullable<WebResearchDetail['checks']>[number]['status'],evidenceId:check.evidenceId as string|null,...(facts.length?{facts}:{})};
       });
     })();
     return {job:{id:jobId,phase:job.phase as WebResearchPhase,modelCalls:requireNonNegativeInteger(job.modelCalls,'Model call count is invalid.'),funding:job.funding},report,evidence,...(typeof body.cutoff==='string'?{cutoff:body.cutoff}:{}),...(typeof body.objectLabel==='string'?{objectLabel:body.objectLabel.slice(0,100)}:{}),...(checks?{checks}:{}),publication:body.publication==='PUBLIC'?'PUBLIC':'PRIVATE_DRAFT',publicationReason:body.publicationReason==='NO_CONSENT'||body.publicationReason==='VERIFICATION_FAILED'||body.publicationReason==='INCOMPLETE'?body.publicationReason:null};
