@@ -777,7 +777,7 @@ test("signed QStash callbacks advance a recorded science job through real D1 rou
   }
   assert.equal(String(url),'https://api.openai.com/v1/responses');
   assert.equal(options.headers.authorization,'Bearer synthetic-only');
-  const req=JSON.parse(options.body),state=JSON.parse(req.input);modelCalls++;
+  const req=JSON.parse(options.body),state=JSON.parse(req.input[1].content);modelCalls++;
   const decision=state.attempted.length?{kind:'finish',action:'LIKELY_ARTIFACT',evidenceIds:state.evidence.filter(e=>e.status==='COMPLETE').map(e=>e.id),rationale:'Recorded trigger stamp has deterministic central mask contamination',limitation:'Synthetic model and recorded fixture'}:{kind:'tool',tool:'photometry',purpose:'epochs',question:'Brightness?',hypothesis:'Variation',expectedEvidence:'Epochs'};
   return new Response(JSON.stringify({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(decision)}]}]}));
  };

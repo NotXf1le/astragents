@@ -263,3 +263,12 @@
 .web-publication-list .feed-post[id]{scroll-margin-top:78px}
 
 .startup-loading{min-height:100dvh;display:grid;place-items:center;background:#090b0e;color:#e4e4e6;font:500 15px system-ui,sans-serif}
+
+/* Profile publications share the existing square results gallery. */
+.astragents-cloud-theme .profile-main .profile-header{background:transparent!important}
+.unified-profile-screen .profile-publication-status{order:2}
+.profile-publication-status:empty{display:none}
+.astragents-cloud-theme .web-publication-tile{display:block;min-width:0;text-decoration:none}
+.astragents-cloud-theme .web-publication-tile .result-overlay strong{overflow-wrap:anywhere}
+.astragents-cloud-theme .web-publication-tile:focus-visible{outline:2px solid #e8b978;outline-offset:-2px}
+@media(hover:none){.astragents-cloud-theme .web-publication-tile .result-overlay{opacity:1;transform:none}}

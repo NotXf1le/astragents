@@ -1,8 +1,9 @@
 // One durable scientific turn; dependency injection keeps provider selection,
 // artifact verification and execution policy outside the model.
-import { checkpoint, restore, propose, recordTool, exhaust, fail, rejectModelDecision, providerDenied } from './web-scientific-controller.mjs';
+import {ModelRequestError} from './web-model-error.mjs';
+import { checkpoint, restore, propose, recordTool, exhaust, fail, rejectModelDecision, providerDenied, requestRejected } from './web-scientific-controller.mjs';
 const mapped = phase => phase==='WAITING_TOOL'?'RUNNING':phase;
-export async function runResearchTurn({ repository, owner, clock, model, tools, authorize=async()=>true, leaseSeconds=120, nowMs=()=>Date.now() }) {
+export async function runResearchTurn({ repository, owner, clock, model, tools, authorize=async()=>true, leaseSeconds=120, nowMs=()=>Date.now(), onDiagnostic=()=>{} }) {
  const job=await repository.claim(owner,clock(),leaseSeconds);
  if(!job)return {status:'IDLE'};
  const lease={id:job.id,owner,generation:job.generation};
@@ -40,9 +41,15 @@ export async function runResearchTurn({ repository, owner, clock, model, tools, 
    state=propose(state,state.revision,decision);
  } catch (error) {
    // Invalid decisions and provider failures are bounded by the same budget.
-   if(error instanceof Error&&error.message==="MODEL_PROVIDER_DENIED")state=providerDenied(state,state.revision);
+   if(error instanceof Error&&error.message==="MODEL_PROVIDER_DENIED"){
+    onDiagnostic({code:error.message,modelCalls:reserved.model_calls,checks:state.evidence.length,...(error instanceof ModelRequestError?error.diagnostic:{})});
+    state=providerDenied(state,state.revision);
+   }
    else {state=rejectModelDecision(state,state.revision,error);
-    if(reserved.model_calls>=reserved.max_model_calls)state=exhaust(state,state.revision);}
+    // Only record the controller's allowlisted code, never provider content.
+    onDiagnostic({code:state.events.at(-1).code,modelCalls:reserved.model_calls,checks:state.evidence.length,...(error instanceof ModelRequestError?error.diagnostic:{})});
+    if(error instanceof Error&&error.message==='MODEL_REQUEST_REJECTED')state=requestRejected(state,state.revision);
+    else if(reserved.model_calls>=reserved.max_model_calls)state=exhaust(state,state.revision);}
  }
  if(!await authorize({job,lease,state,revision:reserved.revision})){
   return save(reserved.revision,fail(original,original.revision));

@@ -104,3 +104,36 @@ test('last reserved inference completes a scientifically valid report',async()=>
   await runResearchTurn(params);await runResearchTurn(params);assert.equal((await runResearchTurn(params)).status,'COMPLETE');assert.equal(row().model_calls,2);
  }finally{db.close()}
 });
+
+test('permanent model request failure stops instead of exhausting all reservations',async()=>{
+ const {db,repo,row}=await setup('permanent-reject',12);let time=1;const diagnostics=[];
+ try{
+ const result=await runResearchTurn({repository:repo,owner:'worker',clock:()=>time++,tools,model:{async decide(){throw new Error('MODEL_REQUEST_REJECTED')}},onDiagnostic:event=>diagnostics.push(event)});
+ assert.equal(result.status,'FAILED');assert.equal(row().model_calls,1);
+ assert.equal((await restore(JSON.parse(row().snapshot))).report.reason,'MODEL_REQUEST_REJECTED');
+ assert.deepEqual(diagnostics,[{code:'MODEL_REQUEST_REJECTED',modelCalls:1,checks:0}]);
+ }finally{db.close()}
+});
+
+test('truncated reasoning response recovers through persisted turn and verified report',async()=>{
+ const {makeResponsesResearchModel}=await import('../runner-js/web-research-model.mjs');
+ const {researchRejectionCounts}=await import('../runner-js/web-scientific-controller.mjs');
+ const {db,repo,row}=await setup('recover-truncated',12);let time=1;const limits=[];
+ const model=makeResponsesResearchModel({apiKey:'sk-fixture',fetcher:async(_url,init)=>{
+  const request=JSON.parse(init.body);limits.push(request.max_output_tokens);
+  if(limits.length===1)return Response.json({status:'incomplete',incomplete_details:{reason:'max_output_tokens'},output:[]});
+  const input=JSON.parse(request.input[1].content);
+  const answer=input.evidence.length?{kind:'finish',action:'WATCH',evidenceIds:['ev1'],rationale:'Measured change',limitation:'Two epochs',revisitBy:'2026-01-03T00:00:00Z',flipCondition:'Third epoch confirms trend'}:decision;
+  return Response.json({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(answer)}]}]});
+ }});
+ const params={repository:repo,owner:'worker',clock:()=>time++,tools,model};
+ try{
+  assert.equal((await runResearchTurn(params)).status,'RUNNING');
+  assert.equal((await runResearchTurn(params)).status,'WAITING_TOOL');
+  assert.equal((await runResearchTurn(params)).status,'RUNNING');
+  assert.equal((await runResearchTurn(params)).status,'COMPLETE');
+  const final=await restore(JSON.parse(row().snapshot));
+  assert.deepEqual(researchRejectionCounts(final),{MODEL_OUTPUT_TOKEN_LIMIT:1});
+  assert.deepEqual(limits,[2048,8192,2048]);assert.equal(row().model_calls,3);assert.equal(final.evidence.length,1);assert.equal(final.report.action,'WATCH');
+ }finally{db.close()}
+});
