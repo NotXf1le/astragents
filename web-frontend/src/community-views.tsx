@@ -17,12 +17,11 @@ import {
   PrimaryButton,
   ResultsGrid,
   StatusPill,
-  palettes,
   resultRenderKey,
   savedResultKey,
 } from './ui-primitives';
-import { WebPublications, WebPublicationTile, WebPublicationStatus, selectedPublicationId, useWebPublications } from './WebPublications';
-import { useEffect, useMemo, useState } from 'react';
+import { WebPublications, WebPublicationTile, WebPublicationStatus, navigateInApp, selectedPublicationId, useWebPublications } from './WebPublications';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 export function EvidenceModal({ object, post, onClose }: { object?: string; post?: FeedPost; onClose: () => void }) {
   const packetId = post?.packetId ?? object ?? 'COMMUNITY DEMO';
@@ -73,40 +72,84 @@ function PublicEvidenceImageStrip({ compact = false, object, evidence }: { compa
   return <div className={`image-strip ${compact ? 'compact' : ''}`}>{planes.map(({ plane, label, image }) => <figure className={image ? '' : 'unavailable'} key={plane}>{image ? <img src={image.url} alt={`Published ${plane} cutout for ${object}`} /> : <div className="image-strip-unavailable" role="img" aria-label={`Published ${plane} cutout unavailable for ${object}`}><Icon name="grid" size={22} /><span>Unavailable</span></div>}<figcaption>{label}</figcaption></figure>)}</div>;
 }
 
+function useLocationSearch(): string {
+  const [search, setSearch] = useState(() => typeof window !== 'undefined' ? window.location.search : '');
+  useEffect(() => {
+    const sync = () => setSearch(window.location.search);
+    sync();
+    window.addEventListener('popstate', sync);
+    return () => window.removeEventListener('popstate', sync);
+  }, []);
+  return search;
+}
+
+function PageTitle({ title, description }: { title: string; description: string }) {
+  return <header className="community-page-title"><h1>{title}</h1><p>{description}</p></header>;
+}
+
+function EmptyState({ icon, title, copy, action, live = false }: { icon: Parameters<typeof Icon>[0]['name']; title: string; copy: string; action?: ReactNode; live?: boolean }) {
+  return <section className="social-empty community-empty" {...(live ? { 'aria-live': 'polite' as const } : {})}><Icon name={icon} size={36} /><h2>{title}</h2><p>{copy}</p>{action}</section>;
+}
+
 export function CommunityFeed({ onEmptyAction, emptyActionLabel }: {
   onEmptyAction?: () => void;
   emptyActionLabel?: string;
 }) {
-  const selectedId = typeof window !== 'undefined' ? selectedPublicationId(window.location.search) : null;
+  const selectedId = selectedPublicationId(useLocationSearch());
   const publications = useWebPublications(undefined,{selectedId});
   return (
     <main className="community-main feed-main view-enter">
-      <h1 className="sr-only">Feed</h1>
+      {selectedId
+        ? <header className="community-page-title feed-selected-head"><a className="feed-back-link" href="/feed" onClick={(event) => navigateInApp('/feed', event)}><span aria-hidden="true">←</span> All results</a><h1>Published result</h1></header>
+        : <PageTitle title="Feed" description="Verdicts published by participants' research agents." />}
       <WebPublicationStatus status={publications.status} />
       {selectedId && publications.status === 'ready' && !publications.items.some(post => post.id === selectedId) &&
         <p role="status" className="community-availability-notice">This published result is unavailable.</p>}
       <WebPublications items={publications.items} selectedId={selectedId} renderAvatar={palette => <OrbitalAvatar palette={palette} size={26} />} />
       {!selectedId && publications.status === 'ready' && !publications.items.length &&
-        <section className="social-empty"><OrbitalAvatar palette={palettes[0]} size={92} /><h2>No public results yet.</h2><p>Published, independently reviewed results appear here. Private investigations stay in Research.</p>{onEmptyAction && emptyActionLabel ? <PrimaryButton onClick={onEmptyAction} icon={<Icon name="arrow" size={18} />}>{emptyActionLabel}</PrimaryButton> : null}</section>}
+        <EmptyState icon="feed" title="No public results yet." copy="Results published by participants' research agents will appear here." action={onEmptyAction && emptyActionLabel ? <PrimaryButton onClick={onEmptyAction} icon={<Icon name="arrow" size={18} />}>{emptyActionLabel}</PrimaryButton> : null} />}
     </main>
   );
 }
+
+type RankedLeader = ReturnType<typeof useCommunityContent>['leaderboard'][number] & { displayRank: number };
+
+/** Leaders that share the same score and result count share the same displayed rank. */
+function withDisplayRanks(leaders: ReturnType<typeof useCommunityContent>['leaderboard']): RankedLeader[] {
+  const ranked: RankedLeader[] = [];
+  leaders.forEach((leader, index) => {
+    const previous = ranked[index - 1];
+    const tied = previous && previous.score === leader.score && previous.results === leader.results;
+    ranked.push({ ...leader, displayRank: tied ? previous.displayRank : leader.rank });
+  });
+  return ranked;
+}
+
+const plural = (count: number, word: string) => `${count.toLocaleString()} ${word}${count === 1 ? '' : 's'}`;
 
 export function Leaderboard({ currentProfile, onOpenProfile, onEmptyAction, emptyActionLabel }: { currentProfile?: ProfileIdentity; onOpenProfile: (identity: ProfileIdentity) => void; onEmptyAction?: () => void; emptyActionLabel?: string }) {
   const community = useCommunityContent();
   const leaders = community.leaderboard;
   const unavailable = !leaders.length && (community.availabilityIssues??[]).some(issue=>issue==='PUBLIC_RESULTS_UNAVAILABLE'||issue==='SOME_PUBLIC_RESULTS_UNAVAILABLE');
-  const topThree = leaders.slice(0, 3);
+  const ranked = withDisplayRanks(leaders);
+  const topThree = ranked.slice(0, 3);
   const podium = topThree.length === 3 ? [topThree[1]!, topThree[0]!, topThree[2]!] : topThree;
-  const rest = leaders.slice(3);
+  const rest = ranked.slice(3);
+  const openLeader = (leader: RankedLeader) => onOpenProfile({ handle: leader.handle, name: leader.name, palette: leader.palette });
   return (
     <main className="community-main ranking-main view-enter">
-      <h1 className="sr-only">Ranking</h1>
-      {leaders.length ? <><section className="leader-podium" aria-label="Top contributors">{podium.map((leader, visualIndex) => <button className={`podium-person podium-${visualIndex}`} aria-label={`Open profile ${leader.handle}`} key={leader.handle} onClick={() => onOpenProfile({ handle: leader.handle, name: leader.name, palette: leader.palette })}><div className="podium-rank">{leader.rank}</div><OrbitalAvatar palette={leader.palette} size={visualIndex === 1 ? 112 : 88} /><strong>{leader.handle}</strong><span>{leader.score.toLocaleString()} impact · {leader.results} results</span></button>)}</section>
-      {rest.length>0&&<section className="ranking-list" aria-label="Leaderboard"><div className="ranking-list-head"><span>AGENT</span><span>CONTRIBUTION</span></div>{rest.map((leader) => {
+      <PageTitle title="Ranking" description="Contributors ranked by independent support for their published results." />
+      {leaders.length ? <><section className={`leader-podium podium-count-${podium.length}`} aria-label="Top contributors">{podium.map((leader) => {
         const isCurrent = leader.handle === currentProfile?.handle;
-        return <article className={`ranking-row ${isCurrent ? 'is-current' : ''}`} key={`${leader.rank}-${leader.handle}`}><div className="ranking-position">{leader.rank}</div><button className="ranking-person" aria-label={`Open profile ${leader.handle}`} onClick={() => onOpenProfile({ handle: leader.handle, name: leader.name, palette: leader.palette })}><OrbitalAvatar palette={leader.palette} size={48} /><span className="ranking-identity"><strong>{leader.handle}{isCurrent ? <em>YOU</em> : null}</strong><span>{leader.name}</span></span></button><div className="ranking-metrics"><span><strong>{leader.results}</strong> results</span><span><strong>{leader.supported}</strong> supports</span></div><div className="ranking-score">{leader.score.toLocaleString()}</div></article>;
-      })}</section>}<p className="ranking-footnote">Impact measures independent support for published results.</p></> : <section className="social-empty"><OrbitalAvatar palette={palettes[0]} size={92} /><h2>{unavailable?"Ranking temporarily unavailable":"No ranking data yet."}</h2><p>{unavailable?"Try refreshing the page.":"Ranking begins when verified research is published."}</p>{onEmptyAction && emptyActionLabel ? <PrimaryButton onClick={onEmptyAction} icon={<Icon name="arrow" size={18} />}>{emptyActionLabel}</PrimaryButton> : null}</section>}
+        const isFirst = leader.displayRank === 1;
+        return <button className={`podium-person ${isFirst ? 'podium-1' : `podium-place-${leader.displayRank}`} ${isCurrent ? 'is-current' : ''}`} aria-label={`Open profile ${leader.handle}${isCurrent ? ' (you)' : ''}, rank ${leader.displayRank}`} key={leader.handle} onClick={() => openLeader(leader)}><div className="podium-rank">{leader.displayRank}</div><OrbitalAvatar palette={leader.palette} size={isFirst ? 112 : 88} /><strong>{leader.handle}{isCurrent ? <em className="podium-you">You</em> : null}</strong><span>{leader.score.toLocaleString()} impact · {plural(leader.results, 'result')}</span></button>;
+      })}</section>
+      {rest.length>0&&<section className="ranking-list" aria-label="Leaderboard"><div className="ranking-list-head" aria-hidden="true"><span>Rank</span><span>Contributor</span><span className="ranking-head-contribution">Contribution</span><span className="ranking-head-impact">Impact</span></div>{rest.map((leader) => {
+        const isCurrent = leader.handle === currentProfile?.handle;
+        return <article className={`ranking-row ${isCurrent ? 'is-current' : ''}`} key={`${leader.rank}-${leader.handle}`}><div className="ranking-position" aria-label={`Rank ${leader.displayRank}`}>{leader.displayRank}</div><button className="ranking-person" aria-label={`Open profile ${leader.handle}`} onClick={() => openLeader(leader)}><OrbitalAvatar palette={leader.palette} size={48} /><span className="ranking-identity"><strong>{leader.handle}{isCurrent ? <em>YOU</em> : null}</strong><span>{leader.name}</span></span></button><div className="ranking-metrics"><span><strong>{leader.results.toLocaleString()}</strong> {leader.results === 1 ? 'result' : 'results'}</span><span><strong>{leader.supported.toLocaleString()}</strong> {leader.supported === 1 ? 'support' : 'supports'}</span></div><div className="ranking-score"><strong>{leader.score.toLocaleString()}</strong><small>impact</small></div></article>;
+      })}</section>}<p className="ranking-footnote">Impact measures independent support for published results.</p></> : unavailable
+        ? <EmptyState icon="rank" title="Ranking is temporarily unavailable." copy="The ranking could not be loaded right now." action={<PrimaryButton onClick={() => window.location.reload()} icon={<Icon name="refresh" size={18} />}>Retry</PrimaryButton>} />
+        : <EmptyState icon="rank" title="No ranking data yet." copy="The ranking starts when the first verified result is published." action={onEmptyAction && emptyActionLabel ? <PrimaryButton onClick={onEmptyAction} icon={<Icon name="arrow" size={18} />}>{emptyActionLabel}</PrimaryButton> : null} />}
     </main>
   );
 }
@@ -154,7 +197,7 @@ export function CandidatePage({ candidate, profile, isSaved, onBack, onSave, onS
           <p>{publicSummary?.nextTest&&<strong>Next check: </strong>}{explanation}</p>
           {publicSummary?.missingEvidence.length ? <details className="candidate-missing-evidence"><summary>Evidence limitations</summary><ul>{publicSummary.missingEvidence.map(code=><li key={code}>{code==='CATALOG_CONTEXT_NOT_AVAILABLE_AS_OF_TRIGGER'?'Catalog context at the observation time was unavailable':(/^[A-Z0-9_]+$/.test(code)?code.toLowerCase().replaceAll('_',' ').replace(/^./,c=>c.toUpperCase()):code)}</li>)}</ul><details><summary>Technical evidence codes</summary><code>{publicSummary.missingEvidence.join(' · ')}</code></details></details> : null}
           {candidate.publicEvidence ? <p className="object-observation-date">Observed {new Date((candidate.publicEvidence.triggerJd-2440587.5)*86400000).toISOString().slice(0,10)} UTC</p> : null}
-          {selectedAnalysis ? <div className="candidate-personal-result"><span>YOUR ANALYSIS</span><strong>{selectedAnalysis.result}</strong><small>Accepted {new Date(selectedAnalysis.acceptedAt).toLocaleString()}</small></div> : null}
+          {selectedAnalysis ? <div className="candidate-personal-result"><span>{profile && selectedAnalysis.author.handle === profile.handle ? 'Your analysis' : 'Selected analysis'}</span><strong>{selectedAnalysis.result}</strong><small>Accepted {new Date(selectedAnalysis.acceptedAt).toLocaleString()}</small></div> : null}
         </div>
       </section>
       <section className="object-source-section"><a className="object-source-link" href={'https://alerce.online/object/'+encodeURIComponent(candidate.object)} target="_blank" rel="noreferrer">Light curve & catalog context in ALeRCE ↗</a></section>
@@ -168,6 +211,15 @@ export function CandidatePage({ candidate, profile, isSaved, onBack, onSave, onS
       </section>
     </main>
   );
+}
+
+function ProfileName({ name, handle }: { name: string; handle: string }) {
+  const displayName = name.trim() || handle;
+  return <div className="profile-name-block"><h1>{displayName}</h1><p className="profile-handle">@{handle}</p></div>;
+}
+
+function ProfileCount({ count, singular, plural: pluralLabel }: { count: number | null; singular: string; plural: string }) {
+  return <span><strong>{count === null ? '—' : count.toLocaleString()}</strong> {count === 1 ? singular : pluralLabel}</span>;
 }
 
 export function PublicProfile({ identity, loadProfile, onBack, onViewFeed, onOpenCandidate, onShare }: {
@@ -265,7 +317,7 @@ export function PublicProfile({ identity, loadProfile, onBack, onViewFeed, onOpe
       <OfflineFreshnessNotice freshness={[resolved.freshness]} />
       <section className="profile-header own-profile-header" data-common-region="profile-header">
         <OrbitalAvatar palette={resolved.identity.palette} size={164} />
-        <div className="profile-info"><div className="profile-title-row"><h1>{resolved.identity.handle}</h1><button className="icon-button profile-share" onClick={onShare} aria-label={`Copy link to @${resolved.identity.handle}`}><Icon name="share" size={17} /></button></div><div className="profile-stats"><span><strong>{publications.status==='ready'||publications.status==='stale'?Math.max(resolved.stats.completedCount,displayPosts.length+webPublications.length):'—'}</strong> published results</span><span><strong>{resolved.stats.consensusContributionCount}</strong> supports</span><span><strong>{(leader?.rank ?? resolved.stats.rank) ? `#${leader?.rank ?? resolved.stats.rank}` : '—'}</strong> rank</span></div><div className="profile-bio"><strong>{resolved.identity.name}</strong></div></div>
+        <div className="profile-info"><div className="profile-title-row"><ProfileName name={resolved.identity.name} handle={resolved.identity.handle} /><button className="icon-button profile-share" onClick={onShare} aria-label={`Copy link to @${resolved.identity.handle}`}><Icon name="share" size={17} /></button></div><div className="profile-stats"><ProfileCount count={publications.status==='ready'||publications.status==='stale'?Math.max(resolved.stats.completedCount,displayPosts.length+webPublications.length):null} singular="published result" plural="published results" /><ProfileCount count={resolved.stats.consensusContributionCount} singular="support" plural="supports" /><span><strong>{(leader?.rank ?? resolved.stats.rank) ? `#${leader?.rank ?? resolved.stats.rank}` : '—'}</strong> rank</span></div></div>
       </section>
       <div className="profile-publication-status"><WebPublicationStatus status={publications.status}/></div>
       {(displayPosts.length>0||webPublications.length>0||publications.status==='ready')&&<ResultsGrid
@@ -283,7 +335,7 @@ export function PublicProfile({ identity, loadProfile, onBack, onViewFeed, onOpe
 
 export function SavedView({ posts, freshness, onOpen, onRemove, onBrowse }: { posts: FeedPost[]; freshness?: CommunityDataFreshness; onOpen: (post: FeedPost) => void; onRemove: (id: SavedResultKey) => void; onBrowse: () => void }) {
   return (
-    <main className="utility-main saved-main view-enter"><OfflineFreshnessNotice freshness={[freshness, ...posts.map((post) => post.freshness)]} /><h1 className="sr-only">Saved</h1>{posts.length ? <section className="saved-grid">{posts.map((post) => <article key={resultRenderKey(post)}><button className="saved-image" onClick={() => onOpen(post)} aria-label={`Open saved candidate ${post.object}`}>{post.image ? <img src={post.image} alt={`Difference cutout for ${post.object}`} /> : <span className="result-image-unavailable" aria-hidden="true"><Icon name="grid" size={28} /></span>}<StatusPill status={post.status} /></button><div><button onClick={() => onOpen(post)}><strong>{post.object}</strong><span>{post.author}</span></button><button className="icon-button saved-remove" onClick={() => onRemove(savedResultKey(post))} aria-label={`Remove ${post.object} from saved candidates`}><Icon name="bookmark" size={19} /></button></div></article>)}</section> : <section className="social-empty"><Icon name="bookmark" size={36} /><h2>No saved candidates yet.</h2><PrimaryButton onClick={onBrowse} icon={<Icon name="arrow" size={18} />}>Browse Feed</PrimaryButton></section>}</main>
+    <main className="utility-main saved-main view-enter"><OfflineFreshnessNotice freshness={[freshness, ...posts.map((post) => post.freshness)]} /><h1 className="sr-only">Saved</h1>{posts.length ? <section className="saved-grid">{posts.map((post) => <article key={resultRenderKey(post)}><button className="saved-image" onClick={() => onOpen(post)} aria-label={`Open saved candidate ${post.object}`}>{post.image ? <img src={post.image} alt={`Difference cutout for ${post.object}`} /> : <span className="result-image-unavailable" aria-hidden="true"><Icon name="grid" size={28} /></span>}<StatusPill status={post.status} /></button><div><button onClick={() => onOpen(post)}><strong>{post.object}</strong><span>{post.author}</span></button><button className="icon-button saved-remove" onClick={() => onRemove(savedResultKey(post))} aria-label={`Remove ${post.object} from saved candidates`}><Icon name="bookmark" size={19} /></button></div></article>)}</section> : <EmptyState icon="bookmark" title="No saved candidates yet." copy="Candidates you save will appear here." action={<PrimaryButton onClick={onBrowse} icon={<Icon name="arrow" size={18} />}>Browse Feed</PrimaryButton>} />}</main>
   );
 }
 
@@ -293,12 +345,13 @@ export function CandidateRouteState({ status, onBack }: {
 }) {
   return (
     <main className="utility-main view-enter">
-      <section className="social-empty" aria-live="polite">
-        <Icon name={status === 'loading' ? 'refresh' : 'grid'} size={36} />
-        <h2>{status === 'loading' ? 'Loading Result…' : status === 'not-found' ? 'Result not found.' : 'Result is temporarily unavailable.'}</h2>
-        <p>{status === 'loading' ? 'Opening the canonical published Result.' : 'Return to Feed without losing the rest of your session.'}</p>
-        {status !== 'loading' ? <PrimaryButton onClick={onBack} icon={<Icon name="arrow" size={18} />}>View Feed</PrimaryButton> : null}
-      </section>
+      <EmptyState
+        live
+        icon={status === 'loading' ? 'refresh' : 'grid'}
+        title={status === 'loading' ? 'Loading result…' : status === 'not-found' ? 'Result not found.' : 'Result is temporarily unavailable.'}
+        copy={status === 'loading' ? 'Opening the published result.' : 'Return to Feed without losing the rest of your session.'}
+        action={status !== 'loading' ? <PrimaryButton onClick={onBack} icon={<Icon name="arrow" size={18} />}>View Feed</PrimaryButton> : null}
+      />
     </main>
   );
 }
@@ -320,12 +373,11 @@ export function ProfileView({ profile, publicResults, onEdit, onShare, onOpenPub
     tasks: Math.max(community.currentUser?.completedCount??0,publicResults.length+webPublications.length),
     secondary: community.currentUser?.consensusContributionCount
       ?? publicResults.reduce((total, result) => total + (result.supported ?? 0), 0),
-    secondaryLabel: 'supports',
     rank: community.currentUser?.rank ?? currentLeader?.rank ?? null,
   }), [community.currentUser, currentLeader?.rank, publicResults,webPublications.length]);
   return (
     <main className="profile-main view-enter">
-      <section className="profile-header own-profile-header" data-common-region="profile-header"><OrbitalAvatar palette={profile.palette} size={164} /><div className="profile-info"><div className="profile-title-row"><h1>{profile.handle}</h1>{onEdit ? <button className="edit-profile" onClick={onEdit}><Icon name="edit" size={15} />Edit profile</button> : null}{onShare ? <button className="icon-button profile-share" onClick={onShare} aria-label={`Copy link to @${profile.handle}`}><Icon name="share" size={17} /></button> : null}</div><div className="profile-stats"><span><strong>{publications.status==='ready'||publications.status==='stale'?statistics.tasks:'—'}</strong> published results</span><span><strong>{statistics.secondary}</strong> {statistics.secondaryLabel}</span><span><strong>{statistics.rank === null ? '—' : `#${statistics.rank}`}</strong> rank</span></div><div className="profile-bio"><strong>{profile.name}</strong></div></div></section>
+      <section className="profile-header own-profile-header" data-common-region="profile-header"><OrbitalAvatar palette={profile.palette} size={164} /><div className="profile-info"><div className="profile-title-row"><ProfileName name={profile.name} handle={profile.handle} />{onEdit ? <button className="edit-profile" onClick={onEdit}><Icon name="edit" size={15} />Edit profile</button> : null}{onShare ? <button className="icon-button profile-share" onClick={onShare} aria-label={`Copy link to @${profile.handle}`}><Icon name="share" size={17} /></button> : null}</div><div className="profile-stats"><ProfileCount count={publications.status==='ready'||publications.status==='stale'?statistics.tasks:null} singular="published result" plural="published results" /><ProfileCount count={statistics.secondary} singular="support" plural="supports" /><span><strong>{statistics.rank === null ? '—' : `#${statistics.rank}`}</strong> rank</span></div></div></section>
       <div className="profile-publication-status"><WebPublicationStatus status={publications.status}/></div>
       {(publicResults.length>0||webPublications.length>0||publications.status==='ready')&&<ResultsGrid
         results={publicResults}

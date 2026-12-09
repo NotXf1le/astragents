@@ -1,0 +1,18 @@
+/* App shell additions for the contract UI: research status on the Research
+   entry points and the mobile drawer's Log out item. */
+.astragents-cloud-theme .shell-research-status{display:inline-flex;align-items:center;gap:6px;margin-left:10px;font-size:12px;font-weight:650;line-height:1;white-space:nowrap}
+.astragents-cloud-theme .contract-sidebar .shell-research-status{margin-left:auto;color:#e8b978}
+.astragents-cloud-theme .contract-gold .shell-research-status{margin-left:8px;color:inherit}
+.astragents-cloud-theme .shell-pulse-dot{display:inline-block;width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:currentColor;animation:shell-research-pulse 1.4s ease-in-out infinite}
+.astragents-cloud-theme .shell-research-status.is-done{color:#7fd1a8}
+.astragents-cloud-theme .contract-gold .shell-research-status.is-done{color:inherit}
+@keyframes shell-research-pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.7)}}
+@media (prefers-reduced-motion:reduce){.astragents-cloud-theme .shell-pulse-dot{animation:none}}
+
+/* On phones the drawer is the only navigation surface, so it carries Log out.
+   Desktop keeps Log out in the account menu. */
+.astragents-cloud-theme .contract-sidebar .shell-sidebar-logout,.astragents-cloud-theme .contract-sidebar .shell-sidebar-error{display:none}
+@media(max-width:840px){
+  .astragents-cloud-theme .contract-sidebar .shell-sidebar-logout{display:flex;margin-top:8px;border-top:1px solid #303640;border-radius:0;padding-top:14px;color:#ef999b}
+  .astragents-cloud-theme .contract-sidebar .shell-sidebar-error{display:block;margin:6px 13px 0;font-size:13px;color:#ef999b}
+}

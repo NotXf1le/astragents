@@ -28,7 +28,7 @@ export const palettes = [
   ['#91d4c8', '#b7e26b', '#f4dd74'],
 ];
 
-export function Icon({ name, size = 20 }: { name: 'arrow' | 'settings' | 'grid' | 'play' | 'stop' | 'check' | 'close' | 'more' | 'edit' | 'spark' | 'feed' | 'rank' | 'user' | 'bookmark' | 'bell' | 'queue' | 'share' | 'back' | 'clock' | 'link' | 'external' | 'copy' | 'plus' | 'download' | 'refresh'; size?: number }) {
+export function Icon({ name, size = 20 }: { name: 'arrow' | 'settings' | 'grid' | 'play' | 'stop' | 'check' | 'close' | 'more' | 'edit' | 'spark' | 'feed' | 'rank' | 'user' | 'bookmark' | 'bell' | 'queue' | 'share' | 'back' | 'clock' | 'link' | 'external' | 'copy' | 'plus' | 'download' | 'refresh' | 'logout' | 'lock' | 'coin' | 'trash'; size?: number }) {
   const props = { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true };
   if (name === 'arrow') return <svg {...props}><path d="M5 12h14M13 6l6 6-6 6" /></svg>;
   if (name === 'back') return <svg {...props}><path d="M19 12H5m6-6-6 6 6 6" /></svg>;
@@ -54,6 +54,10 @@ export function Icon({ name, size = 20 }: { name: 'arrow' | 'settings' | 'grid' 
   if (name === 'plus') return <svg {...props}><path d="M12 5v14M5 12h14"/></svg>;
   if (name === 'download') return <svg {...props}><path d="M12 3v12m-5-5 5 5 5-5"/><path d="M5 20h14"/></svg>;
   if (name === 'refresh') return <svg {...props}><path d="M20 7v5h-5"/><path d="M4 17v-5h5"/><path d="M18.4 9A7 7 0 0 0 6.2 6.2L4 9m16 6-2.2 2.8A7 7 0 0 1 5.6 15"/></svg>;
+  if (name === 'logout') return <svg {...props}><path d="M10 17l5-5-5-5m5 5H3m9-9h7v18h-7"/></svg>;
+  if (name === 'lock') return <svg {...props}><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>;
+  if (name === 'coin') return <svg {...props}><circle cx="12" cy="12" r="8.5"/><path d="M14.8 9.2c-.5-.8-1.5-1.2-2.8-1.2-1.6 0-2.8.8-2.8 2s1.2 1.7 2.8 2 2.8.8 2.8 2-1.2 2-2.8 2c-1.3 0-2.3-.4-2.8-1.2M12 6.5V8m0 8v1.5"/></svg>;
+  if (name === 'trash') return <svg {...props}><path d="M4 7h16M10 11v6M14 11v6"/><path d="M6 7l1 12a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-12M9 7V4h6v3"/></svg>;
   return <svg {...props}><path d="m12 3 1.6 5.2L19 10l-5.4 1.8L12 17l-1.6-5.2L5 10l5.4-1.8Z"/></svg>;
 }
 
@@ -101,7 +105,7 @@ export function ResultsGrid<T extends Result>({ results, onOpen, emptyTitle, emp
   const guidedEmptyState = Boolean(emptyTitle && emptyCopy && emptyActionLabel && onEmptyAction);
   return (
     <section className="results-section" data-common-region="public-results">
-      <div className="results-tab"><Icon name="grid" size={15} /><span>RESULTS</span></div>
+      <h2 className="results-heading">Published results</h2>
       {results.length || additionalTiles?.length ? <div className="results-grid">{additionalTiles}{results.map((result) => <button className="result-tile" key={resultRenderKey(result)} onClick={() => onOpen(result)}>{result.image ? <img src={result.image} alt={`Difference cutout for ${result.object}`} /> : <span className="result-image-unavailable" aria-hidden="true"><Icon name="grid" size={28} /></span>}<span className="result-overlay"><StatusPill status={result.status} /><strong>{result.object}</strong><small>{result.historyId ? 'Result from this computer' : result.communityDetailsUnavailable ? 'Community details unavailable' : `${result.supported} independent result${result.supported === 1 ? '' : 's'}`}</small></span></button>)}</div> : guidedEmptyState ? (
         <div className="results-empty results-empty-guided">
           <div className="results-empty-copy">

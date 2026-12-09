@@ -1,10 +1,12 @@
 import type { AppView, PrimaryView, ProfileIdentity, TaskStatus } from './app-contracts';
 import { useCommunityContent } from './community-context';
 import { communityPath, publicProfilePath } from './community-navigation';
-import { matchPublications, publicPublicationPath, useWebPublications } from './WebPublications';
+import { matchPublications, navigateInApp, publicPublicationPath, useWebPublications } from './WebPublications';
 import { errorMessage } from './lib/renderer-projections';
 import { BrandMark, Icon, OrbitalAvatar, contractUI, resultRenderKey } from './ui-primitives';
 import { useEffect, useRef, useState } from 'react';
+import type { MouseEvent as ReactMouseEvent } from 'react';
+import './shell.css';
 
 export function ContractLanding({ onExplore, onSignIn }: {onExplore:()=>void;onSignIn:(intent?:'login'|'signup')=>void}) {
   const [about,setAbout]=useState(false);
@@ -18,7 +20,9 @@ function ContractSearch() {
   const webMatches=matchPublications(publications.items,q);
   const posts=q?feed.filter(p=>p.object.toLowerCase().includes(q)||p.author.toLowerCase().includes(q)).slice(0,6):[];
   const people=q?leaderboard.filter(p=>p.handle.toLowerCase().includes(q)||p.name.toLowerCase().includes(q)).slice(0,4):[];
-  return <div className="contract-search" ref={searchRef}><input type="search" aria-label="Search published candidates and contributors" placeholder="Search public results" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Escape')setQuery('');else if(e.key==='ArrowDown'&&q){e.preventDefault();searchRef.current?.querySelector<HTMLAnchorElement>('a')?.focus();}}}/>{q&&<div className="contract-search-results" role="region" aria-label="Search results" onKeyDown={e=>{if(e.key==='Escape'){setQuery('');searchRef.current?.querySelector('input')?.focus();}}}>{webMatches.map(p=><a key={p.id} href={publicPublicationPath(p.id)}>{p.object}<small>@{p.author} · Published candidate</small></a>)}{posts.map(p=><a key={resultRenderKey(p)} href={communityPath('candidate',p,null)}>{p.object}<small>Published candidate</small></a>)}{people.map(p=><a key={p.handle} href={publicProfilePath(p.handle)}>@{p.handle}<small>Contributor</small></a>)}{publications.status==='loading'&&<p>Searching published results…</p>}{(publications.status==='error'||publications.status==='stale')&&<p>Published results could not be refreshed.</p>}{publications.status==='ready'&&!webMatches.length&&!posts.length&&!people.length&&<p>No matches in the loaded public results.</p>}</div>}</div>;
+  // Results stay in-app: plain left clicks update history instead of reloading the page.
+  const follow=(href:string)=>(event:ReactMouseEvent<HTMLAnchorElement>)=>{navigateInApp(href,event);if(event.defaultPrevented)setQuery('');};
+  return <div className="contract-search" ref={searchRef}><input type="search" aria-label="Search published candidates and contributors" placeholder="Search public results" value={query} onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Escape')setQuery('');else if(e.key==='ArrowDown'&&q){e.preventDefault();searchRef.current?.querySelector<HTMLAnchorElement>('a')?.focus();}}}/>{q&&<div className="contract-search-results" role="region" aria-label="Search results" onKeyDown={e=>{if(e.key==='Escape'){setQuery('');searchRef.current?.querySelector('input')?.focus();}}}>{webMatches.map(p=><a key={p.id} href={publicPublicationPath(p.id)} onClick={follow(publicPublicationPath(p.id))}>{p.object}<small>@{p.author} · Published candidate</small></a>)}{posts.map(p=><a key={resultRenderKey(p)} href={communityPath('candidate',p,null)} onClick={follow(communityPath('candidate',p,null))}>{p.object}<small>Published candidate</small></a>)}{people.map(p=><a key={p.handle} href={publicProfilePath(p.handle)} onClick={follow(publicProfilePath(p.handle))}>@{p.handle}<small>Contributor</small></a>)}{publications.status==='loading'&&<p>Searching published results…</p>}{(publications.status==='error'||publications.status==='stale')&&<p>Published results could not be refreshed.</p>}{publications.status==='ready'&&!webMatches.length&&!posts.length&&!people.length&&<p>No matches in the loaded public results.</p>}</div>}</div>;
 }
 
 function ResearchNavButton({ status, active, onClick }: { status: TaskStatus; active: boolean; onClick: () => void }) {
@@ -43,6 +47,16 @@ function ResearchNavButton({ status, active, onClick }: { status: TaskStatus; ac
       <span>{label}</span>
     </button>
   );
+}
+
+/** Compact live status shown on the Research entry points (sidebar and topbar). */
+function ResearchStatusBadge({ status }: { status?: TaskStatus }) {
+  if (status === 'running') return <span className="shell-research-status is-running"><i className="shell-pulse-dot" aria-hidden="true" />Running</span>;
+  if (status === 'done') return <span className="shell-research-status is-done"><Icon name="check" size={14} />Done</span>;
+  return null;
+}
+function researchLabel(status?: TaskStatus) {
+  return status === 'running' ? 'Research, investigation running' : status === 'done' ? 'Research, investigation finished' : undefined;
 }
 
 // Only intercept focus at a drawer boundary, or when focus has escaped the drawer.
@@ -94,7 +108,7 @@ export function WindowChrome({ profile, guest = false, onSettings, view, onNavig
   const logout=async()=>{if(!onLogout||logoutBusy)return;setLogoutBusy(true);setLogoutError('');try{await onLogout();}catch(error){setLogoutError(errorMessage(error));}finally{setLogoutBusy(false);}};
   const navItems: Array<{ id: PrimaryView; label: string; icon: 'feed' | 'user' | 'rank' }> = [
     { id: 'feed', label: 'Feed', icon: 'feed' },
-    { id: 'profile', label: 'Profile', icon: 'user' },
+    { id: 'profile', label: 'My profile', icon: 'user' },
     { id: 'ranking', label: 'Ranking', icon: 'rank' },
   ];
   const utilityItems: Array<{ id: 'saved' | 'activity'; label: string; icon: 'bookmark' | 'bell'; count: number }> = [
@@ -132,12 +146,15 @@ export function WindowChrome({ profile, guest = false, onSettings, view, onNavig
     return <><header className="contract-topbar">
       <button ref={mobileToggleRef} className="contract-mobile-toggle" type="button" aria-label={mobileMenuOpen?'Close menu':'Open menu'} aria-expanded={mobileMenuOpen} aria-controls="contract-sidebar" onClick={()=>{setAccountOpen(false);setMobileMenuOpen(open=>!open);}}>{mobileMenuOpen?<Icon name="close" size={22}/>:<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg>}</button>
       <a className="contract-brand" href="/" aria-label="Astragents home"><BrandMark/><span>Astragents</span></a><ContractSearch/>
-      <div className="contract-top-actions">{profile ? <><button className="contract-gold contract-desktop-research" onClick={()=>choose(onResearch??(()=>onNavigate?.('profile')))}>Research</button><div className="contract-account-wrap" ref={accountRef}><button className="contract-account" aria-label="Account menu" aria-expanded={accountOpen} aria-controls="contract-account-menu" onClick={()=>{setMobileMenuOpen(false);setAccountOpen(open=>!open);}}><OrbitalAvatar palette={profile.palette} size={30}/></button>{accountOpen&&<div className="contract-account-menu" id="contract-account-menu"><div className="contract-account-identity"><strong>{profile.name}</strong><span>@{profile.handle}</span></div><button type="button" onClick={()=>{setAccountOpen(false);onNavigate?.('profile');}}>My profile</button><button type="button" onClick={()=>{setAccountOpen(false);onSettings?.();}}>Settings</button>{onLogout&&<button className="contract-logout" type="button" disabled={logoutBusy} onClick={()=>void logout()}>{logoutBusy?'Logging out…':'Log out'}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7v18h-7"/></svg></button>}{logoutError&&<p role="alert">{logoutError}</p>}</div>}</div></> : <button className="contract-gold" onClick={()=>choose(onSignIn)}>Sign in</button>}</div>
+      <div className="contract-top-actions">{profile ? <><button className="contract-gold contract-desktop-research" aria-label={researchLabel(researchStatus)} onClick={()=>choose(onResearch??(()=>onNavigate?.('profile')))}>Research<ResearchStatusBadge status={researchStatus}/></button><div className="contract-account-wrap" ref={accountRef}><button className="contract-account" aria-label="Account menu" aria-expanded={accountOpen} aria-controls="contract-account-menu" onClick={()=>{setMobileMenuOpen(false);setAccountOpen(open=>!open);}}><OrbitalAvatar palette={profile.palette} size={30}/></button>{accountOpen&&<div className="contract-account-menu" id="contract-account-menu"><div className="contract-account-identity"><strong>{profile.name}</strong><span>@{profile.handle}</span></div><button type="button" onClick={()=>{setAccountOpen(false);onNavigate?.('profile');}}>My profile</button><button type="button" onClick={()=>{setAccountOpen(false);onSettings?.();}}>Settings</button>{onLogout&&<button className="contract-logout" type="button" disabled={logoutBusy} onClick={()=>void logout()}>{logoutBusy?'Logging out…':'Log out'}<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7v18h-7"/></svg></button>}{logoutError&&<p role="alert">{logoutError}</p>}</div>}</div></> : <button className="contract-gold" onClick={()=>choose(onSignIn)}>Log in</button>}</div>
     </header>{mobileMenuOpen&&<button className="contract-drawer-backdrop" aria-label="Close navigation menu" tabIndex={-1} onClick={()=>closeMobileMenu()}/>}
     <aside ref={sidebarRef} id="contract-sidebar" className={`contract-sidebar ${mobileMenuOpen?'is-open':''}`} aria-label="Primary navigation"><span className="contract-nav-label">Explore</span>
-      <button aria-current={view==='feed'?'page':undefined} onClick={()=>choose(()=>onNavigate?.('feed'))}>Feed</button><button aria-current={view==='ranking'?'page':undefined} onClick={()=>choose(()=>onNavigate?.('ranking'))}>Ranking</button><button aria-current={view==='research'?'page':undefined} onClick={()=>choose(profile?onResearch:onSignIn)}>Research</button>
-      {profile&&<><span className="contract-nav-label">Your space</span><button aria-current={view==='profile'?'page':undefined} onClick={()=>choose(()=>onNavigate?.('profile'))}>My profile</button><button aria-current={view==='activity'?'page':undefined} onClick={()=>choose(()=>onUtility?.('activity'))}>Notifications{unreadCount? <b>{unreadCount}</b>:null}</button><button aria-current={view==='saved'?'page':undefined} onClick={()=>choose(()=>onUtility?.('saved'))}>Saved{savedCount?<b>{savedCount}</b>:null}</button><button onClick={()=>choose(onSettings)}>Settings</button></>}
+      <button aria-current={view==='feed'?'page':undefined} onClick={()=>choose(()=>onNavigate?.('feed'))}>Feed</button><button aria-current={view==='ranking'?'page':undefined} onClick={()=>choose(()=>onNavigate?.('ranking'))}>Ranking</button><button aria-current={view==='research'?'page':undefined} aria-label={researchLabel(researchStatus)} onClick={()=>choose(onResearch??onSignIn)}>Research<ResearchStatusBadge status={researchStatus}/></button>
+      {/* Saved and Notifications are not advertised: their backend endpoints are stubs. /saved and /activity still resolve for old links. */}
+      {profile&&<><span className="contract-nav-label">Your space</span><button aria-current={view==='profile'?'page':undefined} onClick={()=>choose(()=>onNavigate?.('profile'))}>My profile</button><button onClick={()=>choose(onSettings)}>Settings</button></>}
       <button className="contract-about-link" onClick={()=>setContractAboutOpen(!contractAboutOpen)} aria-expanded={contractAboutOpen}>About Astragents</button>{contractAboutOpen&&<p className="contract-sidebar-about">Astragents brings night-sky observations and independent interpretations together. Results are experimental, not confirmed discoveries.</p>}
+      {profile&&onLogout&&<button className="shell-sidebar-logout" type="button" disabled={logoutBusy} onClick={()=>void logout()}>{logoutBusy?'Logging out…':'Log out'}</button>}
+      {profile&&onLogout&&logoutError&&<p className="shell-sidebar-error" role="alert">{logoutError}</p>}
     </aside></>;
   }
   return (
@@ -164,7 +181,7 @@ export function WindowChrome({ profile, guest = false, onSettings, view, onNavig
           <button className={`icon-button utility ${view === 'activity' ? 'active' : ''}`} onClick={() => onUtility?.('activity')} aria-label="Activity"><Icon name="bell" size={18} />{unreadCount ? <b>{unreadCount}</b> : null}</button>
           {onSettings ? <button className="icon-button" onClick={onSettings} aria-label="Settings"><Icon name="settings" size={18} /></button> : null}
           <button ref={legacyMobileToggleRef} className="icon-button mobile-more-button" onClick={() => setMobileMenuOpen((open) => !open)} aria-label="More navigation" aria-expanded={mobileMenuOpen} aria-controls="mobile-more-menu"><Icon name="more" size={20} /></button>
-        </> : guest ? <button className="guest-sign-in" onClick={onSignIn}>Sign in</button> : null}
+        </> : guest ? <button className="guest-sign-in" onClick={onSignIn}>Log in</button> : null}
       </div>
       {profile && mobileMenuOpen ? <><button className="mobile-menu-backdrop" aria-label="Close more navigation" onClick={() => setMobileMenuOpen(false)} /><div className="mobile-more-menu" id="mobile-more-menu" aria-label="More navigation">{utilityItems.map((item) => <button key={item.id} onClick={() => chooseUtility(item.id)}><Icon name={item.icon} size={19} /><span>{item.label}</span>{item.count ? <b>{item.count}</b> : null}</button>)}{onSettings ? <button onClick={() => { onSettings(); setMobileMenuOpen(false); }}><Icon name="settings" size={19} /><span>Settings</span></button> : null}</div></> : null}
     </header>

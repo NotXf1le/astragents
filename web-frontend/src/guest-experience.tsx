@@ -54,6 +54,11 @@ export function GuestExperience({ host, onSignIn }: {
   const [evidencePost, setEvidencePost] = useState<FeedPost | null>(null);
   const [toast, setToast] = useState<ToastMessage | null>(null);
   const toastTimer = useRef<number | undefined>(undefined);
+  const [routeSearch, setRouteSearch] = useState(() => (typeof window === 'undefined' ? '' : window.location.search));
+  // Read the latest community without re-running route restoration (and
+  // aborting in-flight loads) on every periodic community refresh.
+  const communityRef = useRef(community);
+  communityRef.current = community;
   const roundRequest = useRef<{
     generation: number;
     controller: AbortController | null;
@@ -67,7 +72,9 @@ export function GuestExperience({ host, onSignIn }: {
   useEffect(() => {
     let active = true;
     const restore = () => {
+      const community = communityRef.current;
       const request = beginLatestRequest(roundRequest);
+      setRouteSearch(window.location.search);
       const route = readCommunityRoute(community, undefined, host.navigation.kind);
       setLanding(contractUI()&&communityRoutePath(host.navigation.kind)==='/');
       const unresolvedId = unresolvedCandidateRouteId(community, host.navigation.kind);
@@ -136,7 +143,7 @@ export function GuestExperience({ host, onSignIn }: {
       window.removeEventListener('popstate', restore);
       window.removeEventListener('hashchange', restore);
     };
-  }, [community, host, host.community, host.navigation.kind]);
+  }, [host, host.community, host.navigation.kind]);
   useEffect(() => {
     if (view === 'public-profile' && selectedProfile) {
       updateCommunityPath(host, publicProfilePath(selectedProfile.handle), true);
@@ -149,6 +156,7 @@ export function GuestExperience({ host, onSignIn }: {
     setLanding(false);
     setView(next);
     updateCommunityPath(host, communityPath(next, null, null));
+    setRouteSearch(window.location.search);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const openCandidate = (
@@ -206,11 +214,11 @@ export function GuestExperience({ host, onSignIn }: {
   if (landing) return <ContractLanding onExplore={()=>navigatePrimary('feed')} onSignIn={onSignIn}/>;
   return (
     <div className="screen guest-screen product-surface unified-profile-screen">
-      <WindowChrome guest view={view} onNavigate={navigatePrimary} onSignIn={onSignIn} />
+      <WindowChrome guest view={view} onNavigate={navigatePrimary} onSignIn={() => onSignIn('login')} onResearch={() => onSignIn('signup')} />
       <CommunityAvailabilityNotice view={view} />
-      {view === 'feed' && <CommunityFeed />}
-      {view === 'ranking' && <Leaderboard onOpenProfile={(identity) => openPublicProfile(identity, 'ranking')} onEmptyAction={onSignIn} emptyActionLabel="Create profile" />}
-      {view === 'candidate' && selectedCandidate && <CandidatePage candidate={selectedCandidate} isSaved={false} onBack={() => { cancelLatestRequest(roundRequest); setView(returnView); updateCommunityPath(host, communityPath(returnView, null, selectedProfile)); }} onSave={onSignIn} onShare={() => share(`/candidate/${encodeURIComponent(selectedCandidate.publicResultId ?? selectedCandidate.object)}`)} onEvidence={() => setEvidencePost(selectedCandidate)} onOpenProfile={(identity) => openPublicProfile(identity, 'candidate')} onOpenRound={openCandidateRound} />}
+      {view === 'feed' && <CommunityFeed key={routeSearch} />}
+      {view === 'ranking' && <Leaderboard onOpenProfile={(identity) => openPublicProfile(identity, 'ranking')} onEmptyAction={() => onSignIn('signup')} emptyActionLabel="Sign up" />}
+      {view === 'candidate' && selectedCandidate && <CandidatePage candidate={selectedCandidate} isSaved={false} onBack={() => { cancelLatestRequest(roundRequest); setView(returnView); updateCommunityPath(host, communityPath(returnView, null, selectedProfile)); }} onSave={() => onSignIn('login')} onShare={() => share(`/candidate/${encodeURIComponent(selectedCandidate.publicResultId ?? selectedCandidate.object)}`)} onEvidence={() => setEvidencePost(selectedCandidate)} onOpenProfile={(identity) => openPublicProfile(identity, 'candidate')} onOpenRound={openCandidateRound} />}
       {view === 'candidate' && !selectedCandidate && candidateRouteStatus ? <CandidateRouteState status={candidateRouteStatus} onBack={() => { setView('feed'); updateCommunityPath(host, '/feed'); }} /> : null}
       {view === 'public-profile' && selectedProfile && <PublicProfile identity={selectedProfile} {...(host.community.loadPublicProfile ? { loadProfile: host.community.loadPublicProfile } : {})} onBack={() => { setView(returnView); updateCommunityPath(host, communityPath(returnView, selectedCandidate, null)); }} onViewFeed={() => { setView('feed'); updateCommunityPath(host, '/feed'); }} onOpenCandidate={(post) => openCandidate(post, 'public-profile', { roundId: post.roundId, analysisId: post.analysisId })} onShare={() => share(publicProfilePath(selectedProfile.handle))} />}
       {evidencePost && <EvidenceModal object={evidencePost.object} post={evidencePost} onClose={() => setEvidencePost(null)} />}
