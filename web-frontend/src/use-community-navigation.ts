@@ -13,6 +13,11 @@ export function useCommunityNavigation(host: AstragentsHost, community: Communit
   const [selectedCandidate, setSelectedCandidate] = useState<FeedPost | null>(routeCandidate(initialRoute));
   const [selectedProfile, setSelectedProfile] = useState<ProfileIdentity | null>(initialRoute?.profile ?? null);
   const [candidateRouteStatus, setCandidateRouteStatus] = useState<'loading' | 'not-found' | 'error' | null>(null);
+  const [routeSearch, setRouteSearch] = useState(() => (typeof window === 'undefined' ? '' : window.location.search));
+  const communityRef = useRef(community);
+  communityRef.current = community;
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
   const candidateRoundRequest = useRef<{
     generation: number;
     controller: AbortController | null;
@@ -21,7 +26,10 @@ export function useCommunityNavigation(host: AstragentsHost, community: Communit
   useEffect(() => {
     let active = true;
     const restore = () => {
+      const community = communityRef.current;
+      const profile = profileRef.current;
       const request = beginLatestRequest(candidateRoundRequest);
+      setRouteSearch(window.location.search);
       const route = readCommunityRoute(community, profile, host.navigation.kind);
       const unresolvedId = unresolvedCandidateRouteId(community, host.navigation.kind);
       if (unresolvedId && (host.community.loadResultsByIds || (route.roundId && host.community.loadResultsByRefs))) {
@@ -86,7 +94,7 @@ export function useCommunityNavigation(host: AstragentsHost, community: Communit
       window.removeEventListener('popstate', restore);
       window.removeEventListener('hashchange', restore);
     };
-  }, [community, host, host.community, host.navigation.kind, profile]);
+  }, [host, host.community, host.navigation.kind, profile.handle]);
 
   useEffect(() => {
     if (view === 'public-profile' && selectedProfile) {
@@ -102,6 +110,7 @@ export function useCommunityNavigation(host: AstragentsHost, community: Communit
     cancelLatestRequest(candidateRoundRequest);
     setView(next);
     updateCommunityPath(host, communityPath(next, null, null));
+    setRouteSearch(window.location.search);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const navigateUtility = (next: 'activity' | 'saved') => {
@@ -197,5 +206,5 @@ export function useCommunityNavigation(host: AstragentsHost, community: Communit
         }
       });
   };
-  return { view, setView, returnView, selectedCandidate, selectedProfile, candidateRouteStatus, candidateRoundRequest, navigatePrimary, navigateUtility, navigateResearch, openCandidate, openCandidateRound, openPublicProfile, openProfileAnalysis };
+  return { view, setView, routeSearch, returnView, selectedCandidate, selectedProfile, candidateRouteStatus, candidateRoundRequest, navigatePrimary, navigateUtility, navigateResearch, openCandidate, openCandidateRound, openPublicProfile, openProfileAnalysis };
 }
