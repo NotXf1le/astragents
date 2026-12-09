@@ -111,30 +111,30 @@
 
 /* Published post card. One header row: thumbnail, object + verdict, headline, then author, dates and actions. */
 :root.astragents-cloud-theme .web-publication-list{display:flex;flex-direction:column;gap:12px}
-:root.astragents-cloud-theme .pub-card{padding:16px;border:1px solid #262a32;border-radius:12px;background:#111419;scroll-margin-top:80px}
+:root.astragents-cloud-theme .pub-card{padding:22px;border:1px solid #262a32;border-radius:12px;background:#111419;scroll-margin-top:80px}
 :root.astragents-cloud-theme .pub-card:focus{outline:none}
-:root.astragents-cloud-theme .pub-top{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;align-items:center}
+:root.astragents-cloud-theme .pub-top{display:grid;grid-template-columns:184px minmax(0,1fr);gap:24px;align-items:center}
 :root.astragents-cloud-theme .pub-card.is-open .pub-top{grid-template-columns:minmax(0,1fr)}
-:root.astragents-cloud-theme .pub-thumb{position:relative;display:block;width:96px;aspect-ratio:1;padding:0;border:1px solid #262a32;border-radius:8px;overflow:hidden;background:#0b0d10;cursor:zoom-in}
+:root.astragents-cloud-theme .pub-thumb{position:relative;display:block;width:184px;aspect-ratio:1;padding:0;border:1px solid #262a32;border-radius:8px;overflow:hidden;background:#0b0d10;cursor:zoom-in}
 :root.astragents-cloud-theme .pub-thumb img{display:block;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
-:root.astragents-cloud-theme .pub-thumb .object-reticle{width:34%}
+:root.astragents-cloud-theme .pub-thumb .object-reticle{width:28%}
 :root.astragents-cloud-theme .pub-thumb .feed-science-unavailable{display:grid;place-items:center;height:100%;font-size:11px;color:#8f949c}
-:root.astragents-cloud-theme .pub-main{min-width:0;display:flex;flex-direction:column;gap:6px}
+:root.astragents-cloud-theme .pub-main{min-width:0;display:flex;flex-direction:column;gap:10px}
 :root.astragents-cloud-theme .pub-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
-:root.astragents-cloud-theme .pub-object{margin:0;font-size:17px;font-weight:700;line-height:1.25;letter-spacing:-.01em;color:#f4f1eb}
-:root.astragents-cloud-theme .pub-headline{margin:0;font-size:15px;line-height:1.45;color:#e4e4e6}
-:root.astragents-cloud-theme .pub-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:2px;font-size:13px;line-height:1.4;color:#8f949c}
+:root.astragents-cloud-theme .pub-object{margin:0;font-size:22px;font-weight:700;line-height:1.25;letter-spacing:-.01em;color:#f4f1eb}
+:root.astragents-cloud-theme .pub-headline{margin:0;font-size:18px;line-height:1.45;color:#e4e4e6}
+:root.astragents-cloud-theme .pub-meta{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:6px;font-size:14px;line-height:1.4;color:#8f949c}
 :root.astragents-cloud-theme .pub-dates{display:inline-flex;flex-wrap:wrap;gap:4px 14px}
 :root.astragents-cloud-theme .pub-author{display:inline-flex;align-items:center;gap:7px;color:#c9ccd2;font-weight:550;text-decoration:none}
 :root.astragents-cloud-theme .pub-author:hover{color:#f4f1eb}
 :root.astragents-cloud-theme .pub-author .web-publication-author-avatar{display:inline-flex}
-:root.astragents-cloud-theme .pub-author .avatar-shell{width:22px!important;height:22px!important;min-width:22px;min-height:22px}
+:root.astragents-cloud-theme .pub-author .avatar-shell{width:28px!important;height:28px!important;min-width:28px;min-height:28px}
 :root.astragents-cloud-theme .pub-actions{display:inline-flex;align-items:center;gap:4px;margin-left:auto}
 :root.astragents-cloud-theme .pub-actions .feed-share-action{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:34px;height:34px;padding:0 9px;border:0;border-radius:8px;background:transparent;color:#a7aab0;font:inherit;font-size:13px;cursor:pointer}
 :root.astragents-cloud-theme .pub-actions .feed-share-action:hover{background:#1d2128;color:#e4e4e6}
 :root.astragents-cloud-theme .pub-actions .feed-share-action.is-copied{color:#8ac7b0}
 :root.astragents-cloud-theme .pub-actions .feed-share-action.is-failed{color:#ef999b}
-:root.astragents-cloud-theme .pub-evidence-toggle{display:inline-flex;align-items:center;gap:5px;height:34px;padding:0 10px;border:0;border-radius:8px;background:transparent;color:#e8b978;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+:root.astragents-cloud-theme .pub-evidence-toggle{display:inline-flex;align-items:center;gap:5px;height:38px;padding:0 12px;border:0;border-radius:8px;background:transparent;color:#e8b978;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 :root.astragents-cloud-theme .pub-evidence-toggle:hover{background:rgba(232,185,120,.1)}
 :root.astragents-cloud-theme .pub-evidence-toggle svg{transition:transform .18s ease}
 :root.astragents-cloud-theme .pub-evidence-toggle[aria-expanded=true] svg{transform:rotate(180deg)}
@@ -155,14 +155,15 @@
 :root.astragents-cloud-theme .pub-filter button[aria-pressed=true] span{color:#e8b978}
 
 @media(max-width:600px){
-:root.astragents-cloud-theme .pub-card{padding:14px}
-:root.astragents-cloud-theme .pub-top{grid-template-columns:64px minmax(0,1fr);grid-template-areas:"thumb head" "thumb headline" "meta meta";column-gap:12px;row-gap:6px;align-items:start}
+:root.astragents-cloud-theme .pub-card{padding:16px}
+:root.astragents-cloud-theme .pub-object{font-size:18px}
+:root.astragents-cloud-theme .pub-top{grid-template-columns:96px minmax(0,1fr);grid-template-areas:"thumb head" "thumb headline" "meta meta";column-gap:12px;row-gap:6px;align-items:start}
 :root.astragents-cloud-theme .pub-card.is-open .pub-top{grid-template-areas:"head" "headline" "meta"}
 :root.astragents-cloud-theme .pub-main{display:contents}
-:root.astragents-cloud-theme .pub-thumb{grid-area:thumb;width:64px}
+:root.astragents-cloud-theme .pub-thumb{grid-area:thumb;width:96px}
 :root.astragents-cloud-theme .pub-head{grid-area:head}
-:root.astragents-cloud-theme .pub-headline{grid-area:headline;font-size:14px}
-:root.astragents-cloud-theme .pub-meta{grid-area:meta;gap:2px 10px;font-size:12px;margin-top:4px}
+:root.astragents-cloud-theme .pub-headline{grid-area:headline;font-size:15px}
+:root.astragents-cloud-theme .pub-meta{grid-area:meta;gap:2px 10px;font-size:13px;margin-top:6px}
 :root.astragents-cloud-theme .pub-author{flex:1 0 100%}
 :root.astragents-cloud-theme .pub-dates{gap:4px 10px}
 :root.astragents-cloud-theme .pub-actions{margin-right:-8px}

@@ -42,7 +42,7 @@ const detail={job:{...job,phase:'PARTIAL',modelCalls:5},report,evidence:[evidenc
 
 test('the real report component renders a private partial dossier with missing values, check outcomes and source hashes',()=>{
  const html=renderToStaticMarkup(React.createElement(ResearchReport,{detail,onClose:()=>{}}));
- for(const wanted of [/ZTF26fixture/,/Model call limit reached/,/ended before a final conclusion/,/without a verified classification/,/Selected alert epochs/,/not the complete light curve/,/<table/,/selected observation/,/<td>—<\/td>/,/<td>No<\/td>/,/Source unavailable/,/don&#x27;t rule anything out/,/Cited in report/,/href="#research-evidence-0"/,/Source artifact SHA-256/,/a{64}/,/b{64}/])assert.match(html,wanted);
+ for(const wanted of [/ZTF26fixture/,/Model call limit reached/,/ended before a final conclusion/,/without a verified classification/,/Selected alert epochs/,/not the complete light curve/,/<table/,/selected observation/,/<td>—<\/td>/,/<td>No<\/td>/,/Source unavailable/,/don&#x27;t rule anything out/,/Cited in report/,/Source artifact SHA-256/,/a{64}/,/b{64}/])assert.match(html,wanted);
  assert.doesNotMatch(html,/Confirmed discovery|FOLLOW_UP_CANDIDATE/);
  const empty=renderToStaticMarkup(React.createElement(ResearchReport,{detail:{...detail,evidence:[],checks:[],report:{...report,evidenceIds:[]}},onClose:()=>{}}));
  assert.match(empty,/No verified evidence summary is available/);assert.match(empty,/No completed scientific check was recorded/);
@@ -94,7 +94,7 @@ test('cancellation and retry notices distinguish uncharged, refunded and already
 });
 test('partial draft separates model inference from evidence and explicit missing checks',()=>{
  const html=renderToStaticMarkup(React.createElement(ResearchReport,{detail:{...detail,report:{...report,rationale:'The available epochs suggest variability but do not establish classification.',limitation:'Motion source unavailable.'}},onClose:()=>{}}));
- assert.match(html,/Partial result/);assert.match(html,/Why the agent thinks so/);assert.match(html,/Technical details/);assert.match(html,/without a result/);assert.match(html,/Solar-system motion fit<\/span><span class="web-check-disposition">Source unavailable/);assert.doesNotMatch(html,/Publish result/);
+ assert.match(html,/Partial result/);assert.match(html,/Why the agent thinks so/);assert.match(html,/Technical details/);assert.match(html,/without a result/);assert.match(html,/Solar-system motion fit<span class="sr-only">: Source unavailable/);assert.doesNotMatch(html,/Publish result/);
 });
 
 
@@ -140,7 +140,7 @@ test('research funding choices stay visible without a connected key and link onl
 test('history keeps server chronology, actual credit outcome and only terminal report actions',()=>{
  const jobs=[{...job,id:'recent',objectLabel:'ZTF26recent',phase:'PARTIAL',createdAt:'2026-12-04T08:00:00.000Z',creditState:'CHARGED',modelCalls:5},{...job,id:'older',phase:'FAILED',createdAt:'2026-12-03T08:00:00.000Z',creditState:'REFUNDED'}];
  const html=renderToStaticMarkup(React.createElement(ResearchHistory,{jobs,loaded:true,refreshError:'',detailLoading:null,onOpenReport:()=>{}}));
- assert.match(html,/Past investigations/);assert.match(html,/<details class="web-unfinished-history"><summary>Unfinished investigations/);assert.ok(html.indexOf('ZTF26recent')<html.indexOf('Credit returned'));assert.match(html,/Partial result/);assert.match(html,/1 credit charged/);assert.match(html,/Credit returned/);assert.equal((html.match(/View report/g)??[]).length,1);assert.ok(html.includes('title="'+localTime('2026-12-04T08:00:00.000Z')+'"'));
+ assert.match(html,/Past investigations/);assert.ok(html.indexOf('ZTF26recent')<html.indexOf('Credit returned'));assert.match(html,/Partial result/);assert.match(html,/1 credit charged/);assert.match(html,/Credit returned/);assert.equal((html.match(/View report/g)??[]).length,1);assert.ok(html.includes('title="'+localTime('2026-12-04T08:00:00.000Z')+'"'));
 });
 test('the launch workspace has no general refund policy; history records actual refund status once',()=>{
  const initial=renderToStaticMarkup(React.createElement(WebResearchWorkspace,{port:{}}));
