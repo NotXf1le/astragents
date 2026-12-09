@@ -44,7 +44,7 @@ test('terminal consented reports publish immediately without personal or raw dat
  assert.equal((await listWebPublications(db)).some(row=>row.id===oldId),false);
  assert.equal((await findWebPublication(db,oldId)).id,oldId);
  assert.equal((await countRankedPublications(db)).get('test_author'),207);
- assert.deepEqual(await webRanking({DB:db}),[{username:'test_author',displayName:'Test Author',palette:['#abcdef','#434344','#aaabab'],completedCount:207,consensusContributionCount:0,calibrationScore:0,rank:1}]);
+ assert.deepEqual(await webRanking({DB:db}),[{userId:'u',username:'test_author',displayName:'Test Author',palette:['#abcdef','#434344','#aaabab'],completedCount:207,consensusContributionCount:0,calibrationScore:0,rank:1}]);
  assert.equal(await findWebPublication(db,await sha256Hex('public-web-research:partial')),null);
  assert.equal(await findWebPublication(db,await sha256Hex('public-web-research:invalid')),null);
  assert.equal(await findWebPublication(db,'f'.repeat(64)),null);

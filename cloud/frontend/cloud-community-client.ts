@@ -36,7 +36,7 @@ export class CloudCommunityClient {
     const stats = parseBrowserAccountStats(body.stats);
     if (user.username !== normalized) throw new Error('Public profile identity is invalid.');
     return {
-      identity: { handle: user.username, name: user.displayName, palette: [...user.palette] },
+      identity: { handle: user.username, name: user.displayName, palette: [...user.palette], avatarSeed: user.id },
       stats,
       results: [],
     };
@@ -63,7 +63,7 @@ export class CloudCommunityClient {
         const row = requireRecord(value, 'Ranking entry is invalid.');
         const stats = parseBrowserAccountStats(row);
         if (stats.rank === null || stats.rank < 1 || typeof row.username !== 'string' || !/^[a-z0-9_]{3,24}$/.test(row.username) || typeof row.displayName !== 'string' || !Array.isArray(row.palette) || row.palette.length !== 3 || !row.palette.every(c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c))) throw new Error('Ranking entry is invalid.');
-        return { rank: stats.rank, handle: row.username, name: row.displayName, palette: row.palette, score: stats.consensusContributionCount, results: stats.completedCount, supported: stats.consensusContributionCount };
+        return { rank: stats.rank, handle: row.username, name: row.displayName, palette: row.palette, ...(typeof row.userId === 'string' && row.userId.length > 0 && row.userId.length <= 128 ? { avatarSeed: row.userId } : {}), score: stats.consensusContributionCount, results: stats.completedCount, supported: stats.consensusContributionCount };
       });
     } catch {
       content.availabilityIssues = ['PUBLIC_RESULTS_UNAVAILABLE'];
