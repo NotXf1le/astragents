@@ -156,6 +156,7 @@ async function loadRenderer() {
             paths: {
               react: import.meta.resolve('react'),
               'react/jsx-runtime': import.meta.resolve('react/jsx-runtime'),
+              'agent-avatars': import.meta.resolve('agent-avatars'),
             },
           },
         },
