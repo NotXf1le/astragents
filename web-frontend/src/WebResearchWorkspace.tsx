@@ -25,6 +25,17 @@ const labels:Record<WebResearchPhase,string>={
 };
 const stages:Record<WebResearchStage,string>={QUEUED:'Waiting to start',CANDIDATE_QUEUED:'Waiting for candidate acquisition',ACQUIRING_CANDIDATE:'Acquiring astronomical data',PREPARING_CANDIDATE:'Preparing verified candidate',CHECKING_EVIDENCE:'Carrying out an evidence check',ASSESSING_EVIDENCE:'Assessing the available evidence',FINISHED:'Finished'};
 const active=(job:WebResearchJob)=>job.phase==='QUEUED'||job.phase==='RUNNING';
+export const isActiveResearchJob=active;
+const stepLabels=['Queued','Acquiring data','Preparing candidate','Checking evidence','Assessing','Done'] as const;
+const stageStep:Record<WebResearchStage,number>={QUEUED:0,CANDIDATE_QUEUED:0,ACQUIRING_CANDIDATE:1,PREPARING_CANDIDATE:2,CHECKING_EVIDENCE:3,ASSESSING_EVIDENCE:4,FINISHED:5};
+export function researchStepIndex(job:WebResearchJob){
+  if(job.stage)return stageStep[job.stage];
+  return job.phase==='QUEUED'?0:active(job)?1:5;
+}
+export function ResearchStageStepper({job}:{job:WebResearchJob}){
+  const current=researchStepIndex(job);
+  return <ol className="web-research-stepper" aria-label="Investigation progress">{stepLabels.map((label,i)=><li key={label} className={i<current?'is-done':i===current?'is-current':''} aria-current={i===current?'step':undefined}><span aria-hidden="true" className="web-research-step-dot"/>{label}</li>)}</ol>;
+}
 export function researchPollInterval(data:WebResearchState|null){return !data||data.jobs.some(active)?5000:20000;}
 const message=(reason:unknown)=>reason instanceof Error?reason.message:'Research could not be updated.';
 
@@ -63,7 +74,7 @@ function fundingLabel(job:WebResearchJob){
   if(job.creditState==='CHARGED')return '1 credit charged';
   return 'Credit-funded';
 }
-function spendLabel(job:WebResearchJob){return `${job.modelCalls}${job.maxModelCalls===undefined?'':` / ${job.maxModelCalls}`} model calls reserved`;}
+function spendLabel(job:WebResearchJob){return `${job.modelCalls}${job.maxModelCalls===undefined?'':` / ${job.maxModelCalls}`} model calls used`;}
 export function nextResearchStart(pending:PendingResearchStart|null,funding:WebResearchFunding,createKey:()=>string):PendingResearchStart{
   // Reconcile an ambiguous POST with its original funding and idempotency key.
   // A new funding choice must never silently create a second investigation.
@@ -91,7 +102,7 @@ export function researchCancellationNotice(job:WebResearchJob){
   if(job.funding==='BYOK')return 'No Astragents credits are used. OpenAI may still charge for a request already submitted.';
   if(job.creditState==='NOT_CHARGED')return 'No research credit has been charged. The final credit status will be shown after cancellation.';
   if(job.modelCalls===0)return 'An unused credit is returned if cancellation finishes before the first model call is reserved.';
-  return 'A credit may be retained because model work has already been reserved. The final credit status will be shown after cancellation.';
+  return 'A credit may be retained because model work has already started. The final credit status will be shown after cancellation.';
 }
 export function researchTerminalNotice(job:WebResearchJob){
   if(job.funding==='BYOK'&&(job.phase==='FAILED'||job.phase==='CANCELLED'))return 'Investigation did not finish. OpenAI may still bill requests already submitted; no Astragents credit was used.';
@@ -107,7 +118,12 @@ function checkLabel(tool:string,purpose:string){
 }
 const dispositions:Record<WebResearchCheck['status'],string>={COMPLETE:'Check finished',UNAVAILABLE:'Source unavailable',INVALID:'Evidence failed validation',OUTSIDE_COVERAGE:'Outside source coverage',INDETERMINATE:'Inconclusive'};
 const outcomes:Record<string,string>={LIKELY_ARTIFACT:'Likely artifact',KNOWN_OBJECT:'Known object',WATCH:'Watch',FOLLOW_UP_CANDIDATE:'Follow-up candidate',INSUFFICIENT_EVIDENCE:'Insufficient evidence',BUDGET_EXHAUSTED:'Scientific check limit reached',MODEL_BUDGET_EXHAUSTED:'Model call limit reached'};
-const cutoffText=(date:string)=>Number.isFinite(Date.parse(date))?new Date(date).toISOString().replace('T',' ').replace(/\.\d{3}Z$/,' UTC'):date;
+export function localTime(date:string){
+  if(!Number.isFinite(Date.parse(date)))return date;
+  try{return new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(date));}
+  catch{return new Date(date).toLocaleString();}
+}
+const cutoffText=localTime;
 export function ResearchJobDate({job}:{job:WebResearchJob}){
   if(!job.createdAt||!Number.isFinite(Date.parse(job.createdAt)))return null;
   return <time className="web-research-job-date" dateTime={job.createdAt}>Created {cutoffText(job.createdAt)}</time>;
@@ -117,12 +133,19 @@ export function ResearchFundingMethods({data,funding,locked,onChange,onOpenFundi
   const available=data?data.byokAvailable&&data.personalReady!==false:null;
   const personalState=!data?'Checking availability':!available?'Unavailable':configured?'Connected':'Not connected';
   const platformState=!data?'Checking availability':data.platformReady===false?'Unavailable':data.balance<1?'No credits':data.temporaryModel?'Temporary model':'Available';
+  const platformUnavailable=platformState==='Unavailable';
+  const personalUnavailable=personalState==='Unavailable';
+  const platformWhy=data?.platformUnavailableReason==='TEMPORARY_LIMIT'?'The shared model is busy or at its limit right now.':'Credit-funded research is not available right now.';
   return <fieldset className="web-research-funding" aria-label="Funding method">
     <legend>Funding method</legend>
     <div className="web-funding-options">
-      <label className={'web-funding-option '+(funding==='PLATFORM'?'is-selected':'')}><input type="radio" name="research-funding" checked={funding==='PLATFORM'} onChange={()=>onChange('PLATFORM')} disabled={locked}/><span className="web-funding-copy"><strong>Research credit</strong><small>1 credit per admitted investigation</small></span><span className="web-funding-state">{platformState}</span></label>
-      <label className={'web-funding-option '+(funding==='BYOK'?'is-selected':'')}><input type="radio" name="research-funding" checked={funding==='BYOK'} onChange={()=>onChange('BYOK')} disabled={locked}/><span className="web-funding-copy"><strong>Personal OpenAI API</strong><small>Pay OpenAI for usage; no credits used</small></span><span className="web-funding-state">{personalState}</span></label>
+      <label className={'web-funding-option '+(funding==='PLATFORM'?'is-selected':'')}><input type="radio" name="research-funding" checked={funding==='PLATFORM'} onChange={()=>onChange('PLATFORM')} disabled={locked||platformUnavailable}/><span className="web-funding-copy"><strong>Credits</strong><small>{platformUnavailable?platformWhy:'1 credit per started investigation'}</small></span><span className="web-funding-state">{platformState}</span></label>
+      <label className={'web-funding-option '+(funding==='BYOK'?'is-selected':'')}><input type="radio" name="research-funding" checked={funding==='BYOK'} onChange={()=>onChange('BYOK')} disabled={locked||personalUnavailable}/><span className="web-funding-copy"><strong>Personal OpenAI API</strong><small>{personalUnavailable?'Personal API research is not available right now.':'Pay OpenAI for usage; no credits used'}</small></span><span className="web-funding-state">{personalState}</span></label>
     </div>
+    {data&&funding==='PLATFORM'&&platformState==='No credits'&&onOpenFundingSettings&&!personalUnavailable&&<div className="web-funding-settings-link">
+      <p>You have no credits left. Use your own OpenAI API key to keep researching.</p>
+      <button type="button" className="secondary-button" onClick={onOpenFundingSettings}>Connect an API key</button>
+    </div>}
     {data&&funding==='BYOK'&&<div className="web-funding-settings-link">
       {configured&&available&&<p>Requests use your key, with no fallback to credits.</p>}
       {onOpenFundingSettings&&<button type="button" className="web-research-text-action" onClick={onOpenFundingSettings}>{!configured&&available?'Connect API key':'Funding settings'}</button>}
@@ -135,7 +158,7 @@ export function ResearchHistory({jobs,loaded,refreshError,detailLoading,onOpenRe
   const renderRows=(items:WebResearchJob[])=><ul>{items.map((job)=><li key={job.id} className="web-history-row">
       <span aria-hidden="true" className={'web-history-status-dot is-'+job.phase.toLowerCase()}/>
       <div className="web-job-info"><strong>{job.objectLabel??labels[job.phase]}</strong><div className="web-history-meta"><span className={'web-history-status is-'+job.phase.toLowerCase()}>{labels[job.phase]}</span><ResearchJobDate job={job}/><span>{fundingLabel(job)}</span></div><small>{spendLabel(job)}{job.checksCompleted!==undefined?` · ${job.checksCompleted} checks finished`:null}</small>{(job.funding==='BYOK'||job.phase==='PARTIAL')&&researchTerminalNotice(job)&&<span className="web-job-terminal-note">{researchTerminalNotice(job)}</span>}</div>
-      <div className="web-history-action">{(job.phase==='COMPLETE'||job.phase==='PARTIAL')&&<button className="web-research-text-action" type="button" disabled={detailLoading===job.id} onClick={()=>onOpenReport(job.id)}>{detailLoading===job.id?'Loading report…':'View report'} <span aria-hidden="true">→</span></button>}</div>
+      <div className="web-history-action">{(job.phase==='COMPLETE'||job.phase==='PARTIAL')&&<button className="web-research-text-action" type="button" data-report-job={job.id} disabled={detailLoading===job.id} onClick={()=>onOpenReport(job.id)}>{detailLoading===job.id?'Loading report…':'View report'} <span aria-hidden="true">→</span></button>}</div>
     </li>)}</ul>;
   return <section className="web-research-history" aria-label="Past investigations">
     <div className="web-history-heading"><h3>Past investigations</h3></div>
@@ -164,14 +187,13 @@ function PacketAssessment({data}:{data:Record<string,unknown>}){
   if(!record(data.packetAssessment))return null;
   const assessment=data.packetAssessment;
   const claims=Array.isArray(assessment.claims)?assessment.claims.filter(record):[];
-  return <div className="web-packet-assessment"><h5>Deterministic packet findings</h5>
+  return <div className="web-packet-assessment"><h5>Automated image checks</h5>
     {typeof assessment.scope==='string'&&<p>{assessment.scope}</p>}
-    {claims.length===0?<p>No qualifying deterministic finding was recorded in this assessment.</p>:claims.map((claim,i)=><div key={i} className="web-report-explanation">
+    {claims.length===0?<p>No automated image check produced a qualifying finding.</p>:claims.map((claim,i)=><div key={i} className="web-report-explanation">
       <h5>{typeof claim.claimCode==='string'?claim.claimCode.replaceAll('_',' ').toLowerCase():'Packet finding'}</h5>
       <p>{scalar(claim.conclusion)} · {scalar(claim.reliability)}</p>
       {record(claim.measurements)&&<ScalarFields data={claim.measurements}/>}
     </div>)}
-    {typeof assessment.policyVersion==='string'&&<p className="web-report-meta">Policy version: {assessment.policyVersion}</p>}
   </div>;
 }
 function EvidenceMeasurements({evidence:e}:{evidence:WebResearchEvidence}){
@@ -183,20 +205,22 @@ function EvidenceMeasurements({evidence:e}:{evidence:WebResearchEvidence}){
   }
   if(record(e.data.fit))return <>{record(e.data.fit.parameters)&&<><h5>Fit parameters</h5><ScalarFields data={e.data.fit.parameters}/></>}{record(e.data.fit.fit_quality)&&<><h5>Fit quality</h5><ScalarFields data={e.data.fit.fit_quality}/></>}{Array.isArray(e.data.fit.limitations)&&e.data.fit.limitations.filter(x=>typeof x==='string').length>0&&<p>{e.data.fit.limitations.filter(x=>typeof x==='string').join(' ')}</p>}</>;
   if(record(e.data.summary))return <ScalarFields data={e.data.summary}/>;
-  if(Array.isArray(e.data.records))return <p>{e.data.records.length} time-bounded archive records. Review full record details below.</p>;
+  if(Array.isArray(e.data.records))return <p>{e.data.records.length} time-bounded archive records. Full records are under Provenance.</p>;
   return null;
 }
 export function ResearchReport({detail,onClose,onPublish,publishing=false}:{detail:WebResearchDetail;onClose:()=>void;onPublish?:()=>void;publishing?:boolean}){
   const report=detail.report;
-  if(!report)return <section className="web-private-report" aria-label="Research report"><div className="web-report-heading"><h3>Research report</h3><button type="button" className="secondary-button" onClick={onClose}>Close</button></div><p>A verified report is not available for this investigation.</p></section>;
+  const back=<button type="button" className="web-research-back" onClick={onClose}><span aria-hidden="true">←</span> Back to research</button>;
+  if(!report)return <section className="web-private-report" aria-label="Research report">{back}<div className="web-report-heading"><h3>Research report</h3></div><p>A verified report is not available for this investigation.</p></section>;
   const result=report.action??report.reason;
   const partial=detail.job.phase==='PARTIAL';
   return <section className="web-private-report" aria-label="Research report">
-    <div className="web-report-heading"><div><p className="web-research-kicker">{partial?'UNFINISHED RESEARCH':detail.publication==='PUBLIC'?'PUBLIC RESEARCH REPORT':'PRIVATE RESEARCH REPORT'}</p><h3>{detail.objectLabel??'Astronomical investigation'}</h3></div><button type="button" className="secondary-button" onClick={onClose}>Close</button></div>
-    <p className="web-report-warning">{partial?'Private report. No final scientific conclusion was reached.':detail.publication==='PUBLIC'?'Published scientific checks. Model recommendation awaits independent review.':'Independent verification pending. Not published.'} Model interpretation is separate from verified evidence provenance.</p>
-    {!partial&&detail.publication==='PRIVATE_DRAFT'&&detail.publicationReason==='NO_CONSENT'&&<div className="web-research-retry"><p>This report was created without publication consent. Publish its scientific summary to Feed under your public profile, at no additional cost.</p>{onPublish&&<button type="button" className="primary-button" disabled={publishing} onClick={onPublish}>{publishing?'Publishing…':'Publish report'}</button>}</div>}
-    {!partial&&detail.publication==='PRIVATE_DRAFT'&&detail.publicationReason==='VERIFICATION_FAILED'&&<p className="web-research-error" role="status">The report failed publication validation. Its private scientific report is preserved.</p>}
-    {detail.cutoff&&<p className="web-report-meta">Decision started {cutoffText(detail.cutoff)} · {spendLabel(detail.job)}</p>}
+    {back}
+    <div className="web-report-heading"><div><p className="web-research-kicker">{partial?'UNFINISHED RESEARCH':detail.publication==='PUBLIC'?'PUBLIC RESEARCH REPORT':'PRIVATE RESEARCH REPORT'}</p><h3>{detail.objectLabel??'Astronomical investigation'}</h3></div></div>
+    <p className="web-report-warning">{partial?'Private report. No final scientific conclusion was reached.':detail.publication==='PUBLIC'?'Published to the Feed under your public profile.':'Private report. Not published to the Feed.'} The recommendation is an AI assessment, not a confirmed discovery; it is shown separately from the verified evidence.</p>
+    {!partial&&detail.publication==='PRIVATE_DRAFT'&&detail.publicationReason==='NO_CONSENT'&&<div className="web-research-retry"><p>This report was created before automatic publishing. You can publish its scientific summary to the Feed under your public profile, at no additional cost.</p>{onPublish&&<button type="button" className="primary-button" disabled={publishing} onClick={onPublish}>{publishing?'Publishing…':'Publish report'}</button>}</div>}
+    {!partial&&detail.publication==='PRIVATE_DRAFT'&&detail.publicationReason==='VERIFICATION_FAILED'&&<p className="web-research-error" role="status">This report did not pass the automatic checks required for publishing, so it stays private. The report itself is kept.</p>}
+    {detail.cutoff&&<p className="web-report-meta">Assessment started {cutoffText(detail.cutoff)} · {spendLabel(detail.job)}</p>}
     <div className="web-report-result"><p className="web-research-kicker">{partial?'PARTIAL RESULT':'MODEL RECOMMENDATION'}</p><h2>{result?(outcomes[result]??result.replaceAll('_',' ')):'Result unavailable'}</h2>
       {partial&&<p>The investigation ended without a verified classification or follow-up recommendation.</p>}
       {report.rationale&&<div className="web-report-explanation"><h4>Model interpretation</h4><p>{report.rationale}</p></div>}
@@ -221,15 +245,15 @@ export function ResearchReport({detail,onClose,onPublish,publishing=false}:{deta
       {typeof e.data.conclusion==='string'&&<p><strong>Source conclusion:</strong> {e.data.conclusion.replaceAll('_',' ')}</p>}
       <EvidenceMeasurements evidence={e}/>
       <PacketAssessment data={e.data}/>
-      <details><summary>Source and verification details</summary>
-        <dl className="web-report-fields"><div><dt>Source pointer</dt><dd><code>{scalar(e.data.pointer)}</code></dd></div><div><dt>Summary SHA-256</dt><dd><code>{e.sha256}</code></dd></div>{typeof e.data.sourceSha256==='string'&&<div><dt>Source artifact SHA-256</dt><dd><code>{e.data.sourceSha256}</code></dd></div>}<div><dt>Evidence ID</dt><dd><code>{e.id}</code></dd></div></dl>
+      <details className="web-evidence-provenance"><summary>Provenance</summary>
+        <dl className="web-report-fields">{record(e.data.packetAssessment)&&typeof e.data.packetAssessment.policyVersion==='string'&&<div><dt>Policy version</dt><dd><code>{e.data.packetAssessment.policyVersion}</code></dd></div>}<div><dt>Source pointer</dt><dd><code>{scalar(e.data.pointer)}</code></dd></div><div><dt>Summary SHA-256</dt><dd><code>{e.sha256}</code></dd></div>{typeof e.data.sourceSha256==='string'&&<div><dt>Source artifact SHA-256</dt><dd><code>{e.data.sourceSha256}</code></dd></div>}<div><dt>Evidence ID</dt><dd><code>{e.id}</code></dd></div></dl>
         <pre>{JSON.stringify(e.data,null,2)}</pre>
       </details>
     </article>)}
   </section>
 }
 
-export function WebResearchWorkspace({port,ownerScope,onOpenFundingSettings,fundingRevision}:{port:WebResearchPort;ownerScope?:string;onOpenFundingSettings?:()=>void;fundingRevision?:number}){
+export function WebResearchWorkspace({port,ownerScope,onOpenFundingSettings,fundingRevision,onStateChange}:{port:WebResearchPort;ownerScope?:string;onOpenFundingSettings?:()=>void;fundingRevision?:number;onStateChange?:(state:WebResearchState)=>void}){
   const [data,setData]=useState<WebResearchState|null>(null);
   const [error,setError]=useState('');
   const [refreshError,setRefreshError]=useState('');
@@ -251,11 +275,14 @@ export function WebResearchWorkspace({port,ownerScope,onOpenFundingSettings,fund
   const mutationBusy=useRef(false);
   const latestState=useRef<WebResearchState|null>(null);
   const reschedulePoll=useRef<()=>void>(()=>{});
+  const onStateChangeRef=useRef(onStateChange);
+  onStateChangeRef.current=onStateChange;
+  const reportOpener=useRef<string|null>(null);
   const refresh=async(signal?:AbortSignal)=>{
     const generation=++requestGeneration.current;
     try{
       const value=await port.load(signal);
-      if(mounted.current&&generation===requestGeneration.current&&!signal?.aborted){latestState.current=value;setData(value);setLastChecked(new Date().toISOString());setRefreshError('');setAwaitingState(false);}
+      if(mounted.current&&generation===requestGeneration.current&&!signal?.aborted){latestState.current=value;setData(value);setLastChecked(new Date().toISOString());setRefreshError('');setAwaitingState(false);onStateChangeRef.current?.(value);}
     }catch(reason){
       if(mounted.current&&generation===requestGeneration.current&&!signal?.aborted)setRefreshError(message(reason));
     }
@@ -285,7 +312,11 @@ export function WebResearchWorkspace({port,ownerScope,onOpenFundingSettings,fund
     setAwaitingState(true);
     void refresh().finally(()=>reschedulePoll.current());
   },[fundingRevision,port]);
-  useEffect(()=>{if(detail)reportRef.current?.focus();},[detail]);
+  useEffect(()=>{
+    if(detail){reportRef.current?.focus();window.scrollTo?.({top:0});return;}
+    const id=reportOpener.current;
+    if(id)document.querySelector<HTMLButtonElement>(`[data-report-job="${CSS.escape(id)}"]`)?.focus();
+  },[detail]);
   const mutate=async(action:()=>Promise<void>)=>{
     if(mutationBusy.current)return;
     mutationBusy.current=true;setBusy(true);setAwaitingState(true);setError('');
@@ -317,7 +348,7 @@ export function WebResearchWorkspace({port,ownerScope,onOpenFundingSettings,fund
   const openReport=async(id:string)=>{
     const generation=++detailGeneration.current;
     setDetailLoading(id);setError('');
-    try{const value=await port.detail(id);if(mounted.current&&generation===detailGeneration.current)setDetail(value);}catch(reason){if(mounted.current&&generation===detailGeneration.current)setError(message(reason));}
+    try{const value=await port.detail(id);if(mounted.current&&generation===detailGeneration.current){reportOpener.current=id;setDetail(value);}}catch(reason){if(mounted.current&&generation===detailGeneration.current)setError(message(reason));}
     finally{if(mounted.current&&generation===detailGeneration.current)setDetailLoading(null);}
   };
   const closeReport=()=>{detailGeneration.current++;setDetail(null);setDetailLoading(null);};
@@ -327,22 +358,27 @@ export function WebResearchWorkspace({port,ownerScope,onOpenFundingSettings,fund
   const history=data?.jobs.filter(job=>!active(job))??[];
   const cancellation=activeJob&&cancelId===activeJob.id;
   const confirmedCancel=()=>{if(!activeJob||!cancellation||!fresh)return;const id=activeJob.id;setCancelId(null);void mutate(()=>port.cancel(id));};
+  if(detail)return <section className="web-research-workspace" aria-label="Cloud research">
+    {error&&<p className="web-research-error" role="alert">{error}</p>}
+    <div className="web-report-focus" ref={reportRef} tabIndex={-1}><ResearchReport detail={detail} onClose={closeReport} publishing={busy} onPublish={port.publish?()=>{const id=detail.job.id;void mutate(async()=>{await port.publish!(id);await openReport(id);});}:undefined}/></div>
+  </section>;
   return <section className="web-research-workspace" aria-label="Cloud research">
     <header className="web-research-header">
       <div><h2>Research</h2><p>{data?.recordedTestOnly?'Recorded test candidate.':'Investigate astronomical candidates and review your findings.'}</p></div>
-      <div className="web-balance-inline" aria-label={data?`${data.balance} research credits available`:'Loading research credit balance'}><span>Available credits</span><strong>{data?.balance??'—'}</strong></div>
+      <div className="web-balance-inline" aria-label={data?`${data.balance} credits available`:'Loading credit balance'}><span>Credits</span><strong>{data?.balance??'—'}</strong></div>
     </header>
     {activeJob&&<section className="web-current-research" aria-label="Current investigation">
       <div className="web-current-research-heading"><div><p className="web-research-kicker">CURRENT INVESTIGATION</p><h3>{activeJob.objectLabel??'Candidate acquisition'}</h3></div><span className="web-current-phase"><span aria-hidden="true" className="web-active-indicator"/>{labels[activeJob.phase]}</span></div>
+      <ResearchStageStepper job={activeJob}/>
       <p className="web-current-stage">{activeJob.stage&&activeJob.stage!=='FINISHED'?stages[activeJob.stage]:activeJob.phase==='QUEUED'?'Waiting to start':'Investigating'}</p>
       <p className="web-current-meta">{spendLabel(activeJob)}{activeJob.checksCompleted!==undefined?` · ${activeJob.checksCompleted} checks finished`:''} · {fundingLabel(activeJob)}</p>
       <ResearchJobDate job={activeJob}/>
       {cancellation?<div role="group" aria-label="Confirm cancellation" className="web-current-cancel"><p><strong>Stop this investigation?</strong> {researchCancellationNotice(activeJob)}</p>{!fresh&&<p role="status">Refresh investigation status before stopping.</p>}<div className="web-research-actions"><button type="button" className="secondary-button" disabled={busy||!fresh} onClick={confirmedCancel}>Stop investigation</button><button type="button" className="secondary-button" onClick={()=>setCancelId(null)}>Keep running</button></div></div>:<button className="web-research-text-action" disabled={busy} type="button" onClick={()=>setCancelId(activeJob.id)}>Cancel investigation</button>}
     </section>}
     <section className="web-new-investigation" aria-labelledby="web-new-investigation-title">
-      <div className="web-new-investigation-heading"><h3 id="web-new-investigation-title">New investigation</h3><p>Astragents selects an available ZTF candidate for you. Completed scientific conclusions are published automatically in Feed. Unfinished investigations remain private.</p></div>
+      <div className="web-new-investigation-heading"><h3 id="web-new-investigation-title">New investigation</h3><p>Astragents picks an available ZTF candidate for you. When an investigation completes and passes the automatic publishing checks, its report is published to the Feed under your public profile. Unfinished investigations stay private.</p></div>
       <ResearchFundingMethods data={data} funding={funding} locked={busy||!!pendingStart||!data} onChange={setFunding} onOpenFundingSettings={onOpenFundingSettings}/>
-      <div className="web-research-cost"><p>{funding==='PLATFORM'?'Candidate search is not charged until an investigation is admitted.':'Actual charges depend on API usage.'}</p></div>
+      <div className="web-research-cost"><p>{funding==='PLATFORM'?'No credit is charged until an investigation starts.':'Actual charges depend on API usage.'}</p></div>
       <div className="web-research-start-row"><button className="primary-button" type="button" aria-describedby="web-research-start-status" disabled={launch.disabled} onClick={start}>{busy?'Working…':pendingStart?'Retry same start request':'Start investigation'}</button><p id="web-research-start-status" className="web-research-note" role="status">{launch.note}</p></div>
     </section>
     <div className="web-refresh-line">{lastChecked&&<p className="web-research-last-check">Last checked: <time dateTime={lastChecked}>{cutoffText(lastChecked)}</time></p>}<button className="web-research-text-action" type="button" disabled={busy} onClick={()=>void refresh()}>Refresh <span aria-hidden="true">↻</span></button></div>
@@ -352,6 +388,5 @@ export function WebResearchWorkspace({port,ownerScope,onOpenFundingSettings,fund
       {forgetRetry?<><p>Forgetting this retry does not cancel any accepted investigation. A new start may incur a separate charge.</p><div className="web-research-actions"><button type="button" className="secondary-button" onClick={()=>{updatePending(null);setForgetRetry(false);setAwaitingState(true);void refresh();}}>Forget retry</button><button type="button" className="secondary-button" onClick={()=>setForgetRetry(false)}>Keep retry</button></div></>:<button type="button" className="secondary-button" onClick={()=>setForgetRetry(true)}>Use a new request instead</button>}
     </div>}
     <ResearchHistory jobs={history} loaded={!!data} refreshError={refreshError} detailLoading={detailLoading} onOpenReport={id=>void openReport(id)}/>
-    {detail&&<div className="web-report-focus" ref={reportRef} tabIndex={-1}><ResearchReport detail={detail} onClose={closeReport} publishing={busy} onPublish={port.publish?()=>{const id=detail.job.id;void mutate(async()=>{await port.publish!(id);await openReport(id);});}:undefined}/></div>}
   </section>
 }

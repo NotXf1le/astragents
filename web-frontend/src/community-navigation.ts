@@ -245,7 +245,7 @@ export function exactAnalysisPost(
 
 export function updateCommunityPath(host: AstragentsHost, path: string, replace = false): void {
   if (typeof window === 'undefined') return;
-  if (communityRoutePath(host.navigation.kind) === path) return;
+  if (communityRoutePath(host.navigation.kind) + communityRouteSearch(host.navigation.kind) === path) return;
   const target = host.navigation.kind === 'hash-history'
     ? `${window.location.pathname}${window.location.search}#${path}`
     : path;

@@ -76,8 +76,6 @@
 @media(max-width:600px){.astragents-cloud-theme .unified-profile-screen .feed-post:has(.feed-science-image){grid-template-columns:minmax(0,1fr);gap:14px;padding:14px}.astragents-cloud-theme .feed-science-image{max-width:100%;aspect-ratio:1}.astragents-cloud-theme .feed-post:has(.feed-science-image) .feed-post-body{order:0}}
 
 .astragents-cloud-theme .feed-image-open{position:absolute;inset:0;padding:0;display:block;border:0;background:#0b0d10;width:100%;height:100%;cursor:pointer}
-.astragents-cloud-theme .feed-image-toggle{position:absolute;z-index:2;right:8px;bottom:8px;border:1px solid #5b626b;border-radius:5px;padding:6px 9px;font-size:11px;color:#ededed;background:#12161bef;cursor:pointer}
-.astragents-cloud-theme .feed-image-toggle:hover,.astragents-cloud-theme .feed-image-toggle:focus-visible{border-color:#e8b978;color:#e8b978}
 
 /* Account and passwordless onboarding */
 .contract-account-wrap{position:relative;flex:none}
@@ -105,8 +103,7 @@
 .auth-mode-switch{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#14181e;padding:4px;border:1px solid #303640;border-radius:10px;margin:0 0 28px}
 .auth-mode-switch button{min-height:42px;border:0;border-radius:7px;background:transparent;font-size:14px;font-weight:650;color:#aeb3bb;cursor:pointer}
 .auth-mode-switch button[aria-pressed=true]{background:#2b3038;color:#f4f1eb;box-shadow:0 1px 4px #0005}
-.auth-mode-switch button:disabled{opacity:.55}.auth-mode-note{font-size:14px!important;margin:24px 0 0!important;color:#aeb3bb!important;text-align:center!important}
-.auth-mode-note button{background:none;border:0;color:#e8b978;font:inherit;font-weight:650;cursor:pointer;padding:5px 4px}
+.auth-mode-switch button:disabled{opacity:.55}
 .auth-step-label{display:block;font-size:12px;color:#e8b978;margin-bottom:12px;font-weight:650}
 .astragents-cloud-theme .account-settings-modal{width:min(850px,calc(100vw - 40px));border-radius:16px!important;border:1px solid #303640!important}
 .astragents-cloud-theme .account-settings-modal .settings-layout{grid-template-columns:220px minmax(0,1fr);min-height:min(520px,calc(100dvh - 48px));max-height:calc(100dvh - 48px)}
@@ -144,7 +141,6 @@
 .astragents-cloud-theme .web-research-cost,.astragents-cloud-theme .web-current-cancel{border-color:#353b45}
 .astragents-cloud-theme :is(.web-research-cost p,.web-research-cost details,.web-research-last-check,.web-current-meta,.web-job-terminal-note,.web-research-job-date){color:#b0b4bd}
 .astragents-cloud-theme .web-current-phase{color:#8ac7b0}
-.astragents-cloud-theme .feed-image-toggle{min-height:44px;min-width:44px;font-size:12px}
 .astragents-cloud-theme .web-research-workspace :is(.primary-button,.secondary-button){min-height:44px}
 .astragents-cloud-theme .web-research-history li{min-width:0;overflow-wrap:anywhere}
 @media(max-width:840px){
@@ -258,7 +254,7 @@
 .astragents-cloud-theme .unified-profile-screen .feed-post.object-open{grid-template-columns:minmax(0,1fr)}
 .astragents-cloud-theme .feed-post.object-open .feed-science-image{display:none}
 .astragents-cloud-theme .unified-profile-screen .feed-post:has(.feed-science-image):not(.object-open){grid-template-columns:minmax(120px,24%) minmax(0,1fr);gap:18px}
-@media(max-width:600px){.astragents-cloud-theme .unified-profile-screen .feed-post:has(.feed-science-image):not(.object-open){grid-template-columns:minmax(88px,30%) minmax(0,1fr);gap:12px}.astragents-cloud-theme .feed-image-toggle{font-size:10px!important;padding:4px 6px!important}.astragents-cloud-theme .feed-post:has(.feed-science-image) .feed-object-head strong{font-size:16px}}
+@media(max-width:600px){.astragents-cloud-theme .unified-profile-screen .feed-post:has(.feed-science-image):not(.object-open){grid-template-columns:minmax(88px,30%) minmax(0,1fr);gap:12px}.astragents-cloud-theme .feed-post:has(.feed-science-image) .feed-object-head strong{font-size:16px}}
 
 .web-publication-list .feed-post[id]{scroll-margin-top:78px}
 
@@ -272,3 +268,78 @@
 .astragents-cloud-theme .web-publication-tile .result-overlay strong{overflow-wrap:anywhere}
 .astragents-cloud-theme .web-publication-tile:focus-visible{outline:2px solid #e8b978;outline-offset:-2px}
 @media(hover:none){.astragents-cloud-theme .web-publication-tile .result-overlay{opacity:1;transform:none}}
+
+/* Body font for account surfaces; codes and hashes stay monospace. */
+.astragents-cloud-theme :is(.product-surface,.product-surface *,.modal,.modal *,.toast,.toast *){font-family:'DM Sans',Inter,system-ui,sans-serif}
+.astragents-cloud-theme :is(.brand-wordmark,.brand-wordmark small,.window-title,.auth-back,.step-label,.modal-step,.eyebrow,.create-form>p,.line-field>span,.avatar-picker>span,.legal-consent,.primary-button,.profile-bio button,.results-tab,.text-button,.image-strip figcaption,.image-strip-unavailable span,.status-pill,.result-overlay small,.modal>p,.modal>small,.inline-error,.evidence-list strong,.feed-verified,.feed-post-age,.podium-rank,.podium-person>span,.ranking-list-head,.ranking-position,.ranking-identity em,.ranking-identity span,.ranking-metrics,.ranking-score,.ranking-footnote,.icon-button.utility b,.toast,.toast>button,.social-empty p,.public-profile-state p,.back-button,.candidate-personal-result span,.candidate-personal-result small,.candidate-section-title span,.candidate-object-heading>span,.candidate-summary-kicker,.decision-list small,.decision-list b,.activity-copy small,.activity-row time,.saved-grid span,.username-validation,.mobile-more-menu b,.guest-sign-in,.recovery-code-confirm){font-family:'DM Sans',Inter,system-ui,sans-serif!important}
+html.astragents-cloud-theme:root :is(code,pre,kbd,samp,.device-code,.candidate-object-label,.epoch-rail-copy strong,.evidence-modal>h2,.sso-overlay-label,.sso-overlay-more,.recovery-code-modal code){font-family:ui-monospace,SFMono-Regular,Consolas,monospace!important}
+/* Field labels. */
+.astragents-cloud-theme :is(.line-field>span,.avatar-picker>span){text-transform:none!important;letter-spacing:0!important;font-size:12px;font-weight:600;line-height:1.3}
+.astragents-cloud-theme .social-empty p{color:#b0b4bd!important;font-size:14px;line-height:1.6}
+
+/* Auth header matches the app topbar. */
+.astragents-cloud-theme .window-chrome:not(.has-nav){height:64px;padding:0 28px;display:flex;align-items:center;gap:24px;background:rgba(9,11,14,.96)!important;border-bottom:1px solid #262a32!important;backdrop-filter:blur(16px);-webkit-app-region:no-drag}
+.astragents-cloud-theme .window-chrome:not(.has-nav) .window-brand{display:flex;align-items:center;gap:12px}
+.astragents-cloud-theme .window-chrome:not(.has-nav) .brand-logo{width:42px;height:30px;object-fit:contain}
+.astragents-cloud-theme .window-chrome:not(.has-nav) .brand-wordmark{font-size:17px!important;font-weight:650;line-height:1;letter-spacing:.04em;color:#f4f1eb}
+.astragents-cloud-theme .window-chrome:not(.has-nav) .window-title{display:none}
+.astragents-cloud-theme .window-chrome:not(.has-nav) .window-actions:empty{display:none}
+@media(max-width:840px){.astragents-cloud-theme .window-chrome:not(.has-nav){height:60px;padding:0 12px;gap:9px}.astragents-cloud-theme .window-chrome:not(.has-nav) .brand-logo{width:31px;height:27px}.astragents-cloud-theme .window-chrome:not(.has-nav) .brand-wordmark{font-size:14px!important}}
+
+/* Sign in: no vertical jumping between modes; consistent back affordances. */
+.astragents-cloud-theme .auth-production-screen .create-main{place-items:start center;padding-top:clamp(28px,8vh,88px)}
+.astragents-cloud-theme .auth-production-screen .auth-card-panel>p.auth-intro{min-height:3.2em}
+.astragents-cloud-theme .auth-production-screen .auth-context-message{margin:0 0 14px;padding:10px 12px;border:1px solid #4a4031;border-radius:8px;background:#1d1a15;color:#f0d9b5;font-size:14px;line-height:1.5}
+.astragents-cloud-theme :is(.auth-back,.auth-profile-back){display:inline-flex;align-items:center;gap:6px}
+.astragents-cloud-theme :is(.auth-back,.auth-profile-back) svg{display:inline-block;flex:none}
+
+/* Legal consent: dark field style with a visible custom checkbox and real links. */
+.astragents-cloud-theme .unified-auth-screen .legal-consent{display:grid;grid-template-columns:20px minmax(0,1fr);align-items:start;gap:11px;margin:4px 0 20px;padding:12px 13px;border:1px solid #353b45!important;border-radius:7px;background:#14181e!important;color:#e4e4e6!important;font-size:13px;line-height:1.5;text-align:left}
+.astragents-cloud-theme .unified-auth-screen .legal-consent:focus-within{border-color:#e8b978!important}
+.astragents-cloud-theme .legal-consent-box{position:relative;display:grid;place-items:center;width:20px;height:20px;margin-top:0;cursor:pointer}
+.astragents-cloud-theme .legal-consent-text{cursor:pointer}
+.astragents-cloud-theme .unified-auth-screen .legal-consent-control{width:20px;height:20px;border:1.5px solid #7d8590;border-radius:5px;background:#0f1216;color:#17130d}
+.astragents-cloud-theme .unified-auth-screen .legal-consent:hover .legal-consent-control{border-color:#c4c9d0}
+.astragents-cloud-theme .unified-auth-screen .legal-consent input:checked+.legal-consent-control{border-color:#e8b978;background:#e8b978}
+.astragents-cloud-theme .unified-auth-screen .legal-consent input:focus-visible+.legal-consent-control{outline:2px solid #e8b978;outline-offset:3px}
+.astragents-cloud-theme .legal-consent a{color:#e8b978;font-weight:650;text-decoration:underline;text-underline-offset:3px}
+.astragents-cloud-theme .legal-consent a:hover{color:#f4ca8b}
+
+/* Recovery code: dark code block and a clearly visible secondary confirmation. */
+.astragents-cloud-theme .recovery-code-modal code{background:#14181e!important;border:1px solid #353b45!important;color:#f4f1eb!important}
+.astragents-cloud-theme .recovery-code-modal>p{color:#b0b4bd!important;font-size:14px;line-height:1.55}
+.astragents-cloud-theme .recovery-code-modal .recovery-code-confirm{display:flex!important;align-items:center;justify-content:center;gap:8px;width:100%;min-height:46px;margin-top:12px;padding:0 18px;border:1px solid #6b727d!important;border-radius:8px;background:transparent!important;color:#f4f1eb!important;font-size:14px;font-weight:650;cursor:pointer}
+.astragents-cloud-theme .recovery-code-modal .recovery-code-confirm:hover{background:#252a32!important;border-color:#a7aab0!important}
+.astragents-cloud-theme .recovery-code-modal .recovery-code-confirm svg{display:inline-block}
+
+/* Settings: fixed dialog height so switching sections never resizes it. */
+@media(min-width:761px){
+ .astragents-cloud-theme .account-settings-modal{max-height:min(640px,90vh)!important}
+ .astragents-cloud-theme .account-settings-modal .settings-layout{height:min(640px,90vh);min-height:0;max-height:none}
+ .astragents-cloud-theme .account-settings-modal .settings-panel{min-height:0;overflow:hidden}
+ .astragents-cloud-theme .account-settings-modal .settings-scroll-region{min-height:0;height:auto;max-height:none;overflow-y:auto}
+}
+/* Delete account: dark danger zone with an outlined destructive action. */
+.astragents-cloud-theme .settings-detail-intro p{color:#b0b4bd;line-height:1.55}
+.astragents-cloud-theme .settings-detail-intro a{color:#e8b978;text-underline-offset:3px}
+.astragents-cloud-theme .settings-danger-panel{background:transparent!important;border:0!important;border-top:1px solid #3a2a2e!important;border-radius:0;padding:20px 0 0}
+.astragents-cloud-theme .settings-danger-confirmation{color:#e4e4e6;font-family:inherit}
+.astragents-cloud-theme .settings-danger-panel input{border:1px solid #353b45!important;border-radius:8px;color:#f4f1eb}
+.astragents-cloud-theme .settings-danger-panel input:focus{border-color:#ef999b!important;box-shadow:none}
+.astragents-cloud-theme .settings-danger-panel button{background:transparent;border:1px solid #ef999b;color:#ef999b;border-radius:8px;font-family:inherit;font-weight:650}
+.astragents-cloud-theme .settings-danger-panel button:hover:not(:disabled){background:#392128;color:#ffc2c4}
+.astragents-cloud-theme .settings-danger-panel button:disabled{background:transparent;border-color:#4d3b3f;color:#a3959a;opacity:1;cursor:not-allowed}
+
+/* Edit profile reuses the boxed Create profile fields. */
+.astragents-cloud-theme .edit-modal .edit-profile-fields{display:grid;gap:12px;margin-top:8px}
+.astragents-cloud-theme .edit-modal .line-field{position:relative;margin:0;padding:10px 12px;border:1px solid #353b45!important;border-radius:7px;background:#14181e!important}
+.astragents-cloud-theme .edit-modal .line-field:focus-within{border-color:#e8b978!important}
+.astragents-cloud-theme .edit-modal .line-field>span{margin-bottom:6px;color:#e4e4e6!important}
+.astragents-cloud-theme .edit-modal .line-field input{width:100%;min-height:30px;padding:2px 0;border:0!important;background:transparent!important;color:#f4f1eb;font-size:16px}
+.astragents-cloud-theme .edit-modal .handle-input b{color:#a7aab0;font-size:16px;font-weight:450}
+.astragents-cloud-theme .edit-modal .username-validation{top:10px;right:12px;font-size:12px;letter-spacing:0}
+.astragents-cloud-theme .edit-modal .edit-username-warning{display:block;margin:-4px 0 0;color:#f0c98f;font-size:13px;line-height:1.45}
+.astragents-cloud-theme .edit-modal .avatar-picker>span{color:#e4e4e6}
+.astragents-cloud-theme .edit-modal .edit-profile-actions{display:flex;gap:10px;margin-top:4px}
+.astragents-cloud-theme .edit-modal .edit-profile-actions>*{flex:1 1 0;min-height:46px;margin:0}
+.astragents-cloud-theme .edit-modal .edit-profile-actions .secondary-button{border:1px solid #535a65!important;border-radius:7px;font-size:14px;font-weight:650;cursor:pointer}
