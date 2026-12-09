@@ -4,7 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {build} from 'esbuild';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
-let code=(await build({entryPoints:[fileURLToPath(new URL('../../web-frontend/src/WebPublications.tsx',import.meta.url))],bundle:true,write:false,platform:'node',format:'esm',packages:'external',jsx:'automatic'})).outputFiles[0].text;
+let code=(await build({entryPoints:[fileURLToPath(new URL('../../web-frontend/src/WebPublications.tsx',import.meta.url))],bundle:true,write:false,platform:'node',format:'esm',packages:'external',jsx:'automatic',loader:{'.css':'empty'}})).outputFiles[0].text;
 code=code.replace(/from ["'](react(?:\/jsx-runtime)?)["']/g,(_,name)=>`from '${import.meta.resolve(name)}'`);
 const {parseWebPublications,publicationUpdate,WebPublicationStatus,matchPublications,publicPublicationPath,selectedPublicationId,WebPublications,plotDomain,fetchWebPublications,fetchWebPublication}=await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 const item={id:'a'.repeat(64),object:'ZTF26fixture',author:'test_user',palette:['#123456','#abcdef','#ffffff'],phase:'COMPLETE',outcome:'WATCH',publishedAt:'2026-12-06T00:00:00.000Z',checks:[]};
