@@ -2,7 +2,7 @@ import type { AppAccessGate, AppLegalConsent, AppProfileDraft, AppProps, Profile
 import { WindowChrome } from './app-layout';
 import { errorMessage } from './lib/renderer-projections';
 import { HANDLE_PATTERN, Icon, PrimaryButton, palettes } from './ui-primitives';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 
 export function UsernameField({ value, onChange, idPrefix, placeholder, autoFocus = false, showSuccessStatus = true, describedBy }: { value: string; onChange: (value: string) => void; idPrefix: string; placeholder?: string; autoFocus?: boolean; showSuccessStatus?: boolean; describedBy?: string }) {
@@ -29,8 +29,28 @@ export function UsernameField({ value, onChange, idPrefix, placeholder, autoFocu
   );
 }
 
-export function SignIn({ statusMessage, busy = false, onAuthenticated, onBack, managedAuth, initialMode = "login" }: {
+const SUGGESTED_HANDLE_SUFFIX = /_[a-z0-9]{4}$/;
+
+function LegalConsent({ checked, onChange, termsVersion, privacyVersion }: { checked: boolean; onChange: (checked: boolean) => void; termsVersion: string; privacyVersion: string }) {
+  const id = useId();
+  const textId = `${id}-text`;
+  return (
+    <div className="legal-consent">
+      <label className="legal-consent-box">
+        <input id={id} type="checkbox" checked={checked} onChange={(event) => onChange(event.target.checked)} aria-labelledby={textId} />
+        <span className="legal-consent-control" aria-hidden="true"><Icon name="check" size={12} /></span>
+      </label>
+      <span id={textId} className="legal-consent-text" onClick={(event) => { if (!(event.target instanceof Element && event.target.closest('a'))) onChange(!checked); }}>
+        I agree to the <a href="/terms" target="_blank" rel="noreferrer">Terms of Use</a> and <a href="/privacy" target="_blank" rel="noreferrer">Privacy Policy</a>.
+        <span className="sr-only"> Terms version {termsVersion}; Privacy version {privacyVersion}.</span>
+      </span>
+    </div>
+  );
+}
+
+export function SignIn({ statusMessage, contextMessage, busy = false, onAuthenticated, onBack, managedAuth, initialMode = "login" }: {
   initialMode?: "login"|"signup";
+  contextMessage?: string;
   statusMessage?: string | null;
   busy?: boolean;
   onAuthenticated: (intent:"login"|"signup") => void;
@@ -60,9 +80,10 @@ export function SignIn({ statusMessage, busy = false, onAuthenticated, onBack, m
           {!emailSent&&<div className="auth-mode-switch" role="group" aria-label="Account action"><button type="button" aria-pressed={authMode==='login'} disabled={busy||managedBusy} onClick={()=>{setAuthMode('login');setManagedNotice('');}}>Log in</button><button type="button" aria-pressed={authMode==='signup'} disabled={busy||managedBusy} onClick={()=>{setAuthMode('signup');setManagedNotice('');}}>Sign up</button></div>}
           {emailSent&&<span className="auth-step-label" aria-label="Verification step">Verify email</span>}
           <h1 id="auth-title">{emailSent?'Check your email':authMode==='signup'?'Create your account':'Welcome back'}</h1>
-          <p>{emailSent?<>If your email is eligible, a code will arrive at <strong>{email}</strong>. Check your spam folder if needed.</>:authMode==='signup'?'Start with 4 free research credits.':'Log in to continue your research. New to Astragents? You can create your profile after verifying your email.'}</p>
+          <p className="auth-intro">{emailSent?<>If your email is eligible, a code will arrive at <strong>{email}</strong>. Check your spam folder if needed.</>:authMode==='signup'?'Start with 4 free research credits.':'Log in to continue your research.'}</p>
           {statusMessage ? <div className="node-setup-operation-message" role="status">{statusMessage}</div> : null}
           {!emailSent ? <>
+            {contextMessage ? <p className="auth-context-message" role="note">{contextMessage}</p> : null}
             {managedAuth?.google && <button type="button" className="auth-provider" disabled={busy||managedBusy} onClick={()=>void runManaged(()=>managedAuth.google!(authMode))}><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M43.6 24.5c0-1.5-.1-2.9-.4-4.3H24v8.2h11a9.4 9.4 0 0 1-4.1 6.1v5.3h6.7c3.9-3.6 6-8.9 6-15.3"/><path fill="#34A853" d="M24 44c5.5 0 10.2-1.8 13.6-5l-6.7-5.2c-1.8 1.2-4.2 1.9-6.9 1.9-5.3 0-9.8-3.6-11.4-8.4H5.7v5.4A20 20 0 0 0 24 44"/><path fill="#FBBC05" d="M12.6 27.3a12 12 0 0 1 0-6.6v-5.4H5.7a20 20 0 0 0 0 17.4z"/><path fill="#EA4335" d="M24 12.3c3 0 5.7 1 7.8 3l5.8-5.8A19.3 19.3 0 0 0 24 4 20 20 0 0 0 5.7 15.3l6.9 5.4c1.6-4.8 6.1-8.4 11.4-8.4"/></svg>{authMode==='signup'?'Sign up with Google':'Log in with Google'}</button>}
             <button type="button" className="auth-provider" disabled={busy||managedBusy} onClick={()=>onAuthenticated(authMode)}>{busy?'Opening sign-in…':authMode==='signup'?'Sign up with ChatGPT':'Log in with ChatGPT'}</button>
             {managedAuth?.email && <><div className="auth-divider"><span>or</span></div><form onSubmit={event=>{event.preventDefault();void runManaged(async()=>{await managedAuth.email!(email.trim(),authMode);setResendAt(Date.now()+60000);setRemaining(60);setEmailSent(true);},'');}}>
@@ -75,7 +96,6 @@ export function SignIn({ statusMessage, busy = false, onAuthenticated, onBack, m
             <p id="otp-hint" className="auth-otp-hint">You can paste the entire code.</p>
           </form><div className="auth-code-actions"><button type="button" disabled={managedBusy} onClick={()=>{managedAuth?.cancelEmail?.();setEmailSent(false);setEmailCode('');setManagedNotice('');}}>Change email</button><button type="button" disabled={managedBusy||remaining>0} onClick={()=>void runManaged(async()=>{await managedAuth.email!(email.trim(),authMode);setResendAt(Date.now()+60000);setRemaining(60);},'If your email is eligible, a new code will arrive.')}>{remaining>0?`Resend in ${remaining}s`:'Resend code'}</button></div></>}
           {managedNotice ? <p className="auth-notice" role="status">{managedNotice}</p> : null}
-          {!emailSent&&<p className="auth-mode-note">{authMode==='signup'?'Already have an account?':'New to Astragents?'} <button type="button" disabled={busy||managedBusy} onClick={()=>{setAuthMode(authMode==='signup'?'login':'signup');setManagedNotice('');}}>{authMode==='signup'?'Log in':'Sign up'}</button></p>}
           </div>
           <div className="auth-switch-panel">
 
@@ -99,6 +119,8 @@ export function CreateProfile({ initialProfile, legalConsent, busy, onCreate, on
   const [name, setName] = useState(initialProfile?.name ?? '');
   const [handle, setHandle] = useState(initialProfile?.handle ?? '');
   const [legalAccepted, setLegalAccepted] = useState(false);
+  const suggestedHandle = initialProfile?.handle ?? '';
+  const showSuggestedHandleHint = SUGGESTED_HANDLE_SUFFIX.test(suggestedHandle) && handle === suggestedHandle;
   const assignedPalette = initialProfile?.palette ?? palettes[1];
   const validHandle = HANDLE_PATTERN.test(handle);
   const canCreate = !busy
@@ -128,22 +150,13 @@ export function CreateProfile({ initialProfile, legalConsent, busy, onCreate, on
             </div>
             <div className="auth-profile-field">
               <UsernameField value={handle} onChange={setHandle} idPrefix="create" showSuccessStatus={false} describedBy="create-username-hint" />
-              <small id="create-username-hint" className="auth-profile-hint">3–24 lowercase letters, numbers, or underscores.</small>
+              <small id="create-username-hint" className="auth-profile-hint">{showSuggestedHandleHint ? 'You can change this — it appears on your public profile. ' : ''}3–24 lowercase letters, numbers, or underscores.</small>
             </div>
           </div>
-          {legalConsent ? (
-            <label className="legal-consent">
-              <input type="checkbox" checked={legalAccepted} onChange={(event) => setLegalAccepted(event.target.checked)} />
-              <span className="legal-consent-control" aria-hidden="true"><Icon name="check" size={12} /></span>
-              <span>
-                I agree to the <strong>Terms of Use</strong> and <strong>Privacy Policy</strong>.
-                <span className="sr-only"> Terms version {legalConsent.termsVersion}; Privacy version {legalConsent.privacyVersion}.</span>
-              </span>
-            </label>
-          ) : null}
+          {legalConsent ? <LegalConsent checked={legalAccepted} onChange={setLegalAccepted} termsVersion={legalConsent.termsVersion} privacyVersion={legalConsent.privacyVersion} /> : null}
           <PrimaryButton type="submit" disabled={!canCreate} icon={<Icon name="arrow" size={19} />}>{busy ? 'Creating…' : 'Create profile'}</PrimaryButton>
           </div>
-          <button className="auth-profile-back" type="button" onClick={onBack}><Icon name="back" size={15} />Back</button>
+          <button className="auth-profile-back" type="button" onClick={onBack}><Icon name="back" size={15} />Use a different account</button>
         </form>
       </main>
     </div>
@@ -164,19 +177,19 @@ export function AccountAccessScreen({ gate, onAccept, onRecover, onSignOut }: {
     ? {
         label: 'ACCOUNT PAUSED',
         title: 'This account is unavailable.',
-        message: 'Account actions and research are paused. Sign out or contact the Astragents operator for account review.',
+        message: 'Account actions and research are paused. Log out, or contact support to have the account reviewed.',
       }
     : gate.kind === 'DELETED'
       ? {
           label: 'ACCOUNT DELETED',
           title: 'This account was deleted.',
-          message: 'Its sign-in is no longer active. You can safely sign out of this browser.',
+          message: 'Its sign-in is no longer active. You can safely log out of this browser.',
         }
       : gate.kind === 'IDENTITY_REVOKED'
         ? {
             label: 'SIGN-IN UNLINKED',
             title: 'This sign-in is no longer linked.',
-            message: 'Enter the recovery code you saved to link this ChatGPT identity to your existing Astragents account.',
+            message: 'Enter the recovery code you saved to link this sign-in to your existing Astragents account.',
           }
         : {
             label: 'ACCOUNT TERMS',
@@ -222,14 +235,7 @@ export function AccountAccessScreen({ gate, onAccept, onRecover, onSignOut }: {
           <p>{details.message}</p>
           {gate.kind === 'LEGAL_ACCEPTANCE_REQUIRED' ? (
             <>
-              <label className="legal-consent">
-                <input type="checkbox" checked={legalAccepted} onChange={(event) => setLegalAccepted(event.target.checked)} />
-                <span className="legal-consent-control" aria-hidden="true"><Icon name="check" size={12} /></span>
-                <span>
-                  I agree to the <strong>Terms of Use</strong> and <strong>Privacy Policy</strong>.
-                  <span className="sr-only"> Terms version {gate.termsVersion}; Privacy version {gate.privacyVersion}.</span>
-                </span>
-              </label>
+              <LegalConsent checked={legalAccepted} onChange={setLegalAccepted} termsVersion={gate.termsVersion} privacyVersion={gate.privacyVersion} />
               <PrimaryButton className="auth-submit" disabled={!legalAccepted || !onAccept || busy} onClick={() => void accept()} icon={<Icon name="check" size={19} />}>
                 {busy ? 'Saving…' : 'Accept and continue'}
               </PrimaryButton>
@@ -249,7 +255,7 @@ export function AccountAccessScreen({ gate, onAccept, onRecover, onSignOut }: {
           {error ? <div className="inline-error" role="alert">{error}</div> : null}
           <button className="auth-back" type="button" onClick={() => {
             void (onSignOut?.() ?? Promise.resolve()).catch((reason: unknown) => setError(errorMessage(reason)));
-          }}><Icon name="back" size={15} />Sign out</button>
+          }}><Icon name="logout" size={15} />Log out</button>
         </section>
       </main>
     </div>

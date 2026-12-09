@@ -15,6 +15,7 @@ async function loadModule(relative){
 }
 const {researchStartStatus,researchLaunchPresentation,ResearchReport,ResearchJobDate,ResearchFundingMethods,ResearchHistory,WebResearchWorkspace,nextResearchStart,readPendingResearchStart,savePendingResearchStart,researchCancellationNotice,researchTerminalNotice}=await loadModule('../../web-frontend/src/WebResearchWorkspace.tsx');
 const {CloudFrontendApi}=await loadModule('../frontend/cloud-adapter.ts');
+const localTime=date=>new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short'}).format(new Date(date));
 const id='1c18aed0-9548-4fae-97fb-2e547fa34855';
 const job={id,phase:'QUEUED',modelCalls:0,funding:'PLATFORM',stage:'ACQUIRING_CANDIDATE',creditState:'NOT_CHARGED',checksCompleted:0};
 const state={balance:4,jobs:[job],byokAvailable:true,byokConfigured:true,platformReady:false,personalReady:true,temporaryModel:true,platformUnavailableReason:'TEMPORARY_LIMIT'};
@@ -100,7 +101,7 @@ test('partial draft separates model inference from evidence and explicit missing
 test('job date shows only a validated supplied creation timestamp and never invents one',()=>{
  const createdAt='2026-12-04T01:35:20.000Z';
  const html=renderToStaticMarkup(React.createElement(ResearchJobDate,{job:{...job,createdAt}}));
- assert.match(html,/dateTime="2026-12-04T01:35:20.000Z"/i);assert.match(html,/Created 2026-12-04 01:35:20 UTC/);
+ assert.match(html,/dateTime="2026-12-04T01:35:20.000Z"/i);assert.ok(html.includes('Created '+localTime(createdAt)),'job date uses the reader\'s local time zone');
  assert.equal(renderToStaticMarkup(React.createElement(ResearchJobDate,{job})), '');
  assert.equal(renderToStaticMarkup(React.createElement(ResearchJobDate,{job:{...job,createdAt:'not a date'}})), '');
 });
@@ -139,7 +140,7 @@ test('research funding choices stay visible without a connected key and link onl
 test('history keeps server chronology, actual credit outcome and only terminal report actions',()=>{
  const jobs=[{...job,id:'recent',objectLabel:'ZTF26recent',phase:'PARTIAL',createdAt:'2026-12-04T08:00:00.000Z',creditState:'CHARGED',modelCalls:5},{...job,id:'older',phase:'FAILED',createdAt:'2026-12-03T08:00:00.000Z',creditState:'REFUNDED'}];
  const html=renderToStaticMarkup(React.createElement(ResearchHistory,{jobs,loaded:true,refreshError:'',detailLoading:null,onOpenReport:()=>{}}));
- assert.match(html,/Past investigations/);assert.match(html,/<details class="web-unfinished-history"><summary>Unfinished investigations/);assert.ok(html.indexOf('ZTF26recent')<html.indexOf('Credit returned'));assert.match(html,/Partial result/);assert.match(html,/1 credit charged/);assert.match(html,/Credit returned/);assert.equal((html.match(/View report/g)??[]).length,1);assert.match(html,/Created 2026-12-04 08:00:00 UTC/);
+ assert.match(html,/Past investigations/);assert.match(html,/<details class="web-unfinished-history"><summary>Unfinished investigations/);assert.ok(html.indexOf('ZTF26recent')<html.indexOf('Credit returned'));assert.match(html,/Partial result/);assert.match(html,/1 credit charged/);assert.match(html,/Credit returned/);assert.equal((html.match(/View report/g)??[]).length,1);assert.ok(html.includes('Created '+localTime('2026-12-04T08:00:00.000Z')));
 });
 test('the launch workspace has no general refund policy; history records actual refund status once',()=>{
  const initial=renderToStaticMarkup(React.createElement(WebResearchWorkspace,{port:{}}));
@@ -158,4 +159,20 @@ test('stale funding never suggests a fresh start, while an uncertain idempotent 
  assert.equal(awaiting.disabled,true);assert.match(awaiting.note,/Waiting for updated/);
  const retry=researchLaunchPresentation(ready,'PLATFORM','offline',false,false,{key:id,funding:'PLATFORM'});
  assert.equal(retry.disabled,false);assert.match(retry.note,/Retry the same request/);
+});
+
+test('report opens as a focused view with raw provenance collapsed and plain-language copy',()=>{
+ const html=renderToStaticMarkup(React.createElement(ResearchReport,{detail,onClose:()=>{}}));
+ assert.match(html,/Back to research/);assert.match(html,/<details class="web-evidence-provenance"><summary>Provenance<\/summary>/);
+ assert.ok(html.indexOf('a'.repeat(64))>html.indexOf('<summary>Provenance'),'hashes stay inside Provenance');
+ assert.match(html,/Assessment started/);assert.match(html,/model calls used/);assert.doesNotMatch(html,/Decision started|model calls reserved|independent review|Independent verification/);
+});
+test('the active job shows a stage stepper and unavailable funding cannot be selected',async()=>{
+ const {ResearchStageStepper}=await loadModule('../../web-frontend/src/WebResearchWorkspace.tsx');
+ const stepper=renderToStaticMarkup(React.createElement(ResearchStageStepper,{job:{...job,stage:'CHECKING_EVIDENCE',phase:'RUNNING'}}));
+ assert.match(stepper,/<li class="is-current" aria-current="step">.*Checking evidence/);assert.equal((stepper.match(/is-done/g)??[]).length,3);
+ const unavailable=renderToStaticMarkup(React.createElement(ResearchFundingMethods,{data:{...state,jobs:[]},funding:'BYOK',locked:false,onChange:()=>{},onOpenFundingSettings:()=>{}}));
+ assert.equal((unavailable.match(/disabled=""/g)??[]).length,1);assert.match(unavailable,/busy or at its limit/);
+ const empty=renderToStaticMarkup(React.createElement(ResearchFundingMethods,{data:{...state,jobs:[],platformReady:true,balance:0},funding:'PLATFORM',locked:false,onChange:()=>{},onOpenFundingSettings:()=>{}}));
+ assert.match(empty,/Connect an API key/);
 });

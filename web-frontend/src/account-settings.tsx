@@ -7,7 +7,7 @@ import type { WebResearchPort } from './WebResearchWorkspace';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 
-type SettingsIcon = 'clock' | 'user' | 'link' | 'close';
+type SettingsIcon = 'clock' | 'user' | 'link' | 'close' | 'lock' | 'coin' | 'trash';
 
 type SettingsNavItem = { id: string; label: string; icon: SettingsIcon; onClick?: () => void; href?: string };
 
@@ -72,15 +72,15 @@ export function AccountSettingsModal({ actions, handle, profile, researchPort, i
   return (
     <Modal onClose={onClose} title="Settings" className="cloud-account-modal account-settings-modal" insetScroll={false}>
       <div className="settings-layout">
-        <SettingsSidebar section={section} onSelect={(id) => setSection(id as AccountSettingsSection)} onClose={onClose} items={[{ id: 'home', label: 'Overview', icon: 'user' }, { id: 'access', label: 'Access & security', icon: 'link' }, ...(researchPort?[{id:'funding',label:'Research funding',icon:'link' as const}]:[]), { id: 'danger', label: 'Delete account', icon: 'close' }]} />
+        <SettingsSidebar section={section} onSelect={(id) => setSection(id as AccountSettingsSection)} onClose={onClose} items={[{ id: 'home', label: 'Overview', icon: 'user' }, { id: 'access', label: 'Access & security', icon: 'lock' }, ...(researchPort?[{id:'funding',label:'Research funding',icon:'coin' as const}]:[]), { id: 'danger', label: 'Delete account', icon: 'trash' }]} />
         <section className="settings-panel">
           <SettingsHeader title={section === 'home' ? 'Account settings' : section === 'access' ? 'Access & security' : section==='funding'?'Research funding':'Delete account'} onBack={section === 'home' ? undefined : () => setSection('home')} onClose={onClose} />
           <div className="settings-scroll-region">
         {error ? <div className="inline-error" role="alert">{error}</div> : null}
-        {section === 'home' ? <div className="settings-home"><div className="settings-account-summary">{profile&&<OrbitalAvatar palette={profile.palette} size={48}/>}<div><strong>{profile?.name??handle}</strong><span>@{handle}</span></div></div><div className="settings-group-label">Account</div><div className="settings-row-list"><SettingsRow icon="user" title="Access & security" summary="Recovery code and browser session" onClick={() => setSection('access')} /></div>{researchPort&&<><div className="settings-group-label">Research</div><div className="settings-row-list"><SettingsRow icon="link" title="Research funding" summary="Credits and personal OpenAI API key" onClick={()=>setSection('funding')}/></div></>}<div className="settings-group-label">Session</div><button type="button" className="settings-logout-row" disabled={busy} onClick={()=>void run(()=>actions.logout())}>{busy?'Please wait…':'Log out'}<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3m9-9h7v18h-7"/></svg></button><div className="settings-group-label">Account management</div><div className="settings-row-list"><SettingsRow icon="close" title="Delete account" summary="Permanently close your account" danger onClick={() => setSection('danger')} /></div></div> : null}
+        {section === 'home' ? <div className="settings-home"><div className="settings-account-summary">{profile&&<OrbitalAvatar palette={profile.palette} size={48}/>}<div><strong>{profile?.name??handle}</strong><span>@{handle}</span></div></div><div className="settings-group-label">Account</div><div className="settings-row-list"><SettingsRow icon="lock" title="Access & security" summary="Recovery code" onClick={() => setSection('access')} /></div>{researchPort&&<><div className="settings-group-label">Research</div><div className="settings-row-list"><SettingsRow icon="coin" title="Research funding" summary="Credits and personal OpenAI API key" onClick={()=>setSection('funding')}/></div></>}<div className="settings-group-label">Session</div><button type="button" className="settings-logout-row" disabled={busy} onClick={()=>void run(()=>actions.logout())}>{busy?'Please wait…':'Log out'}<Icon name="logout" size={18} /></button><div className="settings-group-label">Account management</div><div className="settings-row-list"><SettingsRow icon="trash" title="Delete account" summary="Permanently close your account" danger onClick={() => setSection('danger')} /></div></div> : null}
         {section==='funding'&&researchPort&&<ResearchFundingSettings port={researchPort} {...(onFundingChange?{onChange:onFundingChange}:{})}/>}
-        {section === 'access' ? <section className="settings-detail" aria-label="Account access"><p className="settings-intro settings-detail-lead">Keep a recovery option and manage this browser session.</p><section className="settings-detail-card"><div className="settings-section-heading"><div><h3>Recovery code</h3><p>Replace it if the current code is lost or exposed.</p></div>{rotationConfirmationOpen ? null : <button type="button" className="text-button" disabled={busy} onClick={() => setRotationConfirmationOpen(true)}>Replace recovery code</button>}</div>{rotationConfirmationOpen ? <div className="cloud-account-confirm" role="group" aria-labelledby="rotate-recovery-title"><strong id="rotate-recovery-title">Replace your recovery code?</strong><p>Your current code will stop working immediately. Make sure you are ready to save the new one.</p><div><button type="button" className="text-button" disabled={busy} onClick={() => setRotationConfirmationOpen(false)}>Keep current code</button><PrimaryButton disabled={busy} onClick={() => void run(async () => { const code = await actions.rotateRecoveryCode(); setRotationConfirmationOpen(false); onRecoveryCode(code); })}>Replace code</PrimaryButton></div></div> : null}</section><section className="settings-detail-card"><div className="settings-section-heading"><div><h3>Signed in on this browser</h3><p>Sign out of this browser.</p></div><button type="button" className="text-button" disabled={busy} onClick={() => void run(() => actions.logout())}>Sign out</button></div></section></section> : null}
-        {section === 'danger' ? <section className="settings-detail settings-danger-detail" aria-labelledby="danger-title"><div className="settings-detail-intro"><h3 id="danger-title">Delete account</h3><p>This ends access to your Astragents account.</p></div><div className="settings-danger-panel"><p id="danger-confirmation-help">Type <b>{handle}</b> to confirm. Your evidence is retained according to the alpha privacy notice.</p><label className="settings-danger-confirmation"><span>Username confirmation</span><input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} aria-describedby="danger-confirmation-help" autoComplete="off" spellCheck={false} /></label><button type="button" disabled={busy || confirmation !== handle} onClick={() => void run(async () => { await actions.deleteAccount(confirmation); await actions.logout(); })}>Delete account</button></div></section> : null}
+        {section === 'access' ? <section className="settings-detail" aria-label="Account access"><p className="settings-intro settings-detail-lead">Keep a recovery option in case you lose access to your sign-in method.</p><section className="settings-detail-card"><div className="settings-section-heading"><div><h3>Recovery code</h3><p>Replace it if the current code is lost or exposed.</p></div>{rotationConfirmationOpen ? null : <button type="button" className="text-button" disabled={busy} onClick={() => setRotationConfirmationOpen(true)}>Replace recovery code</button>}</div>{rotationConfirmationOpen ? <div className="cloud-account-confirm" role="group" aria-labelledby="rotate-recovery-title"><strong id="rotate-recovery-title">Replace your recovery code?</strong><p>Your current code will stop working immediately. Make sure you are ready to save the new one.</p><div><button type="button" className="text-button" disabled={busy} onClick={() => setRotationConfirmationOpen(false)}>Keep current code</button><PrimaryButton disabled={busy} onClick={() => void run(async () => { const code = await actions.rotateRecoveryCode(); setRotationConfirmationOpen(false); onRecoveryCode(code); })}>Replace code</PrimaryButton></div></div> : null}</section></section> : null}
+        {section === 'danger' ? <section className="settings-detail settings-danger-detail" aria-labelledby="danger-title"><div className="settings-detail-intro"><h3 id="danger-title">Delete account</h3><p>Your profile and username are removed, your sign-in methods and recovery code stop working, and you are logged out. Your published results are hidden from the feed and your profile. Scientific evidence is kept for reproducibility, as described in the <a href="/privacy" target="_blank" rel="noreferrer">privacy notice</a>. This cannot be undone.</p></div><div className="settings-danger-panel"><p id="danger-confirmation-help">Type <b>{handle}</b> to confirm.</p><label className="settings-danger-confirmation"><span>Username confirmation</span><input value={confirmation} onChange={(event) => setConfirmation(event.target.value)} aria-describedby="danger-confirmation-help" autoComplete="off" spellCheck={false} /></label><button type="button" disabled={busy || confirmation !== handle} onClick={() => void run(async () => { await actions.deleteAccount(confirmation); await actions.logout(); })}>Delete account</button></div></section> : null}
           </div>
         </section>
       </div>
@@ -93,7 +93,9 @@ export function EditProfileModal({ profile, onClose, onSave }: { profile: Profil
   const [handle, setHandle] = useState(profile.handle);
   const [selectedPalette, setSelectedPalette] = useState(profile.palette);
   const validHandle = HANDLE_PATTERN.test(handle);
-  const canSave = name.trim().length >= 2 && validHandle;
+  const handleChanged = handle !== profile.handle;
+  const changed = name.trim() !== profile.name || handleChanged || selectedPalette.join('-') !== profile.palette.join('-');
+  const canSave = changed && name.trim().length >= 2 && validHandle;
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (canSave) onSave({ name: name.trim(), handle, palette: selectedPalette });
@@ -103,10 +105,16 @@ export function EditProfileModal({ profile, onClose, onSave }: { profile: Profil
       <form onSubmit={submit} onKeyDown={(event) => { if (event.key === 'Enter' && event.target instanceof HTMLInputElement) { event.preventDefault(); event.currentTarget.requestSubmit(); } }}>
         <h2>Edit profile</h2>
         <div className="edit-avatar-preview"><OrbitalAvatar palette={selectedPalette} size={112} /></div>
-        <label className="line-field"><span>Name</span><input value={name} onChange={(event) => setName(event.target.value.slice(0, 32))} /></label>
-        <UsernameField value={handle} onChange={setHandle} idPrefix="edit" />
+        <div className="edit-profile-fields">
+          <label className="line-field"><span>Display name</span><input value={name} onChange={(event) => setName(event.target.value.slice(0, 32))} autoComplete="name" /></label>
+          <UsernameField value={handle} onChange={setHandle} idPrefix="edit" {...(handleChanged ? { describedBy: 'edit-username-warning' } : {})} />
+          {handleChanged ? <small id="edit-username-warning" className="edit-username-warning" role="note">Changing your username changes your profile link. Old links will stop working.</small> : null}
+        </div>
         <div className="avatar-picker"><span>Color</span><div className="palette-row">{palettes.map((palette, index) => <button key={palette.join('-')} type="button" className={`palette-choice ${palette.join('-') === selectedPalette.join('-') ? 'selected' : ''}`} onClick={() => setSelectedPalette(palette)} aria-label={`Select color ${index + 1}`} aria-pressed={palette.join('-') === selectedPalette.join('-')}><OrbitalAvatar palette={palette} size={30}/></button>)}</div></div>
-        <PrimaryButton type="submit" disabled={!canSave}>Save profile</PrimaryButton>
+        <div className="edit-profile-actions">
+          <button type="button" className="secondary-button" onClick={onClose}>Cancel</button>
+          <PrimaryButton type="submit" disabled={!canSave}>Save profile</PrimaryButton>
+        </div>
       </form>
     </Modal>
   );
@@ -125,10 +133,10 @@ export function RecoveryCodeModal({ recoveryCode, onClose }: { recoveryCode: str
   return (
     <Modal onClose={onClose} title="Save recovery code" className="recovery-code-modal" dismissible={false}>
       <h2>Save your recovery code</h2>
-      <p>We cannot restore access without this code, and it will not be shown again. Save it in your password manager or another safe place.</p>
+      <p>You'll need it only if you lose access to your sign-in method. We cannot restore access without this code, and it will not be shown again. Save it in your password manager or another safe place.</p>
       <code>{recoveryCode}</code>
       <PrimaryButton onClick={() => void copy()} icon={<Icon name={copied ? 'check' : 'copy'} size={17} />}>{copied ? 'Copied' : 'Copy recovery code'}</PrimaryButton>
-      <button className="recovery-code-confirm" type="button" onClick={onClose}><span>I’ve saved the code</span><Icon name="arrow" size={17} /></button>
+      <button className="recovery-code-confirm secondary-button" type="button" onClick={onClose}><span>I’ve saved the code</span><Icon name="check" size={17} /></button>
     </Modal>
   );
 }
