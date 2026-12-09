@@ -146,6 +146,7 @@ export class CloudAccountClient {
         name: user.displayName,
         handle: user.username,
         palette: [...user.palette],
+        avatarSeed: user.id,
       },
     };
   }
@@ -161,6 +162,7 @@ export function cloudSnapshot(user: CloudPublicUser | null): BrowserProfileSnaps
       name: user.displayName,
       handle: user.username,
       palette: [...user.palette],
+      avatarSeed: user.id,
     } : null,
   };
 }

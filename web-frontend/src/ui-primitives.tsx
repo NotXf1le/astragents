@@ -1,5 +1,6 @@
 import type { FeedPost, Result, ResultStatus, SavedResultKey } from './app-contracts';
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useMemo, useRef } from 'react';
+import { avatarDataUri } from 'agent-avatars';
 import type { CSSProperties, ReactNode } from 'react';
 
 export const ERROR_TOAST_TIMEOUT_MS = 60_000;
@@ -67,19 +68,27 @@ export function BrandMark() {
   return <img className="brand-logo" src={contractUI() ? '/assets/astragents-orbit.webp' : '/assets/astragents-logo-horizontal.svg'} alt="" aria-hidden="true" />;
 }
 
-export function OrbitalAvatar({ palette, size = 152, active = false }: { palette: string[]; size?: number; active?: boolean }) {
-  const colors = Array.from({length:3},(_,i)=>/^#[0-9a-f]{6}$/i.test(palette?.[i]??'')?palette[i]:palettes[1][i]);
-  const style = { '--avatar-size': `${size}px`, '--a': colors[0], '--b': colors[1], '--c': colors[2] } as CSSProperties;
+const avatarPaletteIds = ['sand', 'coral', 'aqua', 'violet', 'rose', 'mint'];
+const avatarSwatchColors: Record<string, string> = { sand: '#f7e59c', coral: '#fabaa8', aqua: '#9dedf1', violet: '#d4b3f4', rose: '#f7bac4', mint: '#b1f1da' };
+/** Background colour of the light agent-avatars palette for a stored profile palette. */
+export function avatarSwatchColor(palette: readonly string[] | undefined): string {
+  return avatarSwatchColors[avatarPaletteFor(palette)] ?? avatarSwatchColors.coral!;
+}
+export function avatarPaletteFor(palette: readonly string[] | undefined): string {
+  const key = (palette ?? []).join('-').toLowerCase();
+  const index = palettes.findIndex((choice) => choice.join('-').toLowerCase() === key);
+  return index >= 0 ? avatarPaletteIds[index]! : 'auto';
+}
+export function avatarSource(seed: string, palette: readonly string[] | undefined, size: number): string {
+  try { return avatarDataUri(seed || 'astragents', { namespace: 'astragents/profiles', theme: 'light', size: Math.max(16, Math.min(512, Math.round(size * 2))), palette: avatarPaletteFor(palette) }); }
+  catch { return avatarDataUri(seed || 'astragents', { namespace: 'astragents/profiles', theme: 'light', size: Math.max(16, Math.min(512, Math.round(size * 2))) }); }
+}
+export function OrbitalAvatar({ palette, seed, size = 152, active = false }: { palette: string[]; seed?: string; size?: number; active?: boolean }) {
+  const style = { '--avatar-size': `${size}px` } as CSSProperties;
+  const src = useMemo(() => avatarSource(seed ?? palette.join('-'), palette, size), [seed, palette, size]);
   return (
-    <div aria-hidden="true" className={`avatar-shell ${active ? 'is-active' : ''}`} style={style}>
-      <div className="orbital-avatar">
-        <span className="avatar-glow" />
-        <svg className="avatar-art" viewBox="0 0 100 100" fill="none" aria-hidden="true" focusable="false">
-          <ellipse cx="50" cy="50" rx="36" ry="26" transform="rotate(-28 50 50)" stroke="white" strokeOpacity=".82" strokeWidth="1.8"/>
-          <ellipse cx="50" cy="50" rx="22" ry="15" transform="rotate(48 50 50)" stroke="white" strokeOpacity=".48" strokeWidth="1.5"/>
-          <circle cx="31" cy="72" r="11" fill="white" fillOpacity=".86"/>
-        </svg>
-      </div>
+    <div aria-hidden="true" className={`avatar-shell agent-avatar ${active ? 'is-active' : ''}`} style={style}>
+      <img className="agent-avatar-image" src={src} alt="" width={size} height={size} decoding="async" draggable={false} />
     </div>
   );
 }

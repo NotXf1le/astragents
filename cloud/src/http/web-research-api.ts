@@ -9,7 +9,7 @@ import {
   bestEffortWebResearchSignal,
   enqueueWebCandidateSignal,
 } from "../services/web-research-qstash-publisher.js";
-import {listWebPublications,findWebPublication,publicWebPublication,webPublicationImage,type PublicationRow} from "../services/web-publications.js";
+import {listWebPublications,findWebPublication,publicWebPublication,webPublicationImage,packetPlaneImage,type PublicationRow} from "../services/web-publications.js";
 import { WebResearchRepository } from "../db/web-research-repository.js";
 // @ts-ignore Portable Worker module, as in ScientificRunnerService.
 import { WebResearchAdmission } from "../../runner-js/web-research-admission.mjs";
@@ -28,9 +28,12 @@ interface BrowserGuards {
 }
 type Projection = {id:string;phase:string;model_calls:number;funding:string};
 const project = (row:Projection) => ({id:row.id,phase:row.phase,modelCalls:row.model_calls,funding:row.funding});
-type HistoryProjection=Projection&{created_at:number;object_label:string|null;stage:string;checks_completed:number;max_model_calls:number|null;credit_state:string};
+type HistoryProjection=Projection&{created_at:number;object_label:string|null;stage:string;checks_completed:number;max_model_calls:number|null;credit_state:string;outcome?:string|null};
+const OUTCOMES=new Set(['LIKELY_ARTIFACT','KNOWN_OBJECT','WATCH','FOLLOW_UP_CANDIDATE','INSUFFICIENT_EVIDENCE','BUDGET_EXHAUSTED','MODEL_BUDGET_EXHAUSTED']);
+const LIVE_FACTS=new Set(['TERMINAL_ARTIFACT','EXPLANATORY_ASSOCIATION','POSITIVE_SIGNAL','TRIGGER_TRIPLET_PRESENT','MOTION_STATIONARY_RELIABLE','SSO_NO_ELIGIBLE_MATCH']);
+const CHECK_STATUSES=new Set(['COMPLETE','UNAVAILABLE','INVALID','OUTSIDE_COVERAGE','INDETERMINATE']);
 const activePhase=(phase:string)=>phase==="QUEUED"||phase==="RUNNING";
-const historyProject=(row:HistoryProjection)=>({...project(row),createdAt:new Date(row.created_at*1000).toISOString(),objectLabel:row.object_label,stage:row.stage,checksCompleted:row.checks_completed,maxModelCalls:row.max_model_calls,creditState:row.credit_state});
+const historyProject=(row:HistoryProjection)=>({...project(row),createdAt:new Date(row.created_at*1000).toISOString(),objectLabel:row.object_label,stage:row.stage,checksCompleted:row.checks_completed,maxModelCalls:row.max_model_calls,creditState:row.credit_state,...(row.outcome&&OUTCOMES.has(row.outcome)?{outcome:row.outcome}:{})});
 const validKey=(value:unknown):value is string=>typeof value==="string"&&/^[A-Za-z0-9_-]{16,96}$/u.test(value);
 const jobId=(value:string)=>/^[a-f0-9-]{36}$/u.test(value);
 function backgroundReady(context:RequestContext,funding?:'PLATFORM'|'BYOK'):boolean{
@@ -120,6 +123,7 @@ export function registerWebResearchRoutes(router:Router, guards:BrowserGuards):v
     CASE WHEN j.phase='QUEUED' THEN 'QUEUED' WHEN j.phase<>'RUNNING' THEN 'FINISHED'
       WHEN json_extract(j.snapshot,'$.state.phase')='WAITING_TOOL' THEN 'CHECKING_EVIDENCE' ELSE 'ASSESSING_EVIDENCE' END AS stage,
     COALESCE(json_array_length(j.snapshot,'$.state.evidence'),0) AS checks_completed,
+    CASE WHEN j.phase='COMPLETE' THEN json_extract(j.snapshot,'$.state.report.action') WHEN j.phase='PARTIAL' THEN json_extract(j.snapshot,'$.state.report.reason') END AS outcome,
     CASE WHEN a.funding='BYOK' THEN 'BYOK' WHEN EXISTS(SELECT 1 FROM web_research_credits c WHERE c.job_id=j.id AND c.kind='REFUND') THEN 'REFUNDED' ELSE 'CHARGED' END AS credit_state
     FROM web_research_jobs j JOIN web_research_admissions a ON a.id=j.id JOIN object_rounds r ON r.id=a.round_id
     WHERE j.user_id=? ORDER BY (j.phase IN ('QUEUED','RUNNING')) DESC,j.created_at DESC,j.id LIMIT 50`).bind(p.user.id).all<HistoryProjection>();
@@ -241,7 +245,12 @@ export function registerWebResearchRoutes(router:Router, guards:BrowserGuards):v
     FROM web_research_jobs j JOIN web_research_admissions a ON a.id=j.id JOIN object_rounds r ON r.id=a.round_id
     WHERE j.id=? AND j.user_id=?`).bind(id,p.user.id).first<Projection&{snapshot:string;packet_id:string;packet_hash:string;object_label:string}>();
   if(!row)throw new ApiError(404,"RESEARCH_NOT_FOUND","Research not found");
-  if(row.phase!=="COMPLETE"&&row.phase!=="PARTIAL")return jsonResponse({job:project(row),report:null,evidence:[]});
+  if(row.phase!=="COMPLETE"&&row.phase!=="PARTIAL"){
+   // Live progress for the owner: typed check dispositions and allowlisted fact codes only.
+   let live:unknown[]=[];
+   try{const evidence=JSON.parse(row.snapshot)?.state?.evidence;if(Array.isArray(evidence))live=evidence.slice(0,32).filter((e:any)=>e&&typeof e.test?.tool==="string"&&typeof e.test?.purpose==="string"&&CHECK_STATUSES.has(e.status)).map((e:any)=>({tool:String(e.test.tool).slice(0,50),purpose:String(e.test.purpose).slice(0,50),status:e.status,evidenceId:null,facts:Array.isArray(e.verifiedFacts)?e.verifiedFacts.filter((f:unknown)=>typeof f==="string"&&LIVE_FACTS.has(f)):[]}));}catch{live=[];}
+   return jsonResponse({job:project(row),objectLabel:row.object_label,report:null,evidence:[],checks:live});
+  }
   const state=await restore(JSON.parse(row.snapshot));
   if(state.id!==id||state.objectId!==row.packet_id||state.packetHash!==row.packet_hash||state.phase!==row.phase||!state.report)throw new ApiError(503,"RESEARCH_REPORT_INVALID","Research report could not be verified");
   const evidence:Array<{id:string;sha256:string;availableAt:string;data:unknown}>=[];
@@ -278,6 +287,16 @@ export function registerWebResearchRoutes(router:Router, guards:BrowserGuards):v
 
   return jsonResponse({job:project(row),objectLabel:row.object_label,report,evidence,checks,cutoff:state.cutoff,publication,publicationReason});
  });
+ router.get("/api/v1/me/web-research/:jobId/images/:plane",async context=>{
+  await requireWebResearchStaging(context);const p=await guards.principal(context);
+  const id=context.params.jobId??"",plane=context.params.plane??"";
+  if(!jobId(id)||!["science","template","difference"].includes(plane))throw new ApiError(404,"RESEARCH_IMAGE_NOT_FOUND","Research image is unavailable");
+  const row=await context.env.DB.prepare(`SELECT a.packet_hash,receipt.trigger_candid FROM web_research_jobs j JOIN web_research_admissions a ON a.id=j.id AND a.user_id=j.user_id
+    JOIN object_rounds r ON r.id=a.round_id JOIN source_receipts receipt ON receipt.id=r.source_receipt_id WHERE j.id=? AND j.user_id=?`).bind(id,p.user.id).first<{packet_hash:string;trigger_candid:string}>();
+  const bytes=row?await packetPlaneImage(context.env,row.packet_hash,row.trigger_candid,plane):null;
+  if(!bytes)throw new ApiError(404,"RESEARCH_IMAGE_NOT_FOUND","Research image is unavailable");
+  return new Response(bytes as BodyInit,{headers:{"content-type":"image/png","cache-control":"private, max-age=3600","x-content-type-options":"nosniff"}});
+ });
  router.post("/api/v1/me/web-research/:jobId/publish",async context=>{
   await requireWebResearchStaging(context);await guards.mutation(context);const p=await guards.principal(context);
   await guards.legal(context,p.user.id);await guards.rateLimit(context,p.user.id);
@@ -285,7 +304,7 @@ export function registerWebResearchRoutes(router:Router, guards:BrowserGuards):v
   if(!jobId(id))throw new ApiError(404,"RESEARCH_NOT_FOUND","Research not found");
   const body=await readJsonBody<unknown>(context.request,128);
   if(!body||typeof body!=="object"||Array.isArray(body)||Object.keys(body).length!==1||(body as Record<string,unknown>).publication!=="PUBLIC")throw new ApiError(400,"PUBLICATION_CONSENT_REQUIRED","Confirm publication to Feed");
-  const row=await context.env.DB.prepare(`SELECT j.id,j.phase,j.snapshot,j.updated_at,a.packet_id,a.packet_hash,a.request_key,r.source_object_id,u.username,p.palette_json
+  const row=await context.env.DB.prepare(`SELECT j.id,j.phase,j.snapshot,j.updated_at,a.packet_id,a.packet_hash,a.request_key,r.source_object_id,u.id AS user_id,u.username,p.palette_json
    FROM web_research_jobs j JOIN web_research_admissions a ON a.id=j.id JOIN users u ON u.id=a.user_id AND u.status='ACTIVE'
    JOIN user_profiles p ON p.user_id=u.id JOIN object_rounds r ON r.id=a.round_id
    WHERE j.id=? AND j.user_id=? AND a.user_id=? AND j.phase='COMPLETE'`).bind(id,p.user.id,p.user.id).first<PublicationRow&{request_key:string}>();
