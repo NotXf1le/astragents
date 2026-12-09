@@ -279,3 +279,38 @@
 .web-research-workspace .web-raw-label{margin:14px 0 6px;font-size:12px;font-weight:600;color:var(--research-muted)}
 .web-research-workspace .web-evidence-provenance pre{max-height:220px;margin:0;border:1px solid var(--research-border);border-radius:8px;font-size:11.5px}
 .web-research-workspace .web-report-result{border-color:var(--research-border)}
+
+/* Simplified research: stages shown as one segmented bar, labels only for screen readers. */
+.web-research-workspace .web-research-stepper{gap:4px;margin:10px 0 12px}
+.web-research-workspace .web-research-stepper li{font-size:0;gap:0}
+.web-research-workspace .web-research-stepper li::before{height:3px}
+.web-research-workspace .web-current-stage{margin:0 0 4px}
+.web-research-workspace .web-current-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;margin-top:12px}
+.web-research-workspace .web-current-foot .web-current-note{margin:0}
+.web-research-workspace .web-cancel-action{min-height:32px;padding:0;color:var(--research-muted)}
+.web-research-workspace .web-cancel-action:hover:not(:disabled){color:#ef999b}
+.web-research-workspace .web-funding-compact .web-research-text-action{min-height:32px;padding:0;border:0;background:transparent;color:var(--research-accent)}
+.web-research-workspace .web-funding-compact .web-research-text-action:hover:not(:disabled){background:transparent;text-decoration:underline}
+.web-research-workspace .web-research-note:empty{display:none}
+
+/* Report: verdict lives in the heading chip; reasoning first, caveats side by side. */
+.web-research-workspace .web-report-aside{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px 28px;margin-top:18px}
+.web-research-workspace .web-report-aside h4{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--research-muted)}
+.web-research-workspace .web-report-aside p{margin:0;font-size:14px;line-height:1.55}
+.web-research-workspace .web-report-revisit{margin:16px 0 0;font-size:13px;color:var(--research-muted)}
+.web-research-workspace .web-report-checks ul.object-check-chips{border-top:0;margin:0 0 8px}
+.web-research-workspace .web-report-checks li.object-check-chip{display:inline-flex;grid-template-columns:none;padding:4px 10px;border:1px solid #353b45;border-radius:999px;font-size:12px}
+.web-research-workspace .web-report-checks li.object-check-chip.check-complete{border-color:rgba(138,199,176,.4)}
+.web-research-workspace .web-report-checks .web-report-note{margin:0;font-size:13px;color:var(--research-muted)}
+
+/* Larger history images: the difference cutout with the target circled. */
+.web-research-workspace .web-history-row.has-thumb{grid-template-columns:112px minmax(0,1fr) auto;gap:18px;padding:14px 0}
+.web-research-workspace .web-history-thumb-slot{position:relative;width:112px;height:112px;border-radius:8px;overflow:hidden}
+.web-research-workspace .web-history-thumb{width:112px;height:112px;border-radius:8px}
+.web-research-workspace .web-history-thumb-slot .object-reticle{width:30%}
+.web-research-workspace .web-history-title strong{font-size:17px}
+@media(max-width:620px){
+.web-research-workspace .web-history-row.has-thumb{grid-template-columns:80px minmax(0,1fr);gap:14px}
+.web-research-workspace .web-history-thumb-slot,.web-research-workspace .web-history-thumb{width:80px;height:80px}
+.web-research-workspace .web-history-row.has-thumb .web-history-action{grid-column:2}
+}
