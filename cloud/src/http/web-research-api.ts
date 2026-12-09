@@ -14,7 +14,7 @@ import { WebResearchRepository } from "../db/web-research-repository.js";
 // @ts-ignore Portable Worker module, as in ScientificRunnerService.
 import { WebResearchAdmission } from "../../runner-js/web-research-admission.mjs";
 // @ts-ignore Runtime-neutral scientific checkpoint.
-import { restore } from "../../runner-js/web-scientific-controller.mjs";
+import { restore,researchRejectionCounts } from "../../runner-js/web-scientific-controller.mjs";
 // @ts-ignore Runtime-neutral scientific hash helpers.
 import { sha256Hex, stableJson } from "../../runner-js/json.mjs";
 // @ts-ignore Runtime-neutral encrypted credential vault.
@@ -274,7 +274,7 @@ export function registerWebResearchRoutes(router:Router, guards:BrowserGuards):v
   const publicationSchema=await context.env.DB.prepare("SELECT 1 AS ready FROM sqlite_master WHERE type='table' AND name='web_research_publication_intents'").first();
   const intent=publicationSchema?await context.env.DB.prepare("SELECT 1 AS ready FROM web_research_publication_intents i JOIN web_research_admissions a ON a.user_id=i.user_id AND a.request_key=i.request_key WHERE a.id=? AND a.user_id=?").bind(id,p.user.id).first():null;
   const publicationReason=publication==="PUBLIC"?null:row.phase==="PARTIAL"?"INCOMPLETE":intent?"VERIFICATION_FAILED":"NO_CONSENT";
-  if(publicationReason)console.info("Research publication withheld",{reason:publicationReason,phase:row.phase,verifiedChecks:evidence.length});
+  if(publicationReason)console.info("Research publication withheld",{reason:publicationReason,phase:row.phase,verifiedChecks:evidence.length,modelCalls:row.model_calls,rejectionCounts:researchRejectionCounts(state)});
 
   return jsonResponse({job:project(row),objectLabel:row.object_label,report,evidence,checks,cutoff:state.cutoff,publication,publicationReason});
  });

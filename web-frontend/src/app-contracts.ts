@@ -239,6 +239,7 @@ export interface CommunityContent {
 export interface PublicProfileSnapshot {
   identity: ProfileIdentity;
   stats: {
+    rank?: number | null;
     completedCount: number;
     consensusContributionCount: number;
     calibrationScore: number;

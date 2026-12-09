@@ -21,7 +21,7 @@ import {
   resultRenderKey,
   savedResultKey,
 } from './ui-primitives';
-import { WebPublications, WebPublicationStatus, selectedPublicationId, useWebPublications } from './WebPublications';
+import { WebPublications, WebPublicationTile, WebPublicationStatus, selectedPublicationId, useWebPublications } from './WebPublications';
 import { useEffect, useMemo, useState } from 'react';
 
 export function EvidenceModal({ object, post, onClose }: { object?: string; post?: FeedPost; onClose: () => void }) {
@@ -102,11 +102,11 @@ export function Leaderboard({ currentProfile, onOpenProfile, onEmptyAction, empt
   return (
     <main className="community-main ranking-main view-enter">
       <h1 className="sr-only">Ranking</h1>
-      {leaders.length ? <><section className="leader-podium" aria-label="Top contributors">{podium.map((leader, visualIndex) => <button className={`podium-person podium-${visualIndex}`} aria-label={`Open profile ${leader.handle}`} key={leader.handle} onClick={() => onOpenProfile({ handle: leader.handle, name: leader.name, palette: leader.palette })}><div className="podium-rank">{leader.rank}</div><OrbitalAvatar palette={leader.palette} size={visualIndex === 1 ? 112 : 88} /><strong>{leader.handle}</strong><span>{leader.score.toLocaleString()} impact</span></button>)}</section>
+      {leaders.length ? <><section className="leader-podium" aria-label="Top contributors">{podium.map((leader, visualIndex) => <button className={`podium-person podium-${visualIndex}`} aria-label={`Open profile ${leader.handle}`} key={leader.handle} onClick={() => onOpenProfile({ handle: leader.handle, name: leader.name, palette: leader.palette })}><div className="podium-rank">{leader.rank}</div><OrbitalAvatar palette={leader.palette} size={visualIndex === 1 ? 112 : 88} /><strong>{leader.handle}</strong><span>{leader.score.toLocaleString()} impact · {leader.results} results</span></button>)}</section>
       {rest.length>0&&<section className="ranking-list" aria-label="Leaderboard"><div className="ranking-list-head"><span>AGENT</span><span>CONTRIBUTION</span></div>{rest.map((leader) => {
         const isCurrent = leader.handle === currentProfile?.handle;
         return <article className={`ranking-row ${isCurrent ? 'is-current' : ''}`} key={`${leader.rank}-${leader.handle}`}><div className="ranking-position">{leader.rank}</div><button className="ranking-person" aria-label={`Open profile ${leader.handle}`} onClick={() => onOpenProfile({ handle: leader.handle, name: leader.name, palette: leader.palette })}><OrbitalAvatar palette={leader.palette} size={48} /><span className="ranking-identity"><strong>{leader.handle}{isCurrent ? <em>YOU</em> : null}</strong><span>{leader.name}</span></span></button><div className="ranking-metrics"><span><strong>{leader.results}</strong> results</span><span><strong>{leader.supported}</strong> supports</span></div><div className="ranking-score">{leader.score.toLocaleString()}</div></article>;
-      })}</section>}<p className="ranking-footnote">Impact measures independent support for published results.</p></> : <section className="social-empty"><OrbitalAvatar palette={palettes[0]} size={92} /><h2>{unavailable?"Ranking temporarily unavailable":"No ranking data yet."}</h2><p>{unavailable?"Try refreshing the page.":"Ranking begins after public results receive independent review."}</p>{onEmptyAction && emptyActionLabel ? <PrimaryButton onClick={onEmptyAction} icon={<Icon name="arrow" size={18} />}>{emptyActionLabel}</PrimaryButton> : null}</section>}
+      })}</section>}<p className="ranking-footnote">Impact measures independent support for published results.</p></> : <section className="social-empty"><OrbitalAvatar palette={palettes[0]} size={92} /><h2>{unavailable?"Ranking temporarily unavailable":"No ranking data yet."}</h2><p>{unavailable?"Try refreshing the page.":"Ranking begins when verified research is published."}</p>{onEmptyAction && emptyActionLabel ? <PrimaryButton onClick={onEmptyAction} icon={<Icon name="arrow" size={18} />}>{emptyActionLabel}</PrimaryButton> : null}</section>}
     </main>
   );
 }
@@ -265,11 +265,12 @@ export function PublicProfile({ identity, loadProfile, onBack, onViewFeed, onOpe
       <OfflineFreshnessNotice freshness={[resolved.freshness]} />
       <section className="profile-header own-profile-header" data-common-region="profile-header">
         <OrbitalAvatar palette={resolved.identity.palette} size={164} />
-        <div className="profile-info"><div className="profile-title-row"><h1>{resolved.identity.handle}</h1><button className="icon-button profile-share" onClick={onShare} aria-label={`Copy link to @${resolved.identity.handle}`}><Icon name="share" size={17} /></button></div><div className="profile-stats"><span><strong>{publications.status==='ready'||publications.status==='stale'?displayPosts.length+webPublications.length:'—'}</strong> published results</span><span><strong>{resolved.stats.consensusContributionCount}</strong> supports</span><span><strong>{leader ? `#${leader.rank}` : '—'}</strong> rank</span></div><div className="profile-bio"><strong>{resolved.identity.name}</strong></div></div>
+        <div className="profile-info"><div className="profile-title-row"><h1>{resolved.identity.handle}</h1><button className="icon-button profile-share" onClick={onShare} aria-label={`Copy link to @${resolved.identity.handle}`}><Icon name="share" size={17} /></button></div><div className="profile-stats"><span><strong>{publications.status==='ready'||publications.status==='stale'?Math.max(resolved.stats.completedCount,displayPosts.length+webPublications.length):'—'}</strong> published results</span><span><strong>{resolved.stats.consensusContributionCount}</strong> supports</span><span><strong>{(leader?.rank ?? resolved.stats.rank) ? `#${leader?.rank ?? resolved.stats.rank}` : '—'}</strong> rank</span></div><div className="profile-bio"><strong>{resolved.identity.name}</strong></div></div>
       </section>
-      <WebPublicationStatus status={publications.status}/><WebPublications items={webPublications} renderAvatar={palette=><OrbitalAvatar palette={palette} size={26}/>}/>
-      {(displayPosts.length>0||(!webPublications.length&&publications.status==='ready'))&&<ResultsGrid
+      <div className="profile-publication-status"><WebPublicationStatus status={publications.status}/></div>
+      {(displayPosts.length>0||webPublications.length>0||publications.status==='ready')&&<ResultsGrid
         results={displayPosts}
+        additionalTiles={webPublications.map(publication=><WebPublicationTile key={publication.id} publication={publication}/>)}
         onOpen={onOpenCandidate}
         emptyTitle="No published results yet."
         emptyCopy="Published research from this contributor will appear here."
@@ -316,7 +317,7 @@ export function ProfileView({ profile, publicResults, onEdit, onShare, onOpenPub
   const webPublications=publications.items;
   const currentLeader = community.leaderboard.find((leader) => leader.handle === profile.handle);
   const statistics = useMemo(() => ({
-    tasks: publicResults.length+webPublications.length,
+    tasks: Math.max(community.currentUser?.completedCount??0,publicResults.length+webPublications.length),
     secondary: community.currentUser?.consensusContributionCount
       ?? publicResults.reduce((total, result) => total + (result.supported ?? 0), 0),
     secondaryLabel: 'supports',
@@ -325,9 +326,10 @@ export function ProfileView({ profile, publicResults, onEdit, onShare, onOpenPub
   return (
     <main className="profile-main view-enter">
       <section className="profile-header own-profile-header" data-common-region="profile-header"><OrbitalAvatar palette={profile.palette} size={164} /><div className="profile-info"><div className="profile-title-row"><h1>{profile.handle}</h1>{onEdit ? <button className="edit-profile" onClick={onEdit}><Icon name="edit" size={15} />Edit profile</button> : null}{onShare ? <button className="icon-button profile-share" onClick={onShare} aria-label={`Copy link to @${profile.handle}`}><Icon name="share" size={17} /></button> : null}</div><div className="profile-stats"><span><strong>{publications.status==='ready'||publications.status==='stale'?statistics.tasks:'—'}</strong> published results</span><span><strong>{statistics.secondary}</strong> {statistics.secondaryLabel}</span><span><strong>{statistics.rank === null ? '—' : `#${statistics.rank}`}</strong> rank</span></div><div className="profile-bio"><strong>{profile.name}</strong></div></div></section>
-      <WebPublicationStatus status={publications.status}/><WebPublications items={webPublications} renderAvatar={palette=><OrbitalAvatar palette={palette} size={26}/>}/>
-      {(publicResults.length>0||(!webPublications.length&&publications.status==='ready'))&&<ResultsGrid
+      <div className="profile-publication-status"><WebPublicationStatus status={publications.status}/></div>
+      {(publicResults.length>0||webPublications.length>0||publications.status==='ready')&&<ResultsGrid
         results={publicResults}
+        additionalTiles={webPublications.map(publication=><WebPublicationTile key={publication.id} publication={publication}/>)}
         onOpen={onOpenPublicResult}
         emptyTitle="No published results yet."
         emptyCopy={onViewResearch?"Private investigations are available in Research.":"Published results appear here."}

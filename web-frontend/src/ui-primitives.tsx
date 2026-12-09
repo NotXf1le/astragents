@@ -89,8 +89,9 @@ export function StatusPill({ status }: { status: ResultStatus }) {
   return <span className={`status-pill status-${className}`}>{status}</span>;
 }
 
-export function ResultsGrid<T extends Result>({ results, onOpen, emptyTitle, emptyCopy, emptyActionLabel, onEmptyAction }: {
+export function ResultsGrid<T extends Result>({ results, onOpen, emptyTitle, emptyCopy, emptyActionLabel, onEmptyAction, additionalTiles }: {
   results: T[];
+  additionalTiles?: ReactNode[];
   onOpen: (result: T) => void;
   emptyTitle?: string;
   emptyCopy?: string;
@@ -101,7 +102,7 @@ export function ResultsGrid<T extends Result>({ results, onOpen, emptyTitle, emp
   return (
     <section className="results-section" data-common-region="public-results">
       <div className="results-tab"><Icon name="grid" size={15} /><span>RESULTS</span></div>
-      {results.length ? <div className="results-grid">{results.map((result) => <button className="result-tile" key={resultRenderKey(result)} onClick={() => onOpen(result)}>{result.image ? <img src={result.image} alt={`Difference cutout for ${result.object}`} /> : <span className="result-image-unavailable" aria-hidden="true"><Icon name="grid" size={28} /></span>}<span className="result-overlay"><StatusPill status={result.status} /><strong>{result.object}</strong><small>{result.historyId ? 'Result from this computer' : result.communityDetailsUnavailable ? 'Community details unavailable' : `${result.supported} independent result${result.supported === 1 ? '' : 's'}`}</small></span></button>)}</div> : guidedEmptyState ? (
+      {results.length || additionalTiles?.length ? <div className="results-grid">{additionalTiles}{results.map((result) => <button className="result-tile" key={resultRenderKey(result)} onClick={() => onOpen(result)}>{result.image ? <img src={result.image} alt={`Difference cutout for ${result.object}`} /> : <span className="result-image-unavailable" aria-hidden="true"><Icon name="grid" size={28} /></span>}<span className="result-overlay"><StatusPill status={result.status} /><strong>{result.object}</strong><small>{result.historyId ? 'Result from this computer' : result.communityDetailsUnavailable ? 'Community details unavailable' : `${result.supported} independent result${result.supported === 1 ? '' : 's'}`}</small></span></button>)}</div> : guidedEmptyState ? (
         <div className="results-empty results-empty-guided">
           <div className="results-empty-copy">
             <h2>{emptyTitle}</h2>

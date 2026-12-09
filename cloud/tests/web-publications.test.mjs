@@ -1,15 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {SqliteD1Database} from './support/sqlite-d1.mjs';
-import {listWebPublications,findWebPublication} from '../dist/services/web-publications.js';
+import {listWebPublications,findWebPublication,countRankedPublications} from '../dist/services/web-publications.js';
+import {webRanking} from '../dist/services/web-community-service.js';
 import {createResearch,propose,recordTool,checkpoint} from '../runner-js/web-scientific-controller.mjs';
 import {sha256Hex,stableJson} from '../runner-js/json.mjs';
 import {readFileSync} from 'node:fs';
 test('terminal consented reports publish immediately without personal or raw data; older drafts and invalid evidence stay private',async()=>{
  const db=new SqliteD1Database();
  try{
- db.database.exec(`CREATE TABLE users(id TEXT PRIMARY KEY,status TEXT,username TEXT); CREATE TABLE user_profiles(user_id TEXT,palette_json TEXT); CREATE TABLE object_rounds(id TEXT,source_object_id TEXT); CREATE TABLE web_research_jobs(id TEXT,user_id TEXT,phase TEXT,snapshot TEXT,updated_at INT); CREATE TABLE web_research_admissions(id TEXT,user_id TEXT,request_key TEXT,packet_id TEXT,packet_hash TEXT,round_id TEXT,created_at INT);
- INSERT INTO users VALUES('u','ACTIVE','test_author'); INSERT INTO user_profiles VALUES('u','["#abcdef","#434344","#aaabab"]'); INSERT INTO object_rounds VALUES('r','ZTF26abc');`);
+ db.database.exec(`CREATE TABLE users(id TEXT PRIMARY KEY,status TEXT,username TEXT); CREATE TABLE user_profiles(user_id TEXT,palette_json TEXT,display_name TEXT); CREATE TABLE object_rounds(id TEXT,source_object_id TEXT); CREATE TABLE web_research_jobs(id TEXT,user_id TEXT,phase TEXT,snapshot TEXT,updated_at INT); CREATE TABLE web_research_admissions(id TEXT,user_id TEXT,request_key TEXT,packet_id TEXT,packet_hash TEXT,round_id TEXT,created_at INT);
+ INSERT INTO users VALUES('u','ACTIVE','test_author'); INSERT INTO user_profiles VALUES('u','["#abcdef","#434344","#aaabab"]','Test Author'); INSERT INTO object_rounds VALUES('r','ZTF26abc');`);
  db.database.exec(readFileSync(new URL('../migrations/0033_web_publication_intent.sql',import.meta.url),'utf8'));
  db.database.exec(readFileSync(new URL('../migrations/0034_web_publication_existing_consent.sql',import.meta.url),'utf8'));
  const add=async(id,consent,phase='COMPLETE',corrupt=false)=>{
@@ -42,9 +43,11 @@ test('terminal consented reports publish immediately without personal or raw dat
  for(let i=0;i<205;i++){const id='new'+String(i).padStart(3,'0');await add(id,true);db.database.prepare('UPDATE web_research_jobs SET updated_at=? WHERE id=?').run(300+i,id);}
  assert.equal((await listWebPublications(db)).some(row=>row.id===oldId),false);
  assert.equal((await findWebPublication(db,oldId)).id,oldId);
+ assert.equal((await countRankedPublications(db)).get('test_author'),207);
+ assert.deepEqual(await webRanking({DB:db}),[{username:'test_author',displayName:'Test Author',palette:['#abcdef','#434344','#aaabab'],completedCount:207,consensusContributionCount:0,calibrationScore:0,rank:1}]);
  assert.equal(await findWebPublication(db,await sha256Hex('public-web-research:partial')),null);
  assert.equal(await findWebPublication(db,await sha256Hex('public-web-research:invalid')),null);
  assert.equal(await findWebPublication(db,'f'.repeat(64)),null);
- db.database.exec("UPDATE users SET status='DELETED'");assert.equal((await listWebPublications(db)).length,0);assert.equal(await findWebPublication(db,oldId),null);
+ db.database.exec("UPDATE users SET status='DELETED'");assert.equal((await listWebPublications(db)).length,0);assert.equal(await findWebPublication(db,oldId),null);assert.equal((await countRankedPublications(db)).size,0);
  }finally{db.close();}
 });

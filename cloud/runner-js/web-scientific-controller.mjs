@@ -113,11 +113,18 @@ export function exhaust(state,rev){live(state,rev);check(state.phase==='RUNNING'
 export function fail(state,rev){live(state,rev);const s=clone(state);s.phase='FAILED';s.pending=null;s.report={reason:'EXECUTION_CONTEXT_UNAVAILABLE'};return append(s,{kind:'EXECUTION_CONTEXT_UNAVAILABLE'});}
 
 // Persist only known validation codes, never arbitrary provider error text.
-const MODEL_REJECTION_CODES=new Set(['MODEL_TOOL_UNAVAILABLE','MODEL_OUTPUT_INVALID','MODEL_RESPONSE_INCOMPLETE','MODEL_REQUEST_FAILED','UNKNOWN_DECISION','TOOL_NOT_ALLOWED','MISSING_SCIENTIFIC_RATIONALE','DUPLICATE_TEST','INSUFFICIENT_REASON_REQUIRED','INVALID_REPORT','MISSING_EVIDENCE','DUPLICATE_EVIDENCE','UNVERIFIED_EVIDENCE','ARTIFACT_NOT_VERIFIED','ASSOCIATION_NOT_VERIFIED','WATCH_PLAN_REQUIRED','FOLLOW_UP_EVIDENCE_REQUIRED','FOLLOW_UP_SCIENTIFIC_EVIDENCE_REQUIRED','PACKET_POLICY_CHECK_REQUIRED','TERMINAL_ARTIFACT_PRECEDENCE_REQUIRED','EXPLANATORY_ASSOCIATION_PRECEDENCE_REQUIRED']);
+const MODEL_REJECTION_CODES=new Set(['MODEL_TOOL_UNAVAILABLE','MODEL_OUTPUT_TOKEN_LIMIT','MODEL_REQUEST_REJECTED','MODEL_INPUT_TOO_LARGE','MODEL_OUTPUT_INVALID','MODEL_RESPONSE_INCOMPLETE','MODEL_REQUEST_FAILED','MODEL_RATE_LIMITED','MODEL_UPSTREAM_UNAVAILABLE','UNKNOWN_DECISION','TOOL_NOT_ALLOWED','MISSING_SCIENTIFIC_RATIONALE','DUPLICATE_TEST','INSUFFICIENT_REASON_REQUIRED','INVALID_REPORT','MISSING_EVIDENCE','DUPLICATE_EVIDENCE','UNVERIFIED_EVIDENCE','ARTIFACT_NOT_VERIFIED','ASSOCIATION_NOT_VERIFIED','WATCH_PLAN_REQUIRED','FOLLOW_UP_EVIDENCE_REQUIRED','FOLLOW_UP_SCIENTIFIC_EVIDENCE_REQUIRED','PACKET_POLICY_CHECK_REQUIRED','TERMINAL_ARTIFACT_PRECEDENCE_REQUIRED','EXPLANATORY_ASSOCIATION_PRECEDENCE_REQUIRED']);
+export function researchRejectionCounts(state){
+ const counts={};
+ for(const event of state.events??[])if(event.kind==='MODEL_DECISION_REJECTED'&&(MODEL_REJECTION_CODES.has(event.code)||event.code==='MODEL_DECISION_UNAVAILABLE'))counts[event.code]=(counts[event.code]??0)+1;
+ return counts;
+}
 export function rejectModelDecision(state,rev,error){
  live(state,rev);check(state.phase==='RUNNING','PENDING_TOOL');
  const code=error instanceof Error&&MODEL_REJECTION_CODES.has(error.message)?error.message:'MODEL_DECISION_UNAVAILABLE';
  return append(clone(state),{kind:'MODEL_DECISION_REJECTED',code});
 }
+
+export function requestRejected(state,rev){live(state,rev);check(state.phase==='RUNNING','PENDING_TOOL');const s=clone(state);s.phase='FAILED';s.report={reason:'MODEL_REQUEST_REJECTED'};return append(s,{kind:'MODEL_REQUEST_REJECTED'});}
 
 export function providerDenied(state,rev){live(state,rev);check(state.phase==='RUNNING','PENDING_TOOL');const s=clone(state);s.phase='FAILED';s.report={reason:'MODEL_PROVIDER_DENIED'};return append(s,{kind:'MODEL_PROVIDER_DENIED'});}
