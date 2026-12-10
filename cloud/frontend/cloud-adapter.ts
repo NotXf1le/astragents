@@ -97,6 +97,7 @@ export class CloudFrontendApi {
   readonly connectResearchKey: CloudResearchClient["connectResearchKey"];
   readonly removeResearchKey: CloudResearchClient["removeResearchKey"];
   readonly cancelWebResearch: CloudResearchClient["cancelWebResearch"];
+  readonly loadWebResearchImage: CloudResearchClient["loadWebResearchImage"];
 
   constructor(context: CloudAuthContext, initialSnapshot?: BrowserProfileSnapshot) {
     const account = new CloudAccountClient(context, initialSnapshot);
@@ -121,6 +122,7 @@ export class CloudFrontendApi {
     this.connectResearchKey = research.connectResearchKey.bind(research);
     this.removeResearchKey = research.removeResearchKey.bind(research);
     this.cancelWebResearch = research.cancelWebResearch.bind(research);
+    this.loadWebResearchImage = research.loadWebResearchImage.bind(research);
   }
   get researchOwnerScope() { return this.account.researchOwnerScope; }
   get canLinkExistingNative() { return this.account.canLinkExistingNative; }
