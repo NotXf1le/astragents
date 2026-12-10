@@ -21,7 +21,7 @@ import { selectEvenly, selectCutoutEpochs } from '../runner-js/cutout-selection.
 import { opaquePacketId,buildSha256Sums,verifyPacketMembers,packetContentHash } from '../runner-js/packet-integrity.mjs';
 import {acquireTrigger} from '../runner-js/acquisition.mjs';
 import {nativeLeastSquares,nativePseudoInverse} from '../runner-js/native-fit.mjs';
-import {buildSkybotRequest,parseSkybotVotable,matchSsoCandidates,buildSkybotStatusRequest,parseSkybotStatus,skybotProviderFence,normalizeSkybotResponse,fetchSkybotRequest} from '../runner-js/skybot.mjs';
+import {buildSkybotRequest,parseSkybotVotable,matchSsoCandidates,buildSkybotStatusRequest,parseSkybotStatus,buildSkybotEpochStatusRequest,parseSkybotEpochStatus,skybotProviderFence,normalizeSkybotResponse,fetchSkybotRequest} from '../runner-js/skybot.mjs';
 import { acquireSsoEvidence, acquireSsoLogicalRequest, planSsoQueries, requiredSsoQuerySet } from '../runner-js/sso-acquisition.mjs';
 import {assembleSsoArtifact,buildSsoSummary,finalizeSsoArtifact,replaySsoEvidence,replaySsoZip,verifySsoArtifactRegistry,verifySsoZip} from '../runner-js/sso-artifact.mjs';
 import {readBoundedZip,writeStoredZip} from '../runner-js/zip.mjs';
@@ -206,6 +206,40 @@ test('SkyBoT status request and normalized availability match Python',async()=>{
  const pairs=[[actual.statuses[0],actual.statuses[0]],[actual.statuses[0],actual.statuses[1]],[{available:false},actual.statuses[0]],[{available:true},actual.statuses[0]]];
  const fences=reference(`import json,sys\nfrom astragrid_ztf.live.sso.provider import _fence\nprint(json.dumps([_fence(a,b) for a,b in json.load(sys.stdin)]))`,pairs);
  assert.deepEqual(pairs.map(([before,after])=>skybotProviderFence(before,after)),fences);
+});
+
+test('SkyBoT epoch status observed Dec 2026 envelope and exact target request match Python, without negative eligibility',async()=>{
+ const epoch=2461383.771412011,request=buildSkybotEpochStatusRequest(epoch),fixtures=['default','epoch'].map(name=>readFileSync(path.join(root,`resources/pipeline/tests/fixtures/skybot_status_dec2026_${name}.json`)));
+ assert.equal(request.params['-ep'],'2026-12-09 06:30:49');assert(!Object.hasOwn(buildSkybotStatusRequest().params,'-ep'));
+ // The generic receipt is a captured counterexample: even if the provider
+ // returns this body to a target request, its reported partition is wrong.
+ const rows=await Promise.all(fixtures.map(raw=>parseSkybotEpochStatus({request,statusCode:200,contentType:'application/json',raw})));
+ const expected=reference(`import base64,json,sys\nfrom astragrid_ztf.live.sso.provider import build_skybot_epoch_status_request,parse_skybot_epoch_status\nx=json.load(sys.stdin); r=build_skybot_epoch_status_request(x['epoch']);print(json.dumps({'request':r,'rows':[parse_skybot_epoch_status(base64.b64decode(raw),'application/json',r,status_code=200) for raw in x['fixtures']]}))`,{epoch,fixtures:fixtures.map(raw=>raw.toString('base64'))});
+ assert.deepEqual({request,rows},expected);
+ assert.equal(rows[0].raw_response_sha256,'e65f72b13a2c0f002d0c3ac322ea18afa5d711ae9678e96166d31ee3ea6b1fa7');
+ assert.equal(rows[1].raw_response_sha256,'8a4b46e8f523fcdb77ed47049e896ea880242e54879d7e38b77f74113bcf61a1');
+ assert.deepEqual(rows.map(row=>row.epoch_covered_by_reported_period),[false,true]);assert.equal(rows[1].reported_state,'uptodate');assert.equal(rows[1].object_counts.obj_comet,0);
+ for(const row of rows){assert.equal(row.negative_eligible,false);assert.equal(row.provider_snapshot_guarantee,false);assert(!Object.hasOwn(row,'available'));assert.equal(skybotProviderFence(row,row),'unavailable');}
+ // Old artifact parser remains strict; it is not silently reinterpreted.
+ await assert.rejects(parseSkybotStatus(fixtures[1],'application/json',[epoch]),/one-element array/);
+});
+
+test('SkyBoT epoch status invalid binding, date, unknown state and incomplete transport are rejected in both languages',async()=>{
+ const epoch=2461383.771412011,request=buildSkybotEpochStatusRequest(epoch),base=JSON.parse(readFileSync(path.join(root,'resources/pipeline/tests/fixtures/skybot_status_dec2026_epoch.json'),'utf8')),
+   bodies=[{...base,Date_start:'2026-02-30 12:00:00'},{...base,Date_start:'2020-02-20 24:00:00'},{...base,Date_end:'2019-01-01 00:00:00'},{...base,Status:'unknown'}, {...base,obj_aster:true},{...base,obj_comet:1.5},{...base,Last_update:'2026-10-11 14:33:11+02:00'},{...base,extra:1}];
+ const cases=bodies.map(body=>({request,statusCode:200,contentType:'application/json',body}));
+ cases.push({request:{...request,params:{...request.params,'-ep':'2026-12-10 00:00:00'}},statusCode:200,contentType:'application/json',body:base},{request,statusCode:204,contentType:'application/json',body:base},{request,statusCode:200,contentType:'text/html',body:base},{request,statusCode:200,contentType:'application/json',bodyTruncated:true,body:base});
+ for(const {body,...options} of cases)await assert.rejects(parseSkybotEpochStatus({...options,raw:new TextEncoder().encode(JSON.stringify(body))}),/SkyBoT epoch status/);
+ const outcomes=reference(`import json,sys\nfrom astragrid_ztf.live.sso.provider import parse_skybot_epoch_status\nrows=[]\nfor x in json.load(sys.stdin):\n try:\n  parse_skybot_epoch_status(json.dumps(x['body']).encode(),x['contentType'],x['request'],status_code=x['statusCode'],body_truncated=x.get('bodyTruncated',False));rows.append('accepted')\n except ValueError:\n  rows.append('rejected')\nprint(json.dumps(rows))`,cases);
+ assert.deepEqual(outcomes,cases.map(()=> 'rejected'));
+});
+
+test('SkyBoT provider fence requires actual positive epoch coverage even with identical fingerprints',()=>{
+ const covered={available:true,all_requested_epochs_covered:true,requested_epoch_count:1,observed_state_fingerprint:'a'.repeat(64)},noncovering={...covered,all_requested_epochs_covered:false};
+ const pairs=[[covered,covered],[noncovering,noncovering],[covered,noncovering],[{...covered,requested_epoch_count:0},{...covered,requested_epoch_count:0}],[{...covered,all_requested_epochs_covered:undefined},{...covered,all_requested_epochs_covered:undefined}],[covered,{...covered,requested_epoch_count:2}]];
+ const expected=['compatible','unavailable','unavailable','unavailable','unavailable','unavailable'];
+ assert.deepEqual(pairs.map(([a,b])=>skybotProviderFence(a,b)),expected);
+ assert.deepEqual(reference(`import json,sys\nfrom astragrid_ztf.live.sso.provider import _fence\nprint(json.dumps([_fence(a,b) for a,b in json.load(sys.stdin)]))`,pairs),expected);
 });
 
 test('SkyBoT HTTP outcomes normalize like Python before matching',()=>{

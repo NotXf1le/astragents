@@ -267,8 +267,8 @@
       "sha256": "c899ad0932830e692208aa160d790ad163655ec5b5544cf580364535bb11daab"
     },
     "src/astragrid_ztf/live/sso/provider.py": {
-      "bytes": 61088,
-      "sha256": "5d77136dd9f2f7fab8957976e76798556d91e1636257ebbdd90e7113079fd475"
+      "bytes": 66177,
+      "sha256": "44fe9617d750bd172385261f3266b51e06a38b4619db05b12e85d56589a236c8"
     },
     "src/astragrid_ztf/measurements.py": {
       "bytes": 27810,
