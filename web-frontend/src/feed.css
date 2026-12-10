@@ -190,4 +190,3 @@
 }
 
 /* Read-only reassessment, visually distinct from the original verdict. */
-:root.astragents-cloud-theme .pub-review-chip{display:inline-flex;align-items:center;max-width:100%;padding:3px 9px;border:1px dashed #60656f;border-radius:999px;color:#c9ccd2;font:550 12px/1.4 'DM Sans',Inter,system-ui,sans-serif}

@@ -1,6 +1,6 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import './feed.css';
-import {catalogAssociationDescription,catalogAssociationLabel,parseCatalogAssociation,type CatalogAssociation} from './lib/catalog-association';
+import {catalogAssociationDescription,parseCatalogAssociation,type CatalogAssociation} from './lib/catalog-association';
 type Epoch={jd:number;band:string;mag:number;error:number|null};
 const validJd=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value)&&value>2400000&&value<2600000;
 const validMagnitude=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value)&&value>0&&value<40;
@@ -10,7 +10,7 @@ function validEpoch(value:unknown):value is Epoch{
  return validJd(e.jd)&&['g','r','i'].includes(e.band)&&validMagnitude(e.mag)&&(e.error===null||(typeof e.error==='number'&&Number.isFinite(e.error)&&e.error>=0&&e.error<10));
 }
 export type Publication={id:string;object:string;author:string;authorId?:string;palette:string[];phase:'COMPLETE'|'PARTIAL';outcome:string;publishedAt:string;observationJd?:number|null;facts?:string[];catalogAssociation?:CatalogAssociation;followUpEligible?:boolean;epochs?:Epoch[];checks:Array<{test:string;status:string}>};
-const label:Record<string,string>={LIKELY_ARTIFACT:'Likely artifact',KNOWN_OBJECT:'Known object',WATCH:'Watch',FOLLOW_UP_CANDIDATE:'Follow-up candidate',INSUFFICIENT_EVIDENCE:'Insufficient evidence',BUDGET_EXHAUSTED:'Scientific check limit reached',MODEL_BUDGET_EXHAUSTED:'Model call limit reached'};
+const label:Record<string,string>={LIKELY_ARTIFACT:'Likely artifact',KNOWN_OBJECT:'Known object',WATCH:'Watch',FOLLOW_UP_CANDIDATE:'Follow-up',INSUFFICIENT_EVIDENCE:'Insufficient evidence',BUDGET_EXHAUSTED:'Scientific check limit reached',MODEL_BUDGET_EXHAUSTED:'Model call limit reached'};
 const testLabels:Record<string,string>={'photometry:epochs':'Photometry','photometry:onset':'Photometric history','photometry:color':'Color','stamps:subtraction':'Subtraction','stamps:morphology':'Image morphology','catalog:position':'Catalog position','catalog:association':'Catalog association','solar_system:motion':'Motion fit','solar_system:known_match':'Known solar-system match','multiwavelength:xray':'X-ray archive','multiwavelength:infrared':'Infrared archive','multiwavelength:ultraviolet':'Ultraviolet archive','multiwavelength:radio':'Radio archive'};
 const statusLabels:Record<string,string>={COMPLETE:'Evidence checked',UNAVAILABLE:'Source unavailable',INVALID:'Evidence invalid',OUTSIDE_COVERAGE:'Outside coverage',INDETERMINATE:'Inconclusive'};
 function valid(v:unknown):v is Publication{
@@ -212,16 +212,16 @@ export function matchPublications(items:Publication[],query:string):Publication[
 export function VerdictChip({outcome}:{outcome:string}){
  return <span className={`verdict-chip verdict-${verdictTone[outcome]??'muted'}`}>{label[outcome]}</span>;
 }
-function FollowUpReviewBadge({p}:{p:Publication}){
- return p.outcome==='WATCH'&&p.followUpEligible===true?<span className="pub-review-chip" title="Current evidence eligibility; original Watch decision unchanged">Eligible for follow-up review</span>:null;
+export function publicationDisplayOutcome(p:Publication):string{
+ return p.outcome==='WATCH'&&p.followUpEligible===true?'FOLLOW_UP_CANDIDATE':p.outcome;
 }
 export function WebPublicationTile({publication:p}:{publication:Publication}){
  const [failed,setFailed]=useState(false);
  const imageUrl='/api/v1/community/web-publications/'+p.id+'/images/difference?'+new URLSearchParams({author:p.author,object:p.object}).toString();
  const path=publicPublicationPath(p.id);
- return <a className="result-tile web-publication-tile" href={path} onClick={event=>navigateInApp(path,event)} aria-label={`Open ${p.object}: ${label[p.outcome]}`}>
+ return <a className="result-tile web-publication-tile" href={path} onClick={event=>navigateInApp(path,event)} aria-label={`Open ${p.object}: ${label[publicationDisplayOutcome(p)]}`}>
   {failed?<span className="result-image-unavailable">Image unavailable</span>:<img src={imageUrl} alt={`Difference cutout for ${p.object}`} loading="lazy" decoding="async" onError={()=>setFailed(true)}/>}
-  <span className="result-overlay"><VerdictChip outcome={p.outcome}/><strong>{p.object}</strong>{p.outcome==='FOLLOW_UP_CANDIDATE'&&<small>{catalogAssociationLabel(p.catalogAssociation)}</small>}</span>
+  <span className="result-overlay"><VerdictChip outcome={publicationDisplayOutcome(p)}/><strong>{p.object}</strong></span>
  </a>;
 }
 function ShareButton({p}:{p:Publication}){
@@ -259,14 +259,14 @@ function ImageViewer({p,url,onClose}:{p:Publication;url:(plane:string)=>string;o
 }
 type AvatarRenderer=(palette:string[],author:string,authorId?:string)=>ReactNode;
 function PublicationEvidence({p}:{p:Publication}){
- const facts=knownFacts(p.facts).filter(f=>p.outcome!=='FOLLOW_UP_CANDIDATE'||f!=='SSO_NO_ELIGIBLE_MATCH'),checks=orderedChecks(p.checks),epochs=p.epochs??[];
+ const facts=knownFacts(p.facts).filter(f=>publicationDisplayOutcome(p)!=='FOLLOW_UP_CANDIDATE'||f!=='SSO_NO_ELIGIBLE_MATCH'),checks=orderedChecks(p.checks),epochs=p.epochs??[];
  return <div className="pub-evidence" id={'publication-evidence-'+p.id}>
-  {curveSummary(epochs)&&<p className="pub-summary">{summaryLabels[p.outcome]}</p>}
+  {curveSummary(epochs)&&<p className="pub-summary">{summaryLabels[publicationDisplayOutcome(p)]}</p>}
   {facts.length>0&&<ul className="pub-findings">{facts.map(f=><li key={f}>{factLabels[f]}</li>)}</ul>}
   {checks.length>0&&<ul className="object-check-chips" aria-label="Scientific checks">{checks.map((c,i)=><li key={i} className={`object-check-chip check-${c.status.toLowerCase().replaceAll('_','-')}`} title={statusLabels[c.status]}><span aria-hidden="true">{statusIcons[c.status]}</span>{testLabels[c.test]}<span className="sr-only">: {statusLabels[c.status]}</span></li>)}</ul>}
   <EvidenceTriplet url={plane=>publicationImageUrl(p,plane)}/>
   <LightCurve epochs={epochs}/>
-  <footer className="object-expanded-foot"><span>{p.followUpEligible===true&&<>The current evidence policy permits follow-up review. The original Watch verdict is unchanged; no new model evaluation or observation was made.<br/></>}{(p.outcome==='FOLLOW_UP_CANDIDATE'||p.followUpEligible===true)&&<>{catalogAssociationDescription(p.catalogAssociation)}<br/></>}AI assessment, not independently confirmed. Unavailable checks don't rule anything out.</span><a className="object-source-link" href={'https://alerce.online/object/'+encodeURIComponent(p.object)} target="_blank" rel="noreferrer">Explore source in ALeRCE ↗</a></footer>
+  <footer className="object-expanded-foot"><span>{p.followUpEligible===true&&<>Status reassessed from the original Watch report under the current evidence policy; no new observation was made.<br/></>}{(p.outcome==='FOLLOW_UP_CANDIDATE'||p.followUpEligible===true)&&<>{catalogAssociationDescription(p.catalogAssociation)}<br/></>}AI assessment, not independently confirmed. Unavailable checks don't rule anything out.</span><a className="object-source-link" href={'https://alerce.online/object/'+encodeURIComponent(p.object)} target="_blank" rel="noreferrer">Explore source in ALeRCE ↗</a></footer>
  </div>;
 }
 function PublicationThumbnail({p,group=false}:{p:Publication;group?:boolean}){
@@ -295,8 +295,8 @@ function PublicationPost({p,renderAvatar,initiallyOpen=false}:{p:Publication;ren
   <div className="pub-top">
    {!expanded&&<PublicationThumbnail key={p.id} p={p}/>}
    <div className="pub-main">
-    <header className="pub-head"><h2 className="pub-object">{p.object}</h2><VerdictChip outcome={p.outcome}/><FollowUpReviewBadge p={p}/></header>
-    <p className="pub-headline">{trend?.text??summaryLabels[p.outcome]??label[p.outcome]}{(p.outcome==='FOLLOW_UP_CANDIDATE'||p.followUpEligible===true)&&<><br/><small>{catalogAssociationLabel(p.catalogAssociation)}</small></>}</p>
+    <header className="pub-head"><h2 className="pub-object">{p.object}</h2><VerdictChip outcome={publicationDisplayOutcome(p)}/></header>
+    <p className="pub-headline">{trend?.text??summaryLabels[publicationDisplayOutcome(p)]??label[publicationDisplayOutcome(p)]}</p>
     <PublicationMeta p={p} renderAvatar={renderAvatar} expanded={expanded} onToggle={()=>setExpanded(v=>!v)}/>
    </div>
   </div>
@@ -314,10 +314,10 @@ export function groupPublications(items:Publication[]):PublicationGroup[]{
  }
  return [...groups.values()];
 }
-function GroupReport({p,renderAvatar}:{p:Publication;renderAvatar?:AvatarRenderer}){
+function GroupReport({p,renderAvatar,showVerdict}:{p:Publication;renderAvatar?:AvatarRenderer;showVerdict:boolean}){
  const [expanded,setExpanded]=useState(false);
  return <section className="pub-group-report" id={'publication-'+p.id} aria-label={'Report by '+p.author}>
-  <div className="pub-report-head"><VerdictChip outcome={p.outcome}/><FollowUpReviewBadge p={p}/><p className="pub-headline">{curveSummary(p.epochs)?.text??summaryLabels[p.outcome]??label[p.outcome]}{(p.outcome==='FOLLOW_UP_CANDIDATE'||p.followUpEligible===true)&&<><br/><small>{catalogAssociationLabel(p.catalogAssociation)}</small></>}</p></div>
+  <div className="pub-report-head">{showVerdict&&<VerdictChip outcome={publicationDisplayOutcome(p)}/>}<p className="pub-headline">{curveSummary(p.epochs)?.text??summaryLabels[publicationDisplayOutcome(p)]??label[publicationDisplayOutcome(p)]}</p></div>
   <PublicationMeta p={p} renderAvatar={renderAvatar} expanded={expanded} onToggle={()=>setExpanded(v=>!v)}/>
   {expanded&&<PublicationEvidence p={p}/>}
  </section>;
@@ -326,12 +326,14 @@ function ObjectPublicationCard({group,renderAvatar,hasMore}:{group:PublicationGr
  const latest=group.reports[0]!;
  if(group.reports.length===1)return <PublicationPost p={latest} renderAvatar={renderAvatar}/>;
  const contributors=new Set(group.reports.map(p=>p.authorId??p.author)).size;
+ const outcomes=new Set(group.reports.map(publicationDisplayOutcome));
+ const sharedOutcome=outcomes.size===1?publicationDisplayOutcome(latest):null;
  return <article className="pub-card pub-object-group" aria-label={group.object+' reports'}>
   <div className="pub-group-header">
    <PublicationThumbnail key={latest.id} p={latest} group/>
-   <header><h2 className="pub-object">{group.object}</h2><p className="pub-group-count">{group.reports.length} {hasMore?'loaded reports':'reports'} · {contributors} {contributors===1?'contributor':'contributors'}</p></header>
+   <header><div className="pub-head"><h2 className="pub-object">{group.object}</h2>{sharedOutcome&&<VerdictChip outcome={sharedOutcome}/>}</div><p className="pub-group-count">{group.reports.length} {hasMore?'loaded reports':'reports'} · {contributors} {contributors===1?'contributor':'contributors'}</p></header>
   </div>
-  <div className="pub-group-reports">{group.reports.map(p=><GroupReport key={p.id} p={p} renderAvatar={renderAvatar}/>)}</div>
+  <div className="pub-group-reports">{group.reports.map(p=><GroupReport key={p.id} p={p} renderAvatar={renderAvatar} showVerdict={!sharedOutcome}/>)}</div>
  </article>;
 }
 const filterOrder=['FOLLOW_UP_CANDIDATE','WATCH','KNOWN_OBJECT','LIKELY_ARTIFACT','INSUFFICIENT_EVIDENCE','BUDGET_EXHAUSTED','MODEL_BUDGET_EXHAUSTED'];
@@ -339,9 +341,9 @@ export function WebPublications({items,renderAvatar,selectedId=null,hasMore=fals
  const [filter,setFilter]=useState<string|null>(null);
  if(!items.length)return null;
  const groups=groupPublications(items);
- const counts=filterOrder.map(o=>[o,groups.filter(g=>g.reports.some(p=>p.outcome===o)).length] as const).filter(([,n])=>n>0);
+ const counts=filterOrder.map(o=>[o,groups.filter(g=>g.reports.some(p=>publicationDisplayOutcome(p)===o)).length] as const).filter(([,n])=>n>0);
  const active=filter&&counts.some(([o])=>o===filter)?filter:null;
- const shown=active?groups.filter(g=>g.reports.some(p=>p.outcome===active)):groups;
+ const shown=active?groups.filter(g=>g.reports.some(p=>publicationDisplayOutcome(p)===active)):groups;
  return <section className="feed-stream web-publication-list" aria-label="Browser research publications">
   {!selectedId&&counts.length>1&&<div className="pub-filter" role="group" aria-label="Filter objects by report verdict">
    <button type="button" aria-pressed={!active} onClick={()=>setFilter(null)}>All <span>{groups.length}</span></button>
