@@ -78,7 +78,7 @@ test('terminal consented reports publish immediately without personal or raw dat
 test('follow-up projection distinguishes cited qualified catalog evidence from unresolved checks, retaining each report ID',async()=>{
  const {publicWebPublication}=await import('../dist/services/web-publications.js');
  const hash='a'.repeat(64),availableAt='2026-12-04T07:00:00Z';
- async function make(id,catalogStatus,qualifies=false){
+ async function make(id,catalogStatus,qualifies=false,action='FOLLOW_UP_CANDIDATE'){
   let s=createResearch({id,objectId:'packet',packetHash:hash,cutoff:'2026-12-04T08:00:00Z'});
   const check=async(tool,purpose,facts,data,status='COMPLETE')=>{
    s=propose(s,s.revision,{kind:'tool',tool,purpose,question:'q',hypothesis:'h',expectedEvidence:'e'});
@@ -89,7 +89,7 @@ test('follow-up projection distinguishes cited qualified catalog evidence from u
   await check('stamps','morphology',['TRIGGER_TRIPLET_PRESENT'],{source:'PACKET_ARCHIVE'});
   await check('solar_system','motion',['MOTION_STATIONARY_RELIABLE'],{source:'PACKET_ARCHIVE'});
   await check('solar_system','known_match',qualifies?['SSO_NO_ELIGIBLE_MATCH']:[],{source:'SSO_EVIDENCE',conclusion:qualifies?'NO_ELIGIBLE_MATCH':'INDETERMINATE',summary:{schema_version:'sso-investigation-summary-v1',conclusion:qualifies?'NO_ELIGIBLE_MATCH':'INDETERMINATE',diagnostic_conclusion:'NO_ELIGIBLE_MATCH',counts:{candidates_returned:0},query_selection:{resolved_compatible_trigger_identity_found:false}}},catalogStatus);
-  s=propose(s,s.revision,{kind:'finish',action:'FOLLOW_UP_CANDIDATE',rationale:'Private interpretation',limitation:'Private limitation',flipCondition:'A new independent observation',evidenceIds:s.evidence.filter(e=>e.status==='COMPLETE').map(e=>e.id)});
+  s=propose(s,s.revision,{kind:'finish',action,rationale:'Private interpretation',limitation:'Private limitation',flipCondition:'A new independent observation',...(action==='WATCH'?{revisitBy:'2026-12-05T08:00:00Z'}:{}),evidenceIds:s.evidence.filter(e=>e.status==='COMPLETE').map(e=>e.id)});
   return s;
  }
  const db=new SqliteD1Database();
@@ -105,6 +105,28 @@ test('follow-up projection distinguishes cited qualified catalog evidence from u
   // uncited known-match result (even though that check is complete).
   qualified.report.evidenceIds=qualified.report.evidenceIds.filter(e=>e!=='solar_system-known_match');
   const old=await publication(qualified);assert.equal(old.id,rows[0].id);assert.deepEqual(old.catalogAssociation,{assessment:'UNRESOLVED',checkStatus:'NOT_CITED'});assert.equal(old.facts.includes('SSO_NO_ELIGIBLE_MATCH'),false);
+  // Reassess historical Watch eligibility without changing the saved decision,
+  // author, public ID, date, evidence, or ranking contribution.
+  const watch=await make('watch','COMPLETE',false,'WATCH'),before=await checkpoint(watch);
+  const reconsidered=await publication(watch);assert.equal(reconsidered.outcome,'WATCH');
+  assert.equal(reconsidered.followUpEligible,true);assert.deepEqual(reconsidered.catalogAssociation,{assessment:'UNRESOLVED',checkStatus:'COMPLETE'});
+  assert.equal(reconsidered.facts.includes('SSO_NO_ELIGIBLE_MATCH'),false);assert.equal(reconsidered.author,'test_user');assert.equal(reconsidered.id,await sha256Hex('public-web-research:watch'));assert.equal(reconsidered.publishedAt,new Date(100000).toISOString());
+  assert.deepEqual(await checkpoint(watch),before);
+  assert.equal(rows[0].followUpEligible,undefined);
+  // The original Watch citations, not all collected evidence and not a
+  // model-supplied optional field, determine current-policy review eligibility.
+  const omitted=structuredClone(watch);omitted.report.evidenceIds=omitted.report.evidenceIds.filter(id=>id!=='solar_system-motion');omitted.report.followUpEligible=true;
+  const omittedProjection=await publication(omitted);assert.equal(omittedProjection.id,reconsidered.id);assert.equal(omittedProjection.outcome,'WATCH');assert.equal(omittedProjection.followUpEligible,false);assert.equal(omittedProjection.catalogAssociation,undefined);
+  const uncited=structuredClone(watch);uncited.report.evidenceIds=uncited.report.evidenceIds.filter(id=>id!=='solar_system-known_match');
+  assert.equal((await publication(uncited)).followUpEligible,false);
+  const qualifiedWatch=await make('watch-qualified','COMPLETE',true,'WATCH');
+  const qualifiedReview=await publication(qualifiedWatch);assert.equal(qualifiedReview.followUpEligible,true);assert.equal(qualifiedReview.outcome,'WATCH');assert.deepEqual(qualifiedReview.catalogAssociation,{assessment:'QUALIFIED_NO_MATCH',checkStatus:'COMPLETE'});
+  const unavailableWatch=await make('watch-unavailable','UNAVAILABLE',false,'WATCH');
+  assert.deepEqual((await publication(unavailableWatch)).catalogAssociation,{assessment:'UNRESOLVED',checkStatus:'UNAVAILABLE'});
+  const invalidWatch=await make('watch-invalid','INVALID',false,'WATCH');assert.equal((await publication(invalidWatch)).followUpEligible,false);
+  const precedence=structuredClone(watch);precedence.evidence.at(-1).verifiedFacts.push('EXPLANATORY_ASSOCIATION');
+  assert.equal((await publication(precedence)).followUpEligible,false);
+  const corrupt=structuredClone(watch);corrupt.evidence[0].data.raw='tampered';assert.equal(await publication(corrupt),null);
   unresolved.evidence.at(-1).data.conclusion='NO_ELIGIBLE_MATCH';assert.equal(await publication(unresolved),null);
  }finally{db.close();}
 });

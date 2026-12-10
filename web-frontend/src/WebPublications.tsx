@@ -9,7 +9,7 @@ function validEpoch(value:unknown):value is Epoch{
  const e=value as Epoch;
  return validJd(e.jd)&&['g','r','i'].includes(e.band)&&validMagnitude(e.mag)&&(e.error===null||(typeof e.error==='number'&&Number.isFinite(e.error)&&e.error>=0&&e.error<10));
 }
-export type Publication={id:string;object:string;author:string;authorId?:string;palette:string[];phase:'COMPLETE'|'PARTIAL';outcome:string;publishedAt:string;observationJd?:number|null;facts?:string[];catalogAssociation?:CatalogAssociation;epochs?:Epoch[];checks:Array<{test:string;status:string}>};
+export type Publication={id:string;object:string;author:string;authorId?:string;palette:string[];phase:'COMPLETE'|'PARTIAL';outcome:string;publishedAt:string;observationJd?:number|null;facts?:string[];catalogAssociation?:CatalogAssociation;followUpEligible?:boolean;epochs?:Epoch[];checks:Array<{test:string;status:string}>};
 const label:Record<string,string>={LIKELY_ARTIFACT:'Likely artifact',KNOWN_OBJECT:'Known object',WATCH:'Watch',FOLLOW_UP_CANDIDATE:'Follow-up candidate',INSUFFICIENT_EVIDENCE:'Insufficient evidence',BUDGET_EXHAUSTED:'Scientific check limit reached',MODEL_BUDGET_EXHAUSTED:'Model call limit reached'};
 const testLabels:Record<string,string>={'photometry:epochs':'Photometry','photometry:onset':'Photometric history','photometry:color':'Color','stamps:subtraction':'Subtraction','stamps:morphology':'Image morphology','catalog:position':'Catalog position','catalog:association':'Catalog association','solar_system:motion':'Motion fit','solar_system:known_match':'Known solar-system match','multiwavelength:xray':'X-ray archive','multiwavelength:infrared':'Infrared archive','multiwavelength:ultraviolet':'Ultraviolet archive','multiwavelength:radio':'Radio archive'};
 const statusLabels:Record<string,string>={COMPLETE:'Evidence checked',UNAVAILABLE:'Source unavailable',INVALID:'Evidence invalid',OUTSIDE_COVERAGE:'Outside coverage',INDETERMINATE:'Inconclusive'};
@@ -23,12 +23,20 @@ export function parseWebPublications(body:unknown):Publication[]{
  const items=(body as {publications:unknown[]}).publications;
  if(!items.every(valid))throw new Error('Public results unavailable');
  return items.map(item=>{
-  const {catalogAssociation:raw,...rest}=item;
+  const {catalogAssociation:raw,followUpEligible:rawReview,...rest}=item;
   const association=parseCatalogAssociation(raw);
   // Even a syntactically valid negative must agree with the cited public
   // fact and a completed catalog check; omit inconsistent optional context.
   const catalogAssociation=association?.assessment==='QUALIFIED_NO_MATCH'&&(!rest.facts?.includes('SSO_NO_ELIGIBLE_MATCH')||!rest.checks.some(c=>c.test==='solar_system:known_match'&&c.status==='COMPLETE'))?undefined:association;
-  return {...rest,...(rest.outcome==='FOLLOW_UP_CANDIDATE'&&catalogAssociation?{catalogAssociation}:{})};
+  const completeCheck=(test:string)=>rest.checks.some(c=>c.test===test&&c.status==='COMPLETE');
+  const reviewCatalogStatus=catalogAssociation?.checkStatus;
+  const reviewCatalogValid=reviewCatalogStatus==='NOT_APPLICABLE'?!rest.checks.some(c=>c.test==='solar_system:known_match'):
+   ['COMPLETE','UNAVAILABLE','INDETERMINATE','OUTSIDE_COVERAGE'].includes(reviewCatalogStatus??'')&&rest.checks.some(c=>c.test==='solar_system:known_match'&&c.status===reviewCatalogStatus);
+  const followUpEligible=rest.outcome==='WATCH'&&(rawReview===false||rawReview===true&&reviewCatalogValid&&
+   !rest.facts?.some(f=>f==='TERMINAL_ARTIFACT'||f==='EXPLANATORY_ASSOCIATION')&&
+   ['POSITIVE_SIGNAL','TRIGGER_TRIPLET_PRESENT','MOTION_STATIONARY_RELIABLE'].every(f=>rest.facts?.includes(f))&&
+   ['photometry:epochs','stamps:morphology','solar_system:motion'].every(completeCheck))?rawReview:undefined;
+  return {...rest,...(followUpEligible!==undefined?{followUpEligible}:{}),...((rest.outcome==='FOLLOW_UP_CANDIDATE'||followUpEligible===true)&&catalogAssociation?{catalogAssociation}:{})};
  });
 }
 export function publicationUpdate(previous:WebPublicationState,items:Publication[]|null):WebPublicationState{
@@ -204,6 +212,9 @@ export function matchPublications(items:Publication[],query:string):Publication[
 export function VerdictChip({outcome}:{outcome:string}){
  return <span className={`verdict-chip verdict-${verdictTone[outcome]??'muted'}`}>{label[outcome]}</span>;
 }
+function FollowUpReviewBadge({p}:{p:Publication}){
+ return p.outcome==='WATCH'&&p.followUpEligible===true?<span className="pub-review-chip" title="Current evidence eligibility; original Watch decision unchanged">Eligible for follow-up review</span>:null;
+}
 export function WebPublicationTile({publication:p}:{publication:Publication}){
  const [failed,setFailed]=useState(false);
  const imageUrl='/api/v1/community/web-publications/'+p.id+'/images/difference?'+new URLSearchParams({author:p.author,object:p.object}).toString();
@@ -255,7 +266,7 @@ function PublicationEvidence({p}:{p:Publication}){
   {checks.length>0&&<ul className="object-check-chips" aria-label="Scientific checks">{checks.map((c,i)=><li key={i} className={`object-check-chip check-${c.status.toLowerCase().replaceAll('_','-')}`} title={statusLabels[c.status]}><span aria-hidden="true">{statusIcons[c.status]}</span>{testLabels[c.test]}<span className="sr-only">: {statusLabels[c.status]}</span></li>)}</ul>}
   <EvidenceTriplet url={plane=>publicationImageUrl(p,plane)}/>
   <LightCurve epochs={epochs}/>
-  <footer className="object-expanded-foot"><span>{p.outcome==='FOLLOW_UP_CANDIDATE'&&<>{catalogAssociationDescription(p.catalogAssociation)}<br/></>}AI assessment, not independently confirmed. Unavailable checks don't rule anything out.</span><a className="object-source-link" href={'https://alerce.online/object/'+encodeURIComponent(p.object)} target="_blank" rel="noreferrer">Explore source in ALeRCE ↗</a></footer>
+  <footer className="object-expanded-foot"><span>{p.followUpEligible===true&&<>The current evidence policy permits follow-up review. The original Watch verdict is unchanged; no new model evaluation or observation was made.<br/></>}{(p.outcome==='FOLLOW_UP_CANDIDATE'||p.followUpEligible===true)&&<>{catalogAssociationDescription(p.catalogAssociation)}<br/></>}AI assessment, not independently confirmed. Unavailable checks don't rule anything out.</span><a className="object-source-link" href={'https://alerce.online/object/'+encodeURIComponent(p.object)} target="_blank" rel="noreferrer">Explore source in ALeRCE ↗</a></footer>
  </div>;
 }
 function PublicationThumbnail({p,group=false}:{p:Publication;group?:boolean}){
@@ -284,8 +295,8 @@ function PublicationPost({p,renderAvatar,initiallyOpen=false}:{p:Publication;ren
   <div className="pub-top">
    {!expanded&&<PublicationThumbnail key={p.id} p={p}/>}
    <div className="pub-main">
-    <header className="pub-head"><h2 className="pub-object">{p.object}</h2><VerdictChip outcome={p.outcome}/></header>
-    <p className="pub-headline">{trend?.text??summaryLabels[p.outcome]??label[p.outcome]}{p.outcome==='FOLLOW_UP_CANDIDATE'&&<><br/><small>{catalogAssociationLabel(p.catalogAssociation)}</small></>}</p>
+    <header className="pub-head"><h2 className="pub-object">{p.object}</h2><VerdictChip outcome={p.outcome}/><FollowUpReviewBadge p={p}/></header>
+    <p className="pub-headline">{trend?.text??summaryLabels[p.outcome]??label[p.outcome]}{(p.outcome==='FOLLOW_UP_CANDIDATE'||p.followUpEligible===true)&&<><br/><small>{catalogAssociationLabel(p.catalogAssociation)}</small></>}</p>
     <PublicationMeta p={p} renderAvatar={renderAvatar} expanded={expanded} onToggle={()=>setExpanded(v=>!v)}/>
    </div>
   </div>
@@ -306,7 +317,7 @@ export function groupPublications(items:Publication[]):PublicationGroup[]{
 function GroupReport({p,renderAvatar}:{p:Publication;renderAvatar?:AvatarRenderer}){
  const [expanded,setExpanded]=useState(false);
  return <section className="pub-group-report" id={'publication-'+p.id} aria-label={'Report by '+p.author}>
-  <div className="pub-report-head"><VerdictChip outcome={p.outcome}/><p className="pub-headline">{curveSummary(p.epochs)?.text??summaryLabels[p.outcome]??label[p.outcome]}{p.outcome==='FOLLOW_UP_CANDIDATE'&&<><br/><small>{catalogAssociationLabel(p.catalogAssociation)}</small></>}</p></div>
+  <div className="pub-report-head"><VerdictChip outcome={p.outcome}/><FollowUpReviewBadge p={p}/><p className="pub-headline">{curveSummary(p.epochs)?.text??summaryLabels[p.outcome]??label[p.outcome]}{(p.outcome==='FOLLOW_UP_CANDIDATE'||p.followUpEligible===true)&&<><br/><small>{catalogAssociationLabel(p.catalogAssociation)}</small></>}</p></div>
   <PublicationMeta p={p} renderAvatar={renderAvatar} expanded={expanded} onToggle={()=>setExpanded(v=>!v)}/>
   {expanded&&<PublicationEvidence p={p}/>}
  </section>;
