@@ -148,8 +148,8 @@
 :root.astragents-cloud-theme .sp-icon-button,:root.astragents-cloud-theme .sp-actions .feed-share-action,:root.astragents-cloud-theme .sp-analysis-actions .feed-share-action{display:inline-flex;align-items:center;justify-content:center;width:46px;height:46px;padding:0;border:0;border-radius:50%;background:#1a1e24;color:#e4e4e6;font:inherit;text-decoration:none;cursor:pointer;transition:background .15s ease}
 :root.astragents-cloud-theme .sp-icon-button:hover,:root.astragents-cloud-theme .sp-actions .feed-share-action:hover,:root.astragents-cloud-theme .sp-analysis-actions .feed-share-action:hover{background:#262b33}
 :root.astragents-cloud-theme .sp-icon-button[aria-expanded=true]{background:rgba(232,185,120,.16);color:#f4ca8b}
-:root.astragents-cloud-theme .feed-share-action.is-copied{color:#8ac7b0}
-:root.astragents-cloud-theme .feed-share-action.is-failed{color:#ef999b}
+:root.astragents-cloud-theme .sp-actions .feed-share-action.is-copied,:root.astragents-cloud-theme .sp-analysis-actions .feed-share-action.is-copied{color:#8ac7b0;background:rgba(138,199,176,.12)}
+:root.astragents-cloud-theme .sp-actions .feed-share-action.is-failed,:root.astragents-cloud-theme .sp-analysis-actions .feed-share-action.is-failed{color:#ef999b;background:rgba(239,153,155,.12)}
 :root.astragents-cloud-theme .sp .pub-headline{margin:0;font-size:19px;font-weight:500;line-height:1.45;color:#e4e4e6}
 :root.astragents-cloud-theme .sp-by{display:flex;align-items:center;gap:12px;width:100%;margin:2px 0 0;padding:6px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:left}
 :root.astragents-cloud-theme button.sp-by{cursor:pointer;border-radius:12px}
