@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {fileURLToPath} from 'node:url';
+import {readFileSync} from 'node:fs';
 import {build} from 'esbuild';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
@@ -134,8 +135,30 @@ test('research funding choices stay visible without a connected key and link onl
  assert.doesNotMatch(html,/disabled=""/);assert.equal(researchStartStatus(disconnected,'BYOK').canStart,false);
  const connected=renderToStaticMarkup(React.createElement(ResearchFundingMethods,{data:{...disconnected,byokConfigured:true},funding:'BYOK',locked:true,onChange:()=>{},onOpenFundingSettings:()=>{}}));
  assert.match(connected,/your OpenAI API key/);assert.match(connected,/no fallback to credits/);assert.doesNotMatch(connected,/Connect an API key/);assert.doesNotMatch(connected,/type="password"|Remove API key/);
+});
+test('the initial research render does not claim an idle or first-investigation state before the server responds',()=>{
  const initial=renderToStaticMarkup(React.createElement(WebResearchWorkspace,{port:{load:async()=>{throw new Error('SSR did not mount')},detail:async()=>{},start:async()=>{},cancel:async()=>{},connectKey:async()=>{throw new Error('must not connect from research')},removeKey:async()=>{throw new Error('must not remove from research')}},onOpenFundingSettings:()=>{}}));
- assert.match(initial,/Funding method/);assert.doesNotMatch(initial,/type="password"|sk-…|Remove API key|Connect key/);
+ assert.match(initial,/Loading[^<]*research/i);
+ assert.doesNotMatch(initial,/Funding method|type="radio"|Start your first investigation|Start a new investigation|Start investigation|type="password"|sk-…|Remove API key|Connect key/);
+});
+test('initial research still permits retrying a persisted owner-scoped request without offering a new start',()=>{
+ const priorWindow=Object.getOwnPropertyDescriptor(globalThis,'window');
+ const stored=new Map();
+ const storage={getItem:key=>stored.get(key)??null,setItem:(key,value)=>stored.set(key,value),removeItem:key=>stored.delete(key)};
+ savePendingResearchStart('owner-a',{key:id,funding:'BYOK'},storage);
+ try{
+  Object.defineProperty(globalThis,'window',{configurable:true,value:{sessionStorage:storage}});
+  const html=renderToStaticMarkup(React.createElement(WebResearchWorkspace,{port:{},ownerScope:'owner-a'}));
+  assert.match(html,/Confirm previous start request/);const retry=html.match(/<button[^>]*>Retry same start request<\/button>/)?.[0];assert.ok(retry);assert.doesNotMatch(retry,/\bdisabled=/);
+  assert.doesNotMatch(html,/Funding method|type="radio"|Start your first investigation|Start a new investigation|Start investigation/);
+  const other=renderToStaticMarkup(React.createElement(WebResearchWorkspace,{port:{},ownerScope:'owner-b'}));
+  assert.doesNotMatch(other,/Retry same start request/);
+ }finally{if(priorWindow)Object.defineProperty(globalThis,'window',priorWindow);else delete globalThis.window;}
+});
+test('the cloud theme is active in the initial HTML before the JavaScript module runs',()=>{
+ const html=readFileSync(new URL('../frontend/index.html',import.meta.url),'utf8');
+ assert.match(html,/<html\b[^>]*\bclass="[^"]*\bastragents-cloud-theme\b[^"]*"/);
+ assert.match(html,/<meta name="color-scheme" content="dark"\s*\/?>(?=[\s\S]*<script type="module")/);
 });
 test('history keeps server chronology, actual credit outcome and only terminal report actions',()=>{
  const jobs=[{...job,id:'recent',objectLabel:'ZTF26recent',phase:'PARTIAL',createdAt:'2026-12-04T08:00:00.000Z',creditState:'CHARGED',modelCalls:5},{...job,id:'older',phase:'FAILED',createdAt:'2026-12-03T08:00:00.000Z',creditState:'REFUNDED'}];
@@ -159,6 +182,10 @@ test('stale funding never suggests a fresh start, while an uncertain idempotent 
  assert.equal(awaiting.disabled,true);assert.match(awaiting.note,/Waiting for updated/);
  const retry=researchLaunchPresentation(ready,'PLATFORM','offline',false,false,{key:id,funding:'PLATFORM'});
  assert.equal(retry.disabled,false);assert.match(retry.note,/Retry the same request/);
+ const active=researchLaunchPresentation(state,'PLATFORM','',false,false,null);
+ assert.equal(active.canStart,false);assert.equal(active.disabled,true);
+ const activeRetry=researchLaunchPresentation(state,'PLATFORM','',false,false,{key:id,funding:'PLATFORM'});
+ assert.equal(activeRetry.canStart,false);assert.equal(activeRetry.disabled,false);assert.match(activeRetry.note,/Retry the same request/);
 });
 
 test('report opens as a focused view with raw provenance collapsed and plain-language copy',()=>{
