@@ -237,9 +237,9 @@ function ShareButton({p}:{p:Publication}){
   }catch{setState('failed');}
   timer.current=window.setTimeout(()=>setState('idle'),2200);
  };
- return <button type="button" className={state==='idle'?'feed-share-action':'feed-share-action is-'+state} onClick={()=>void share()} aria-label={state==='idle'?'Share link to '+p.object:undefined} title={state==='idle'?'Copy link':undefined}>
-  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{state==='copied'?<path d="m5 12 5 5 9-10"/>:<><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></>}</svg>
-  <span aria-live="polite" className={state==='idle'?'sr-only':undefined}>{state==='copied'?'Link copied':state==='failed'?'Copy failed':''}</span>
+ return <button type="button" className={state==='idle'?'feed-share-action':'feed-share-action is-'+state} onClick={()=>void share()} aria-label={'Copy link to '+p.object} title={state==='copied'?'Link copied':state==='failed'?'Copy failed. Try again.':'Copy link'}>
+  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{state==='copied'?<path d="m5 12 5 5 9-10"/>:state==='failed'?<path d="m7 7 10 10M17 7 7 17"/>:<><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></>}</svg>
+  <span aria-live="polite" className="sr-only">{state==='copied'?'Link copied':state==='failed'?'Copy failed':''}</span>
  </button>;
 }
 
