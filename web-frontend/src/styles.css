@@ -129,9 +129,9 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .primary-button:disabled { opacity: .35; cursor: default; box-shadow: none; }
 
 /* Avatar */
-.avatar-shell { --avatar-size: 152px; flex: 0 0 var(--avatar-size); width: var(--avatar-size); min-width: var(--avatar-size); height: var(--avatar-size); min-height: var(--avatar-size); aspect-ratio: 1 / 1; position: relative; z-index: 2; border-radius: 50%; padding: 5px; background: white; box-shadow: 0 0 0 1px rgba(32,33,36,.08), 0 18px 48px rgba(35,42,40,.09); }
-.avatar-shell.is-active::before { content: ''; position: absolute; inset: -6px; border-radius: inherit; background: conic-gradient(var(--a), var(--b), var(--c), var(--a)); animation: rotate 2.6s linear infinite; z-index: -1; }
-.avatar-shell.is-active::after { content: ''; position: absolute; inset: -3px; border-radius: inherit; background: white; z-index: -1; }
+.avatar-shell { --avatar-size: 152px; box-sizing: border-box; flex: 0 0 var(--avatar-size); width: var(--avatar-size); min-width: var(--avatar-size); height: var(--avatar-size); min-height: var(--avatar-size); aspect-ratio: 1 / 1; position: relative; z-index: 2; border-radius: 50%; overflow: hidden; padding: 0; background: transparent; }
+/* agent-avatars places a 96-unit circle inside its 128-unit SVG. */
+.agent-avatar-image { display: block; width: 100%; height: 100%; transform: scale(calc(128 / 96)); user-select: none; }
 .orbital-avatar { position: relative; width: 100%; min-width: 0; height: 100%; min-height: 0; aspect-ratio: 1 / 1; overflow: hidden; border-radius: 50%; background: conic-gradient(from 35deg, var(--a), var(--b) 36%, var(--c) 68%, var(--a)); }
 .avatar-glow { position: absolute; width: 58%; height: 58%; right: -2%; top: -2%; border-radius: 50%; background: rgba(255,255,255,.42); filter: blur(calc(var(--avatar-size) * .055)); mix-blend-mode: screen; }
 .avatar-art {position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;}
@@ -384,7 +384,6 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .ranking-row:hover { background: rgba(246,247,245,.72); }
 .ranking-row.is-current { margin: 8px 0; border: 0; border-radius: 14px; background: #f4f1df; }
 .ranking-position { color: #8b8f8e; font: 650 12px/1 ui-monospace, SFMono-Regular, Consolas, monospace; text-align: center; }
-.ranking-row .avatar-shell { padding: 2px; box-shadow: 0 0 0 1px rgba(32,33,36,.08); }
 .ranking-identity { min-width: 0; display: flex; flex-direction: column; gap: 5px; }
 .ranking-identity strong { overflow: hidden; text-overflow: ellipsis; font-size: 13px; letter-spacing: -.01em; }
 .ranking-identity em { margin-left: 8px; padding: 4px 6px; border-radius: 999px; background: #202124; color: white; font: 700 7px/1 ui-monospace, SFMono-Regular, Consolas, monospace; font-style: normal; letter-spacing: .08em; vertical-align: 2px; }
@@ -482,7 +481,6 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .candidate-section-title h2 { margin: 10px 0 0; font-size: 28px; letter-spacing: -.045em; }
 .candidate-section-title .text-button { display: inline-flex; align-items: center; gap: 8px; }
 .decision-list > div { min-height: 74px; display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 16px; border-bottom: 1px solid #e5e7e4; }
-.decision-list .avatar-shell { padding: 1.5px; box-shadow: 0 0 0 1px rgba(32,33,36,.08); }
 .decision-list span { display: flex; flex-direction: column; gap: 5px; }
 .decision-list strong { font-size: 12px; }
 .decision-list small { color: #9b9e9d; font: 500 8px/1 ui-monospace, SFMono-Regular, Consolas, monospace; }
