@@ -8,6 +8,7 @@ import {decodeFitsImage} from './fits-image.mjs';
 import {descriptiveStampMorphology} from './stamp-morphology-context.mjs';
 import {signedDifferenceHistory} from './signed-difference-history.mjs';
 import {scientificResources} from './scientific-resources.generated.mjs';
+import {deriveToolApplicability} from './web-research-applicability.mjs';
 export const WEB_RESEARCH_TESTS = Object.freeze(['photometry:epochs','photometry:onset','stamps:morphology','solar_system:motion','solar_system:known_match']);
 export function isWebResearchTest(tool,purpose) {return WEB_RESEARCH_TESTS.includes(tool+':'+purpose);}
 // Preserve the existing deterministic scientific policy on every verified packet
@@ -37,20 +38,31 @@ function exactSso(verification,packetId,triggerCandid){
 }
 const morphologyFields=['epoch_id','jd','band','isdiffpos','centroid_offset_px','dipole_score','masked_fraction','masked_fraction_center_5x5','masked_fraction_stamp','nneg','nbad','fwhm_px','elong','psf_fit_chi2'];
 export function makeVerifiedBundleTools({loadBundle,verifyBundle,readZip}) {
- return {async execute({state,pending,signal,lease,revision}) {
+ async function verifiedContext({state,signal,lease,revision}){
+  signal?.throwIfAborted();
+  const loaded=await loadBundle(state.id,{state,lease,revision});
+  if(!loaded||loaded.bundle.packet_id!==state.objectId)return null;
+  const verified=await verifyBundle(loaded);
+  const packet=verified.artifacts.find(x=>x.kind==='PACKET_ARCHIVE');
+  if(packet?.sha256!==state.packetHash)return null;
+  signal?.throwIfAborted();
+  return {loaded,verified,packet};
+ }
+ return {async inspectApplicability(args){
+  const context=await verifiedContext(args);
+  if(!context)throw new Error('TOOL_APPLICABILITY_INVALID');
+  return deriveToolApplicability(args.state,context.verified);
+ },async execute({state,pending,signal,lease,revision}) {
   const photometry=pending.tool==='photometry'&&pending.purpose==='epochs';
   const history=pending.tool==='photometry'&&pending.purpose==='onset';
   const solar=pending.tool==='solar_system'&&pending.purpose==='known_match';
   const motion=pending.tool==='solar_system'&&pending.purpose==='motion';
   const morphology=pending.tool==='stamps'&&pending.purpose==='morphology';
   if(!isWebResearchTest(pending.tool,pending.purpose))return {status:'UNAVAILABLE'};
-  signal?.throwIfAborted();
-  const loaded=await loadBundle(state.id,{state,lease,revision});
-  if(!loaded||loaded.bundle.packet_id!==state.objectId)return {status:'INVALID'};
-  const verified=await verifyBundle(loaded);
+  const context=await verifiedContext({state,signal,lease,revision});
+  if(!context)return {status:'INVALID'};
+  const {loaded,verified,packet}=context;
   const evidence=verified.sso_verification;
-  const packet=verified.artifacts.find(x=>x.kind==='PACKET_ARCHIVE');
-  if(packet?.sha256!==state.packetHash)return {status:'INVALID'};
   let members,meta,assessment;
   if(photometry||history||motion||morphology||verified.deterministic_verification){
    const bytes=loaded.artifacts.get('PACKET_ARCHIVE');

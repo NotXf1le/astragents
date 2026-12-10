@@ -1,7 +1,7 @@
 // One durable scientific turn; dependency injection keeps provider selection,
 // artifact verification and execution policy outside the model.
 import {ModelRequestError,permanentModelRequestReason} from './web-model-error.mjs';
-import { checkpoint, restore, propose, recordTool, retryTechnicalTool, exhaust, fail, rejectModelDecision, providerDenied, requestRejected } from './web-scientific-controller.mjs';
+import { checkpoint, restore, propose, recordTool, retryTechnicalTool, recordToolApplicability, retryToolApplicability, failToolApplicability, exhaust, fail, rejectModelDecision, providerDenied, requestRejected } from './web-scientific-controller.mjs';
 const mapped = phase => phase==='WAITING_TOOL'?'RUNNING':phase;
 // Retry only a thrown, explicitly transient infrastructure failure. Adapter
 // dispositions (including scientific UNAVAILABLE/INVALID) remain final.
@@ -58,6 +58,27 @@ export async function runResearchTurn({ repository, owner, clock, model, tools, 
  }
  if(state.phase!=='RUNNING')throw new Error('JOB_SNAPSHOT_PHASE_MISMATCH');
  if(job.model_calls>=job.max_model_calls)return save(job.revision,exhaust(state,state.revision));
+ // One read-only verified preflight turn precedes any model reservation. It
+ // consumes no scientific step or inference and grants a fresh lease to the
+ // subsequent provider call. Older checkpoints acquire this metadata once.
+ if(typeof tools.inspectApplicability==='function'&&!Object.hasOwn(state,'toolApplicability')){
+  try{
+   const applicability=await tools.inspectApplicability({state:structuredClone(state),lease,revision:job.revision,signal:AbortSignal.timeout((leaseSeconds-1)*1000)});
+   state=recordToolApplicability(state,state.revision,applicability);
+  }catch(error){
+   const retryable=!invalidToolError(error)&&retryableToolError(error);
+   if(retryable&&(state.toolApplicabilityRetries??0)<1){
+    state=retryToolApplicability(state,state.revision);state.retryNotBefore=clock()+5;
+    onDiagnostic({code:'TOOL_APPLICABILITY_RETRY',modelCalls:job.model_calls,checks:state.evidence.length});
+   }else{
+    const reason=retryable?'TOOL_APPLICABILITY_UNAVAILABLE':'TOOL_APPLICABILITY_INVALID';
+    state=failToolApplicability(state,state.revision,reason);
+    onDiagnostic({code:reason,modelCalls:job.model_calls,checks:state.evidence.length});
+   }
+  }
+  if(!await authorize({job,lease,state,revision:job.revision}))return save(job.revision,fail(original,original.revision));
+  return save(job.revision,state);
+ }
  // CAS reservation precedes model I/O. A crash consumes the reserved call,
  // even if the caller never received a response; budget survives restarts.
  const reserved=await repository.reserveModelCall(lease,job.revision,clock());
