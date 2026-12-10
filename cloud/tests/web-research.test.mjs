@@ -31,3 +31,17 @@ test('D1 lease, budget reservation, restart and cancellation',async ()=>{
  assert.equal(await y.claim('b',22,10),null);
  } finally {a.close();b.close();rmSync(dir,{recursive:true,force:true})}
 });
+
+ test('retry deadline survives release and never blocks a different ready job',async()=>{
+ const db=new DatabaseSync(':memory:');try{
+ db.exec("CREATE TABLE users(id TEXT PRIMARY KEY); INSERT INTO users VALUES('u');");
+ db.exec(readFileSync(new URL('../migrations/0019_web_research.sql',import.meta.url),'utf8'));
+ const create=db.prepare("INSERT INTO web_research_jobs(id,user_id,request_key,phase,snapshot,max_model_calls,created_at,updated_at) VALUES(?,'u',?,'QUEUED','{}',4,0,0)");
+ create.run('a','a');create.run('b','b');const repo=new WebResearchRepository(adapter(db));
+ const first=await repo.claim('worker',10,120);assert.equal(first.id,'a');
+ assert.equal(await repo.save({id:'a',owner:'worker',generation:first.generation},first.revision,10,JSON.stringify({state:{retryNotBefore:40}}),'RUNNING'),true);
+ const next=await repo.claim('other',11,120);assert.equal(next.id,'b');
+ assert.equal(await repo.claim('third',39,120),null);
+ const ready=await repo.claim('third',40,120);assert.equal(ready.id,'a');assert.equal(ready.generation,2);
+ }finally{db.close()}
+});
