@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import './feed.css';
+import {catalogAssociationDescription,catalogAssociationLabel,parseCatalogAssociation,type CatalogAssociation} from './lib/catalog-association';
 type Epoch={jd:number;band:string;mag:number;error:number|null};
 const validJd=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value)&&value>2400000&&value<2600000;
 const validMagnitude=(value:unknown):value is number=>typeof value==='number'&&Number.isFinite(value)&&value>0&&value<40;
@@ -8,7 +9,7 @@ function validEpoch(value:unknown):value is Epoch{
  const e=value as Epoch;
  return validJd(e.jd)&&['g','r','i'].includes(e.band)&&validMagnitude(e.mag)&&(e.error===null||(typeof e.error==='number'&&Number.isFinite(e.error)&&e.error>=0&&e.error<10));
 }
-export type Publication={id:string;object:string;author:string;authorId?:string;palette:string[];phase:'COMPLETE'|'PARTIAL';outcome:string;publishedAt:string;observationJd?:number|null;facts?:string[];epochs?:Epoch[];checks:Array<{test:string;status:string}>};
+export type Publication={id:string;object:string;author:string;authorId?:string;palette:string[];phase:'COMPLETE'|'PARTIAL';outcome:string;publishedAt:string;observationJd?:number|null;facts?:string[];catalogAssociation?:CatalogAssociation;epochs?:Epoch[];checks:Array<{test:string;status:string}>};
 const label:Record<string,string>={LIKELY_ARTIFACT:'Likely artifact',KNOWN_OBJECT:'Known object',WATCH:'Watch',FOLLOW_UP_CANDIDATE:'Follow-up candidate',INSUFFICIENT_EVIDENCE:'Insufficient evidence',BUDGET_EXHAUSTED:'Scientific check limit reached',MODEL_BUDGET_EXHAUSTED:'Model call limit reached'};
 const testLabels:Record<string,string>={'photometry:epochs':'Photometry','photometry:onset':'Photometric history','photometry:color':'Color','stamps:subtraction':'Subtraction','stamps:morphology':'Image morphology','catalog:position':'Catalog position','catalog:association':'Catalog association','solar_system:motion':'Motion fit','solar_system:known_match':'Known solar-system match','multiwavelength:xray':'X-ray archive','multiwavelength:infrared':'Infrared archive','multiwavelength:ultraviolet':'Ultraviolet archive','multiwavelength:radio':'Radio archive'};
 const statusLabels:Record<string,string>={COMPLETE:'Evidence checked',UNAVAILABLE:'Source unavailable',INVALID:'Evidence invalid',OUTSIDE_COVERAGE:'Outside coverage',INDETERMINATE:'Inconclusive'};
@@ -21,7 +22,14 @@ export function parseWebPublications(body:unknown):Publication[]{
  if(!body||typeof body!=='object'||!Array.isArray((body as {publications?:unknown}).publications))throw new Error('Public results unavailable');
  const items=(body as {publications:unknown[]}).publications;
  if(!items.every(valid))throw new Error('Public results unavailable');
- return items;
+ return items.map(item=>{
+  const {catalogAssociation:raw,...rest}=item;
+  const association=parseCatalogAssociation(raw);
+  // Even a syntactically valid negative must agree with the cited public
+  // fact and a completed catalog check; omit inconsistent optional context.
+  const catalogAssociation=association?.assessment==='QUALIFIED_NO_MATCH'&&(!rest.facts?.includes('SSO_NO_ELIGIBLE_MATCH')||!rest.checks.some(c=>c.test==='solar_system:known_match'&&c.status==='COMPLETE'))?undefined:association;
+  return {...rest,...(rest.outcome==='FOLLOW_UP_CANDIDATE'&&catalogAssociation?{catalogAssociation}:{})};
+ });
 }
 export function publicationUpdate(previous:WebPublicationState,items:Publication[]|null):WebPublicationState{
  return items===null?{items:previous.items,status:previous.status==='ready'||previous.status==='stale'?'stale':'error'}:{items,status:'ready'};
@@ -202,7 +210,7 @@ export function WebPublicationTile({publication:p}:{publication:Publication}){
  const path=publicPublicationPath(p.id);
  return <a className="result-tile web-publication-tile" href={path} onClick={event=>navigateInApp(path,event)} aria-label={`Open ${p.object}: ${label[p.outcome]}`}>
   {failed?<span className="result-image-unavailable">Image unavailable</span>:<img src={imageUrl} alt={`Difference cutout for ${p.object}`} loading="lazy" decoding="async" onError={()=>setFailed(true)}/>}
-  <span className="result-overlay"><VerdictChip outcome={p.outcome}/><strong>{p.object}</strong></span>
+  <span className="result-overlay"><VerdictChip outcome={p.outcome}/><strong>{p.object}</strong>{p.outcome==='FOLLOW_UP_CANDIDATE'&&<small>{catalogAssociationLabel(p.catalogAssociation)}</small>}</span>
  </a>;
 }
 function ShareButton({p}:{p:Publication}){
@@ -240,14 +248,14 @@ function ImageViewer({p,url,onClose}:{p:Publication;url:(plane:string)=>string;o
 }
 type AvatarRenderer=(palette:string[],author:string,authorId?:string)=>ReactNode;
 function PublicationEvidence({p}:{p:Publication}){
- const facts=knownFacts(p.facts),checks=orderedChecks(p.checks),epochs=p.epochs??[];
+ const facts=knownFacts(p.facts).filter(f=>p.outcome!=='FOLLOW_UP_CANDIDATE'||f!=='SSO_NO_ELIGIBLE_MATCH'),checks=orderedChecks(p.checks),epochs=p.epochs??[];
  return <div className="pub-evidence" id={'publication-evidence-'+p.id}>
   {curveSummary(epochs)&&<p className="pub-summary">{summaryLabels[p.outcome]}</p>}
   {facts.length>0&&<ul className="pub-findings">{facts.map(f=><li key={f}>{factLabels[f]}</li>)}</ul>}
   {checks.length>0&&<ul className="object-check-chips" aria-label="Scientific checks">{checks.map((c,i)=><li key={i} className={`object-check-chip check-${c.status.toLowerCase().replaceAll('_','-')}`} title={statusLabels[c.status]}><span aria-hidden="true">{statusIcons[c.status]}</span>{testLabels[c.test]}<span className="sr-only">: {statusLabels[c.status]}</span></li>)}</ul>}
   <EvidenceTriplet url={plane=>publicationImageUrl(p,plane)}/>
   <LightCurve epochs={epochs}/>
-  <footer className="object-expanded-foot"><span>AI assessment, not independently confirmed. Unavailable checks don't rule anything out.</span><a className="object-source-link" href={'https://alerce.online/object/'+encodeURIComponent(p.object)} target="_blank" rel="noreferrer">Explore source in ALeRCE ↗</a></footer>
+  <footer className="object-expanded-foot"><span>{p.outcome==='FOLLOW_UP_CANDIDATE'&&<>{catalogAssociationDescription(p.catalogAssociation)}<br/></>}AI assessment, not independently confirmed. Unavailable checks don't rule anything out.</span><a className="object-source-link" href={'https://alerce.online/object/'+encodeURIComponent(p.object)} target="_blank" rel="noreferrer">Explore source in ALeRCE ↗</a></footer>
  </div>;
 }
 function PublicationThumbnail({p,group=false}:{p:Publication;group?:boolean}){
@@ -277,7 +285,7 @@ function PublicationPost({p,renderAvatar,initiallyOpen=false}:{p:Publication;ren
    {!expanded&&<PublicationThumbnail key={p.id} p={p}/>}
    <div className="pub-main">
     <header className="pub-head"><h2 className="pub-object">{p.object}</h2><VerdictChip outcome={p.outcome}/></header>
-    <p className="pub-headline">{trend?.text??summaryLabels[p.outcome]??label[p.outcome]}</p>
+    <p className="pub-headline">{trend?.text??summaryLabels[p.outcome]??label[p.outcome]}{p.outcome==='FOLLOW_UP_CANDIDATE'&&<><br/><small>{catalogAssociationLabel(p.catalogAssociation)}</small></>}</p>
     <PublicationMeta p={p} renderAvatar={renderAvatar} expanded={expanded} onToggle={()=>setExpanded(v=>!v)}/>
    </div>
   </div>
@@ -298,7 +306,7 @@ export function groupPublications(items:Publication[]):PublicationGroup[]{
 function GroupReport({p,renderAvatar}:{p:Publication;renderAvatar?:AvatarRenderer}){
  const [expanded,setExpanded]=useState(false);
  return <section className="pub-group-report" id={'publication-'+p.id} aria-label={'Report by '+p.author}>
-  <div className="pub-report-head"><VerdictChip outcome={p.outcome}/><p className="pub-headline">{curveSummary(p.epochs)?.text??summaryLabels[p.outcome]??label[p.outcome]}</p></div>
+  <div className="pub-report-head"><VerdictChip outcome={p.outcome}/><p className="pub-headline">{curveSummary(p.epochs)?.text??summaryLabels[p.outcome]??label[p.outcome]}{p.outcome==='FOLLOW_UP_CANDIDATE'&&<><br/><small>{catalogAssociationLabel(p.catalogAssociation)}</small></>}</p></div>
   <PublicationMeta p={p} renderAvatar={renderAvatar} expanded={expanded} onToggle={()=>setExpanded(v=>!v)}/>
   {expanded&&<PublicationEvidence p={p}/>}
  </section>;

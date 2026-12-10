@@ -1,6 +1,7 @@
 import {createContext,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import './web-research-workspace.css';
 import {ResearchStartRejected} from './lib/research-start';
+import {catalogAssociationDescription,catalogAssociationLabel,type CatalogAssociation} from './lib/catalog-association';
 import {LightCurve,VerdictChip,factLabels,navigateInApp,publicPublicationPath,summaryLabels,useWebPublications,type Publication} from './WebPublications';
 export const researchImageUrl=(jobId:string,plane:string)=>'/api/v1/me/web-research/'+encodeURIComponent(jobId)+'/images/'+plane;
 /** Owner-only images need the signed-in request headers, so they are fetched and shown as blob URLs when the port can load them. */
@@ -49,7 +50,7 @@ export type WebResearchStandardMeasurement=WebResearchMeasurement&{label:string;
 export type WebResearchWatchObservationPlan={policyVersion:string;maxRevisitDays:number;revisitBy:string;observationType:string;observation:string;evidenceIds:string[];alternatives:Array<{hypothesis:string;expectedOutcome:string}>};
 type WebResearchObservationTime={julianDate:number;calendarUtcFromJulianDate:string};
 export type WebResearchTimeContext={frozenEvidenceAvailabilityCutoffUtc:string;observationCutoff:WebResearchObservationTime|null;triggerObservation:WebResearchObservationTime|null;observationSource:'VERIFIED_PACKET_PREFLIGHT'|'VERIFIED_PACKET_EVIDENCE'|'UNAVAILABLE'};
-export type WebResearchDetail={job:WebResearchJob;report:{action:string|null;reason:string|null;rationale:string|null;limitation:string|null;revisitBy:string|null;flipCondition:string|null;evidenceIds:string[];measurements?:WebResearchMeasurement[];standardMeasurements?:WebResearchStandardMeasurement[];watchObservationPlan?:WebResearchWatchObservationPlan}|null;evidence:WebResearchEvidence[];cutoff?:string;timeContext?:WebResearchTimeContext;objectLabel?:string;checks?:WebResearchCheck[];publication?:'PUBLIC'|'PRIVATE_DRAFT';publicationReason?:'NO_CONSENT'|'VERIFICATION_FAILED'|'INCOMPLETE'|null};
+export type WebResearchDetail={job:WebResearchJob;report:{action:string|null;reason:string|null;rationale:string|null;limitation:string|null;revisitBy:string|null;flipCondition:string|null;evidenceIds:string[];measurements?:WebResearchMeasurement[];standardMeasurements?:WebResearchStandardMeasurement[];watchObservationPlan?:WebResearchWatchObservationPlan;catalogAssociation?:CatalogAssociation}|null;evidence:WebResearchEvidence[];cutoff?:string;timeContext?:WebResearchTimeContext;objectLabel?:string;checks?:WebResearchCheck[];publication?:'PUBLIC'|'PRIVATE_DRAFT';publicationId?:string;publicationReason?:'NO_CONSENT'|'VERIFICATION_FAILED'|'INCOMPLETE'|null};
 export interface WebResearchPort{
   detail(jobId:string):Promise<WebResearchDetail>;
   publish?(jobId:string):Promise<void>;
@@ -276,7 +277,9 @@ export function ResearchReport({detail,onClose,onPublish,publishing=false,public
   if(!report)return <section className="web-private-report" aria-label="Research report">{back}<div className="web-report-heading"><h3>{detail.objectLabel??'Research report'}</h3></div><p>A verified report is not available for this investigation.</p></section>;
   const result=report.action??report.reason;
   const partial=detail.job.phase==='PARTIAL';
-  const feedPath=publication&&detail.publication==='PUBLIC'?publicPublicationPath(publication.id):null;
+  const matchingPublication=detail.publicationId&&publication?.id!==detail.publicationId?undefined:publication;
+  const feedId=detail.publicationId??matchingPublication?.id;
+  const feedPath=feedId&&detail.publication==='PUBLIC'?publicPublicationPath(feedId):null;
   const openChecks=(detail.checks??[]).filter(c=>c.status!=='COMPLETE'||!c.evidenceId).length;
   return <section className="web-private-report" aria-label="Research report">
     {back}
@@ -285,10 +288,11 @@ export function ResearchReport({detail,onClose,onPublish,publishing=false,public
     <p className="web-report-status">{partial?'Private. The investigation ended before a final conclusion.':detail.publication==='PUBLIC'?'Published to the Feed under your profile.':'Private. Not on the Feed.'} AI assessment, not a confirmed discovery.{feedPath&&<> <a href={feedPath} onClick={event=>navigateInApp(feedPath,event)}>View on Feed →</a></>}</p>
     {!partial&&detail.publication==='PRIVATE_DRAFT'&&detail.publicationReason==='NO_CONSENT'&&<div className="web-research-retry"><p>This report was created before automatic publishing. You can publish its scientific summary to the Feed under your public profile, at no additional cost.</p>{onPublish&&<button type="button" className="primary-button" disabled={publishing} onClick={onPublish}>{publishing?'Publishing…':'Publish report'}</button>}</div>}
     {!partial&&detail.publication==='PRIVATE_DRAFT'&&detail.publicationReason==='VERIFICATION_FAILED'&&<p className="web-research-error" role="status">This report did not pass the automatic checks required for publishing, so it stays private. The report itself is kept.</p>}
-    <div className="web-report-visuals"><ResearchTriplet jobId={detail.job.id}/><LightCurve epochs={Array.isArray(publication?.epochs)&&publication.epochs.length?publication.epochs:reportEpochs(detail.evidence)}/></div>
+    <div className="web-report-visuals"><ResearchTriplet jobId={detail.job.id}/><LightCurve epochs={Array.isArray(matchingPublication?.epochs)&&matchingPublication.epochs.length?matchingPublication.epochs:reportEpochs(detail.evidence)}/></div>
     <div className="web-report-result">
       {!result&&!partial&&<p className="web-report-summary">Result unavailable.</p>}
       {!partial&&result&&summaryLabels[result]&&<p className="web-report-summary">{summaryLabels[result]}</p>}
+      {!partial&&result==='FOLLOW_UP_CANDIDATE'&&<div className="web-report-explanation"><h4>{catalogAssociationLabel(report.catalogAssociation)}</h4><p>{catalogAssociationDescription(report.catalogAssociation)}</p></div>}
       {partial&&<p>The investigation ended without a verified classification or follow-up recommendation.{result&&outcomes[result]?<> Reason: {outcomes[result]}.</>:null}</p>}
       {report.rationale&&<div className="web-report-explanation"><h4>Why the agent thinks so</h4><p>{report.rationale}</p></div>}
       {!report.rationale&&partial&&<p>No model interpretation was recorded. See the checks below.</p>}
@@ -507,7 +511,7 @@ export function WebResearchWorkspace({port,ownerScope,author,onOpenFundingSettin
   const confirmedCancel=()=>{if(!activeJob||!cancellation||!fresh)return;const id=activeJob.id;setCancelId(null);void mutate(()=>port.cancel(id));};
   if(detail)return <ResearchImageContext.Provider value={imageLoader}><section className="web-research-workspace" aria-label="Cloud research">
     {error&&<p className="web-research-error" role="alert">{error}</p>}
-    <div className="web-report-focus" ref={reportRef} tabIndex={-1}><ResearchReport detail={detail} onClose={closeReport} publishing={busy} publication={ownPublication(own.items,detail.objectLabel)} onPublish={port.publish?()=>{const id=detail.job.id;void mutate(async()=>{await port.publish!(id);await openReport(id);});}:undefined}/></div>
+    <div className="web-report-focus" ref={reportRef} tabIndex={-1}><ResearchReport detail={detail} onClose={closeReport} publishing={busy} publication={detail.publicationId?own.items.find(p=>p.id===detail.publicationId):ownPublication(own.items,detail.objectLabel)} onPublish={port.publish?()=>{const id=detail.job.id;void mutate(async()=>{await port.publish!(id);await openReport(id);});}:undefined}/></div>
   </section></ResearchImageContext.Provider>;
   const hasPreviousInvestigation=!!data?.jobs.length;
   const recoveringStart=!!pendingStart&&!busy;

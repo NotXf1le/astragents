@@ -74,3 +74,37 @@ test('terminal consented reports publish immediately without personal or raw dat
  db.database.exec("UPDATE users SET status='DELETED'");assert.equal((await listWebPublications(db)).length,0);assert.equal(await findWebPublication(db,oldId),null);assert.equal((await countRankedPublications(db)).size,0);
  }finally{db.close();}
 });
+
+test('follow-up projection distinguishes cited qualified catalog evidence from unresolved checks, retaining each report ID',async()=>{
+ const {publicWebPublication}=await import('../dist/services/web-publications.js');
+ const hash='a'.repeat(64),availableAt='2026-12-04T07:00:00Z';
+ async function make(id,catalogStatus,qualifies=false){
+  let s=createResearch({id,objectId:'packet',packetHash:hash,cutoff:'2026-12-04T08:00:00Z'});
+  const check=async(tool,purpose,facts,data,status='COMPLETE')=>{
+   s=propose(s,s.revision,{kind:'tool',tool,purpose,question:'q',hypothesis:'h',expectedEvidence:'e'});
+   const artifact={id:tool+'-'+purpose,sha256:await sha256Hex(stableJson(data)),objectId:s.objectId,packetHash:hash,availableAt,verifiedFacts:facts,data};
+   s=recordTool(s,s.revision,s.pending.id,status==='COMPLETE'?{status,artifact}:{status});
+  };
+  await check('photometry','epochs',['PACKET_POLICY_CHECKED','POSITIVE_SIGNAL'],{source:'PACKET_ARCHIVE',cutoffJd:2461378.5,raw:'private-model-input'});
+  await check('stamps','morphology',['TRIGGER_TRIPLET_PRESENT'],{source:'PACKET_ARCHIVE'});
+  await check('solar_system','motion',['MOTION_STATIONARY_RELIABLE'],{source:'PACKET_ARCHIVE'});
+  await check('solar_system','known_match',qualifies?['SSO_NO_ELIGIBLE_MATCH']:[],{source:'SSO_EVIDENCE',conclusion:qualifies?'NO_ELIGIBLE_MATCH':'INDETERMINATE',summary:{schema_version:'sso-investigation-summary-v1',conclusion:qualifies?'NO_ELIGIBLE_MATCH':'INDETERMINATE',diagnostic_conclusion:'NO_ELIGIBLE_MATCH',counts:{candidates_returned:0},query_selection:{resolved_compatible_trigger_identity_found:false}}},catalogStatus);
+  s=propose(s,s.revision,{kind:'finish',action:'FOLLOW_UP_CANDIDATE',rationale:'Private interpretation',limitation:'Private limitation',flipCondition:'A new independent observation',evidenceIds:s.evidence.filter(e=>e.status==='COMPLETE').map(e=>e.id)});
+  return s;
+ }
+ const db=new SqliteD1Database();
+ try{
+  async function publication(s){return publicWebPublication(db,{id:s.id,phase:s.phase,snapshot:JSON.stringify(await checkpoint(s)),packet_id:s.objectId,packet_hash:hash,source_object_id:'ZTF26abc',user_id:'u',username:'test_user',palette_json:'["#123456","#abcdef","#ffffff"]',updated_at:100});}
+  const qualified=await make('qualified','COMPLETE',true),unresolved=await make('unresolved','COMPLETE'),missing=await make('missing','UNAVAILABLE');
+  const rows=await Promise.all([qualified,unresolved,missing].map(publication));
+  assert.deepEqual(rows.map(x=>x.catalogAssociation),[{assessment:'QUALIFIED_NO_MATCH',checkStatus:'COMPLETE'},{assessment:'UNRESOLVED',checkStatus:'COMPLETE'},{assessment:'UNRESOLVED',checkStatus:'UNAVAILABLE'}]);
+  assert.equal(rows[0].facts.includes('SSO_NO_ELIGIBLE_MATCH'),true);assert.equal(rows[1].facts.includes('SSO_NO_ELIGIBLE_MATCH'),false);
+  assert.equal(new Set(rows.map(r=>r.id)).size,3);assert.equal(rows[0].id,await sha256Hex('public-web-research:qualified'));
+  assert.doesNotMatch(JSON.stringify(rows),/Private interpretation|Private limitation|private-model-input|resolved_compatible_trigger_identity_found/);
+  // Old snapshots remain readable and cannot borrow a negative from an
+  // uncited known-match result (even though that check is complete).
+  qualified.report.evidenceIds=qualified.report.evidenceIds.filter(e=>e!=='solar_system-known_match');
+  const old=await publication(qualified);assert.equal(old.id,rows[0].id);assert.deepEqual(old.catalogAssociation,{assessment:'UNRESOLVED',checkStatus:'NOT_CITED'});assert.equal(old.facts.includes('SSO_NO_ELIGIBLE_MATCH'),false);
+  unresolved.evidence.at(-1).data.conclusion='NO_ELIGIBLE_MATCH';assert.equal(await publication(unresolved),null);
+ }finally{db.close();}
+});

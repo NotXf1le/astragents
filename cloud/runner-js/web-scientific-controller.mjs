@@ -9,8 +9,10 @@ import { validateToolApplicability, unavailableResearchTests } from './web-resea
 const statuses = new Set(['COMPLETE','UNAVAILABLE','INVALID','OUTSIDE_COVERAGE','INDETERMINATE']);
 const verifiedFactCodes=new Set(['OTHER','PACKET_POLICY_CHECKED','TERMINAL_ARTIFACT','EXPLANATORY_ASSOCIATION','POSITIVE_SIGNAL','TRIGGER_TRIPLET_PRESENT','MOTION_STATIONARY_RELIABLE','SSO_NO_ELIGIBLE_MATCH']);
 const actions = new Set(['LIKELY_ARTIFACT','KNOWN_OBJECT','WATCH','FOLLOW_UP_CANDIDATE']);
-const followUpChecks=Object.freeze(['photometry:epochs','stamps:morphology','solar_system:motion','solar_system:known_match']);
-const followUpFacts=Object.freeze(['PACKET_POLICY_CHECKED','POSITIVE_SIGNAL','TRIGGER_TRIPLET_PRESENT','MOTION_STATIONARY_RELIABLE','SSO_NO_ELIGIBLE_MATCH']);
+const followUpChecks=Object.freeze(['photometry:epochs','stamps:morphology','solar_system:motion']);
+const knownMatch='solar_system:known_match';
+const unavailableCatalogStatuses=new Set(['UNAVAILABLE','INDETERMINATE','OUTSIDE_COVERAGE']);
+const followUpFacts=Object.freeze(['PACKET_POLICY_CHECKED','POSITIVE_SIGNAL','TRIGGER_TRIPLET_PRESENT','MOTION_STATIONARY_RELIABLE']);
 const tools = Object.freeze({
   photometry: new Set(['epochs','onset','color']),
   stamps: new Set(['subtraction','morphology']),
@@ -58,6 +60,30 @@ export function failToolApplicability(state,rev,reason){
   return append(s,{kind:reason});
 }
 
+// A recommendation for independent observations does not establish identity.
+// The positive-only catalog acquisition cannot normally qualify a negative.
+// It must nevertheless be addressed, without dismissing actual prospective
+// associations or interpreting a missing/invalid result as a non-detection.
+export function assessFollowUpCatalog(state,evidenceIds){
+ const unresolved=(checkStatus,addressed,reason)=>({assessment:'UNRESOLVED',checkStatus,addressed,reason});
+ const evidence=state.evidence.find(e=>e.test?.tool+':'+e.test?.purpose===knownMatch);
+ if(!evidence){
+  const unavailable=unavailableResearchTests(state).some(t=>t.tool+':'+t.purpose===knownMatch);
+  return unavailable?unresolved('NOT_APPLICABLE',true,'TRIGGER_NOT_QUERYABLE'):unresolved('UNATTEMPTED',false,'CATALOG_CHECK_REQUIRED');
+ }
+ if(unavailableCatalogStatuses.has(evidence.status))return unresolved(evidence.status,true,'CATALOG_EVIDENCE_UNAVAILABLE');
+ if(evidence.status!=='COMPLETE')return unresolved(evidence.status,false,'CATALOG_EVIDENCE_INVALID');
+ if(evidenceIds!==undefined&&!new Set(evidenceIds).has(evidence.id))return unresolved('NOT_CITED',false,'CATALOG_EVIDENCE_NOT_CITED');
+ if(evidence.verifiedFacts?.includes('SSO_NO_ELIGIBLE_MATCH'))return {assessment:'QUALIFIED_NO_MATCH',checkStatus:'COMPLETE',addressed:true};
+ const data=evidence.data,summary=data?.summary;
+ if(data?.source!=='SSO_EVIDENCE'||data.conclusion!=='INDETERMINATE'||summary?.schema_version!=='sso-investigation-summary-v1'||summary.conclusion!==data.conclusion||!Number.isSafeInteger(summary.counts?.candidates_returned)||summary.counts.candidates_returned<0||typeof summary.query_selection?.resolved_compatible_trigger_identity_found!=='boolean')return unresolved('COMPLETE',false,'CATALOG_RESULT_UNRECOGNIZED');
+ // NONE by itself can conceal unresolved unnumbered candidates or a single
+ // compatible epoch. Only a recorded zero-row result with no resolved trigger
+ // identity allows the model to consider a provisional recommendation.
+ if(!['NONE','NO_ELIGIBLE_MATCH'].includes(summary.diagnostic_conclusion)||summary.counts.candidates_returned!==0||summary.query_selection.resolved_compatible_trigger_identity_found)return unresolved('COMPLETE',false,'CATALOG_IDENTITY_UNRESOLVED');
+ return unresolved('COMPLETE',true,'UNQUALIFIED_CATALOG_RESULT');
+}
+
 // A scientific option is eligible if the recorded facts support it. This is
 // not a recommendation: the researcher still decides which action to justify
 // and must cite the supporting evidence and supply the required report fields.
@@ -77,7 +103,9 @@ export function assessResearchEligibility(state,evidenceIds){
   const missingChecks=followUpChecks.filter(test=>!citedChecks.has(test)).map(test=>({
     test,status:available.some(e=>testKey(e)===test)?'NOT_CITED':state.evidence.find(e=>testKey(e)===test)?.status??(unavailable.has(test)?'NOT_APPLICABLE':'UNATTEMPTED'),
   }));
-  const missingFacts=followUpFacts.filter(f=>!hasFact(f,cited));
+  const catalog=assessFollowUpCatalog(state,evidenceIds);
+  if(!catalog.addressed&&catalog.checkStatus!=='COMPLETE')missingChecks.push({test:knownMatch,status:catalog.checkStatus});
+  const missingFacts=followUpFacts.filter(f=>!hasFact(f,f==='MOTION_STATIONARY_RELIABLE'?cited.filter(e=>testKey(e)==='solar_system:motion'):cited));
   const blockedActions={};
   for(const action of actions){
     let reason;
@@ -88,14 +116,14 @@ export function assessResearchEligibility(state,evidenceIds){
     else if(action==='LIKELY_ARTIFACT'&&!hasFact('TERMINAL_ARTIFACT',cited))reason='ARTIFACT_NOT_VERIFIED';
     else if(action==='KNOWN_OBJECT'&&!hasFact('EXPLANATORY_ASSOCIATION',cited))reason='ASSOCIATION_NOT_VERIFIED';
     else if(action==='FOLLOW_UP_CANDIDATE'&&missingChecks.length)reason='FOLLOW_UP_EVIDENCE_REQUIRED';
-    else if(action==='FOLLOW_UP_CANDIDATE'&&missingFacts.length)reason='FOLLOW_UP_SCIENTIFIC_EVIDENCE_REQUIRED';
+    else if(action==='FOLLOW_UP_CANDIDATE'&&(missingFacts.length||!catalog.addressed))reason='FOLLOW_UP_SCIENTIFIC_EVIDENCE_REQUIRED';
     if(reason)blockedActions[action]=reason;
   }
   return {
     eligibleActions:[...actions].filter(action=>!blockedActions[action]),
     blockedActions,precedence,
     precedenceEvidenceIds:precedence?available.filter(e=>e.verifiedFacts?.includes(hasTerminal?'TERMINAL_ARTIFACT':'EXPLANATORY_ASSOCIATION')).map(e=>e.id):[],
-    followUp:{requiredChecks:[...followUpChecks],requiredFacts:[...followUpFacts],missingChecks,missingFacts},
+    followUp:{requiredChecks:[...followUpChecks],requiredFacts:[...followUpFacts],missingChecks,missingFacts,catalog},
     knownMatchStatus:state.evidence.find(e=>testKey(e)==='solar_system:known_match')?.status??(unavailable.has('solar_system:known_match')?'NOT_APPLICABLE':'UNATTEMPTED'),
     insufficientAllowed:state.attempted.length>0,
   };

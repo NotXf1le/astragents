@@ -272,3 +272,29 @@ test('the active job shows a stage stepper and unavailable funding cannot be sel
  const emptyNoKey=renderToStaticMarkup(React.createElement(ResearchFundingMethods,{data:{...state,jobs:[],platformReady:true,balance:0,byokConfigured:false},funding:'PLATFORM',locked:false,onChange:()=>{},onOpenFundingSettings:()=>{}}));
  assert.match(emptyNoKey,/Connect an API key/);
 });
+
+test('owner report renders catalog uncertainty without converting complete, absent or uncited checks into a negative',async t=>{
+ const catalogEvidence={...evidence,id:'catalog-evidence',data:{source:'SSO_EVIDENCE',conclusion:'NO_ELIGIBLE_MATCH'}};
+ const check={tool:'solar_system',purpose:'known_match',status:'COMPLETE',evidenceId:catalogEvidence.id,facts:['SSO_NO_ELIGIBLE_MATCH']};
+ const complete={...detail,job:{...detail.job,phase:'COMPLETE'},evidence:[evidence,catalogEvidence],checks:[...detail.checks,check],report:{...report,action:'FOLLOW_UP_CANDIDATE',reason:null,rationale:'Consider additional observations.',limitation:'Limited observations',flipCondition:'New data',evidenceIds:[evidence.id,catalogEvidence.id],catalogAssociation:{assessment:'QUALIFIED_NO_MATCH',checkStatus:'COMPLETE'}}};
+ let value=complete;
+ globalThis.window={location:{origin:'https://fixture.test'}};t.after(()=>{delete globalThis.window;});t.mock.method(globalThis,'fetch',async()=>fixtureResponse(value));
+ const render=async()=>renderToStaticMarkup(React.createElement(ResearchReport,{detail:await api().loadWebResearchDetail(id),onClose:()=>{}}));
+ assert.match(await render(),/No eligible known catalog match/);assert.match(await render(),/Other moving objects are not ruled out/);
+ value={...complete,report:{...complete.report,catalogAssociation:{assessment:'UNRESOLVED',checkStatus:'COMPLETE'}}};assert.match(await render(),/Catalog association unresolved/);assert.doesNotMatch(await render(),/No eligible known catalog match/);
+ value={...complete,report:{...complete.report,evidenceIds:[evidence.id]}};assert.equal((await api().loadWebResearchDetail(id)).report.catalogAssociation,undefined);assert.match(await render(),/Catalog association unresolved/);
+ value={...complete,report:{...complete.report,catalogAssociation:{assessment:'QUALIFIED_NO_MATCH',checkStatus:'NOT_APPLICABLE'}}};assert.match(await render(),/Catalog association unresolved/);
+ value={...complete,report:{...complete.report,catalogAssociation:undefined}};assert.match(await render(),/Catalog association unresolved/);
+});
+
+test('owner details link directly to the exact published report, independent of grouped Feed or page limit',async t=>{
+ const exactId='e'.repeat(64),otherId='f'.repeat(64);
+ const complete={...detail,job:{...detail.job,phase:'COMPLETE'},publication:'PUBLIC',publicationId:exactId,report:{...report,action:'WATCH',reason:null,rationale:'Monitor.',limitation:'Limited observations',revisitBy:'2026-12-04',flipCondition:'New data'}};
+ const other={id:otherId,object:detail.objectLabel,author:'test_user',palette:['#123456','#abcdef','#ffffff'],phase:'COMPLETE',outcome:'WATCH',publishedAt:'2026-12-06T00:00:00.000Z',checks:[],epochs:[{jd:2461374.8,band:'g',mag:12.345,error:null}]};
+ let value=complete;
+ globalThis.window={location:{origin:'https://fixture.test'}};t.after(()=>{delete globalThis.window;});t.mock.method(globalThis,'fetch',async()=>fixtureResponse(value));
+ const render=async publication=>renderToStaticMarkup(React.createElement(ResearchReport,{detail:await api().loadWebResearchDetail(id),publication,onClose:()=>{}}));
+ const html=await render(other);assert.match(html,new RegExp('/feed\\?publication='+exactId));assert.doesNotMatch(html,new RegExp(otherId+'|12\\.345 mag'));
+ assert.match(await render(undefined),new RegExp('/feed\\?publication='+exactId));
+ value={...complete,publication:'PRIVATE_DRAFT'};assert.doesNotMatch(await render(other),/View on Feed/);
+});

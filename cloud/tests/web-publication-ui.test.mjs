@@ -138,3 +138,18 @@ test('client follows explicit cursor, including empty pages; pagination remains 
  const paused=renderToStaticMarkup(React.createElement(WebPublicationPagination,{state:{items:[item],status:'ready',nextCursor:null,paused:true,loadingMore:false,loadMore(){},refresh(){}}}));
  assert.match(paused,/Refresh latest/);assert.doesNotMatch(paused,/Load more reports/);
 });
+
+test('follow-up catalog context remains report-specific in grouped Feed and exact permalinks',()=>{
+ const qualified={...item,id:'b'.repeat(64),outcome:'FOLLOW_UP_CANDIDATE',facts:['SSO_NO_ELIGIBLE_MATCH'],checks:[{test:'solar_system:known_match',status:'COMPLETE'}],catalogAssociation:{assessment:'QUALIFIED_NO_MATCH',checkStatus:'COMPLETE'}};
+ const unresolved={...qualified,id:'c'.repeat(64),author:'other_author',facts:[],catalogAssociation:{assessment:'UNRESOLVED',checkStatus:'COMPLETE'}};
+ const items=parseWebPublications({publications:[qualified,unresolved]});
+ const list=renderToStaticMarkup(React.createElement(WebPublications,{items}));
+ assert.match(list,/No eligible known catalog match/);assert.match(list,/Catalog association unresolved/);
+ assert.match(list,new RegExp('/feed\\?publication='+qualified.id));assert.match(list,new RegExp('/feed\\?publication='+unresolved.id));
+ const render=p=>renderToStaticMarkup(React.createElement(WebPublications,{items:[p],selectedId:p.id}));
+ assert.match(render(items[0]),/Other moving objects are not ruled out/);
+ assert.match(render(items[1]),/Catalog association unresolved/);assert.doesNotMatch(render(items[1]),/No eligible known catalog match/);
+ const inconsistent=parseWebPublications({publications:[{...qualified,facts:[]}]})[0];assert.equal(inconsistent.catalogAssociation,undefined);assert.match(render(inconsistent),/Catalog association unresolved/);
+ const legacy=parseWebPublications({publications:[{...qualified,catalogAssociation:undefined}]})[0];assert.match(render(legacy),/Catalog association unresolved/);assert.doesNotMatch(render(legacy),/No eligible match was found/);
+ const tile=renderToStaticMarkup(React.createElement(WebPublicationTile,{publication:items[1]}));assert.match(tile,/Catalog association unresolved/);
+});

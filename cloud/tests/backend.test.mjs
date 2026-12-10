@@ -809,7 +809,7 @@ test("signed QStash callbacks advance a recorded science job through real D1 rou
  assert.equal(await send('fixture-4'),'COMPLETE');assert.equal(modelCalls,2);assert.equal(published.length,4);assert.equal(new Set(published).size,4);
  const detail=await app.fetch(new Request(ORIGIN+base+'/'+job.id,{headers:siteHeaders(email)}),env);await assertStatus(detail,200);
  const dossier=await detail.json();assert.equal(dossier.report.action,'LIKELY_ARTIFACT');assert.equal(dossier.evidence.length,1);assert(dossier.evidence[0].data.packetAssessment.claims.some(e=>e.claimCode==='TRIGGER_CENTRAL_MASK_CONTAMINATION'));assert.equal(dossier.publication,'PUBLIC');
- const publicFeed=await app.fetch(new Request(ORIGIN+'/api/v1/community/web-publications'),env);await assertStatus(publicFeed,200);const webPosts=(await publicFeed.json()).publications;assert.equal(webPosts.length,1);assert.equal(webPosts[0].author,'qstash_fixture');assert.equal(webPosts[0].outcome,'LIKELY_ARTIFACT');
+ const publicFeed=await app.fetch(new Request(ORIGIN+'/api/v1/community/web-publications'),env);await assertStatus(publicFeed,200);const webPosts=(await publicFeed.json()).publications;assert.equal(webPosts.length,1);assert.equal(webPosts[0].author,'qstash_fixture');assert.equal(webPosts[0].outcome,'LIKELY_ARTIFACT');assert.equal(dossier.publicationId,webPosts[0].id);
  const direct=await app.fetch(new Request(ORIGIN+'/api/v1/community/web-publications/'+webPosts[0].id),env);await assertStatus(direct,200);assert.deepEqual((await direct.json()).publications,webPosts);
  const missing=await app.fetch(new Request(ORIGIN+'/api/v1/community/web-publications/'+'0'.repeat(64)),env);await assertStatus(missing,404);
  for(const plane of ['science','template','difference']){
