@@ -68,6 +68,73 @@ test('the adapter accepts only evidence-bound scientific check summaries',async 
  await assert.rejects(api().loadWebResearchDetail(id),/Research check is invalid/);
 });
 
+test('private measurement references render exact scalar values and omit inconsistent projections',async t=>{
+ const measurement=(pointer,value,jsonType)=>({evidenceId:evidence.id,pointer,value,jsonType,evidenceSha256:evidence.sha256});
+ const measurements=[measurement('/epochs/0/isdiffpos',false,'boolean'),measurement('/epochs/0/magpsf',null,'null'),measurement('/epochs/0/snr_psf',8,'number')];
+ const complete={...detail,job:{...detail.job,phase:'COMPLETE'},report:{...report,action:'WATCH',reason:null,rationale:'Monitor the observation.',limitation:'Limited history',revisitBy:'2026-12-04',flipCondition:'New data'}};
+ let value={...complete,report:{...complete.report,measurements}};
+ globalThis.window={location:{origin:'https://fixture.test'}};t.after(()=>{delete globalThis.window;});
+ t.mock.method(globalThis,'fetch',async()=>fixtureResponse(value));
+ const parsed=await api().loadWebResearchDetail(id);
+ assert.deepEqual(parsed.report.measurements,measurements);
+ const html=renderToStaticMarkup(React.createElement(ResearchReport,{detail:parsed,onClose:()=>{}}));
+ assert.match(html,/Referenced evidence values/);assert.match(html,/<code>false<\/code>/);assert.match(html,/<code>null<\/code>/);assert.match(html,/<code>8<\/code>/);
+ for(const invalid of [measurement('/epochs/0/isdiffpos',true,'boolean'),measurement('/epochs/0/snr_psf','8','string'),measurement('/absent',null,'null'),{...measurements[0],evidenceSha256:'b'.repeat(64)}]){
+  value={...complete,report:{...complete.report,measurements:[invalid]}};
+  const parsed=await api().loadWebResearchDetail(id);
+  assert.equal(parsed.report.action,'WATCH');assert.equal(parsed.report.measurements,undefined);
+ }
+});
+
+test('standard private measurements display without model-selected references and remain separately typed',async t=>{
+ const standardMeasurements=[{evidenceId:evidence.id,pointer:'/epochs/0/snr_psf',value:8,jsonType:'number',evidenceSha256:evidence.sha256,label:'Trigger PSF signal-to-noise',unit:null}];
+ const complete={...detail,job:{...detail.job,phase:'COMPLETE'},report:{...report,action:'WATCH',reason:null,rationale:'Monitor.',limitation:'Limited observations',revisitBy:'2026-12-04',flipCondition:'New data',standardMeasurements}};
+ let value=complete;
+ globalThis.window={location:{origin:'https://fixture.test'}};t.after(()=>{delete globalThis.window;});
+ t.mock.method(globalThis,'fetch',async()=>fixtureResponse(value));
+ const parsed=await api().loadWebResearchDetail(id);
+ assert.deepEqual(parsed.report.standardMeasurements,standardMeasurements);
+ assert.equal(parsed.report.measurements,undefined);
+ const html=renderToStaticMarkup(React.createElement(ResearchReport,{detail:parsed,onClose:()=>{}}));
+ assert.match(html,/Standard measurements/);assert.match(html,/Trigger PSF signal-to-noise/);assert.doesNotMatch(html,/agent-selected/);
+ value={...complete,report:{...complete.report,measurements:[{evidenceId:evidence.id,pointer:'/absent',value:99,jsonType:'number',evidenceSha256:evidence.sha256}]}};
+ const fallback=await api().loadWebResearchDetail(id);
+ assert.deepEqual(fallback.report.standardMeasurements,standardMeasurements);assert.equal(fallback.report.measurements,undefined);
+ value={...complete,report:{...complete.report,standardMeasurements:[{...standardMeasurements[0],value:99}]}};
+ assert.equal((await api().loadWebResearchDetail(id)).report.standardMeasurements,undefined);
+});
+
+test('optional experimental WATCH observation plan is private, labeled unscheduled and citation-bound',async t=>{
+ const watchObservationPlan={policyVersion:'watch-observation-plan-v1',maxRevisitDays:30,revisitBy:'2026-12-04T00:00:00.000Z',observationType:'REPEAT_PHOTOMETRY',observation:'Obtain an independent same-band observation.',evidenceIds:[evidence.id],alternatives:[{hypothesis:'Coherent signal',expectedOutcome:'Repeat measurement supports the signal.'},{hypothesis:'Subtraction residual',expectedOutcome:'Independent image does not reproduce the residual.'}]};
+ const complete={...detail,job:{...detail.job,phase:'COMPLETE'},report:{...report,action:'WATCH',reason:null,rationale:'Monitor.',limitation:'Limited observations',revisitBy:'2026-12-04',flipCondition:'New data',watchObservationPlan}};
+ let value=complete;
+ globalThis.window={location:{origin:'https://fixture.test'}};t.after(()=>{delete globalThis.window;});
+ t.mock.method(globalThis,'fetch',async()=>fixtureResponse(value));
+ const parsed=await api().loadWebResearchDetail(id);
+ assert.deepEqual(parsed.report.watchObservationPlan,watchObservationPlan);
+ const html=renderToStaticMarkup(React.createElement(ResearchReport,{detail:parsed,onClose:()=>{}}));
+ assert.match(html,/Suggested next observation \(experimental\)/);assert.match(html,/Coherent signal/);assert.match(html,/No observation is scheduled/);
+ value={...complete,report:{...complete.report,watchObservationPlan:{...watchObservationPlan,evidenceIds:['absent']}}};
+ const invalid=await api().loadWebResearchDetail(id);
+ assert.equal(invalid.report.action,'WATCH');assert.equal(invalid.report.watchObservationPlan,undefined);
+});
+
+test('private report displays observation and availability times separately, without changing retained wording',async t=>{
+ const cutoff='2000-01-02T00:00:00.000Z',observation={julianDate:2451545,calendarUtcFromJulianDate:'2000-01-01T12:00:00.000Z'};
+ const timeContext={frozenEvidenceAvailabilityCutoffUtc:cutoff,observationCutoff:observation,triggerObservation:observation,observationSource:'VERIFIED_PACKET_EVIDENCE'};
+ const complete={...detail,cutoff,timeContext,job:{...detail.job,phase:'COMPLETE'},report:{...report,action:'WATCH',reason:null,rationale:'Monitor the observation.',limitation:'Limited observations',revisitBy:'2000-01-03',flipCondition:'New data'}};
+ let value=complete;
+ globalThis.window={location:{origin:'https://fixture.test'}};t.after(()=>{delete globalThis.window;});
+ t.mock.method(globalThis,'fetch',async()=>fixtureResponse(value));
+ const parsed=await api().loadWebResearchDetail(id);
+ assert.deepEqual(parsed.timeContext,timeContext);
+ const html=renderToStaticMarkup(React.createElement(ResearchReport,{detail:parsed,onClose:()=>{}}));
+ assert.match(html,/Trigger observation \(JD calendar\)/);assert.match(html,/2000-01-01/);assert.match(html,/Frozen evidence availability cutoff \(UTC\)/);assert.match(html,/2000-01-02T00:00:00\.000Z/);assert.match(html,/model calls used/);
+ value={...complete,timeContext:{...timeContext,triggerObservation:{...observation,calendarUtcFromJulianDate:cutoff}}};
+ const invalid=await api().loadWebResearchDetail(id);
+ assert.equal(invalid.report.action,'WATCH');assert.equal(invalid.timeContext,undefined);
+});
+
 
 test('retry preserves the original request and funding even if a different option is selected',()=>{
  const first=nextResearchStart(null,'PLATFORM',()=>id);
@@ -204,4 +271,30 @@ test('the active job shows a stage stepper and unavailable funding cannot be sel
  assert.doesNotMatch(empty,/Connect an API key/);
  const emptyNoKey=renderToStaticMarkup(React.createElement(ResearchFundingMethods,{data:{...state,jobs:[],platformReady:true,balance:0,byokConfigured:false},funding:'PLATFORM',locked:false,onChange:()=>{},onOpenFundingSettings:()=>{}}));
  assert.match(emptyNoKey,/Connect an API key/);
+});
+
+test('owner report renders catalog uncertainty without converting complete, absent or uncited checks into a negative',async t=>{
+ const catalogEvidence={...evidence,id:'catalog-evidence',data:{source:'SSO_EVIDENCE',conclusion:'NO_ELIGIBLE_MATCH'}};
+ const check={tool:'solar_system',purpose:'known_match',status:'COMPLETE',evidenceId:catalogEvidence.id,facts:['SSO_NO_ELIGIBLE_MATCH']};
+ const complete={...detail,job:{...detail.job,phase:'COMPLETE'},evidence:[evidence,catalogEvidence],checks:[...detail.checks,check],report:{...report,action:'FOLLOW_UP_CANDIDATE',reason:null,rationale:'Consider additional observations.',limitation:'Limited observations',flipCondition:'New data',evidenceIds:[evidence.id,catalogEvidence.id],catalogAssociation:{assessment:'QUALIFIED_NO_MATCH',checkStatus:'COMPLETE'}}};
+ let value=complete;
+ globalThis.window={location:{origin:'https://fixture.test'}};t.after(()=>{delete globalThis.window;});t.mock.method(globalThis,'fetch',async()=>fixtureResponse(value));
+ const render=async()=>renderToStaticMarkup(React.createElement(ResearchReport,{detail:await api().loadWebResearchDetail(id),onClose:()=>{}}));
+ assert.match(await render(),/No eligible known catalog match/);assert.match(await render(),/Other moving objects are not ruled out/);
+ value={...complete,report:{...complete.report,catalogAssociation:{assessment:'UNRESOLVED',checkStatus:'COMPLETE'}}};assert.match(await render(),/Catalog association unresolved/);assert.doesNotMatch(await render(),/No eligible known catalog match/);
+ value={...complete,report:{...complete.report,evidenceIds:[evidence.id]}};assert.equal((await api().loadWebResearchDetail(id)).report.catalogAssociation,undefined);assert.match(await render(),/Catalog association unresolved/);
+ value={...complete,report:{...complete.report,catalogAssociation:{assessment:'QUALIFIED_NO_MATCH',checkStatus:'NOT_APPLICABLE'}}};assert.match(await render(),/Catalog association unresolved/);
+ value={...complete,report:{...complete.report,catalogAssociation:undefined}};assert.match(await render(),/Catalog association unresolved/);
+});
+
+test('owner details link directly to the exact published report, independent of grouped Feed or page limit',async t=>{
+ const exactId='e'.repeat(64),otherId='f'.repeat(64);
+ const complete={...detail,job:{...detail.job,phase:'COMPLETE'},publication:'PUBLIC',publicationId:exactId,report:{...report,action:'WATCH',reason:null,rationale:'Monitor.',limitation:'Limited observations',revisitBy:'2026-12-04',flipCondition:'New data'}};
+ const other={id:otherId,object:detail.objectLabel,author:'test_user',palette:['#123456','#abcdef','#ffffff'],phase:'COMPLETE',outcome:'WATCH',publishedAt:'2026-12-06T00:00:00.000Z',checks:[],epochs:[{jd:2461374.8,band:'g',mag:12.345,error:null}]};
+ let value=complete;
+ globalThis.window={location:{origin:'https://fixture.test'}};t.after(()=>{delete globalThis.window;});t.mock.method(globalThis,'fetch',async()=>fixtureResponse(value));
+ const render=async publication=>renderToStaticMarkup(React.createElement(ResearchReport,{detail:await api().loadWebResearchDetail(id),publication,onClose:()=>{}}));
+ const html=await render(other);assert.match(html,new RegExp('/feed\\?publication='+exactId));assert.doesNotMatch(html,new RegExp(otherId+'|12\\.345 mag'));
+ assert.match(await render(undefined),new RegExp('/feed\\?publication='+exactId));
+ value={...complete,publication:'PRIVATE_DRAFT'};assert.doesNotMatch(await render(other),/View on Feed/);
 });

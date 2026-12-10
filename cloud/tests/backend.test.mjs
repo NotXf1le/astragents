@@ -778,6 +778,7 @@ test("signed QStash callbacks advance a recorded science job through real D1 rou
   assert.equal(String(url),'https://api.openai.com/v1/responses');
   assert.equal(options.headers.authorization,'Bearer synthetic-only');
   const req=JSON.parse(options.body),state=JSON.parse(req.input[1].content);modelCalls++;
+  assert.equal(state.eligibility.knownMatchStatus,'NOT_APPLICABLE');assert(!state.availableTests.some(t=>t.tool==='solar_system'&&t.purpose==='known_match'));
   const decision=state.attempted.length?{kind:'finish',action:'LIKELY_ARTIFACT',evidenceIds:state.evidence.filter(e=>e.status==='COMPLETE').map(e=>e.id),rationale:'Recorded trigger stamp has deterministic central mask contamination',limitation:'Synthetic model and recorded fixture'}:{kind:'tool',tool:'photometry',purpose:'epochs',question:'Brightness?',hypothesis:'Variation',expectedEvidence:'Epochs'};
   return new Response(JSON.stringify({status:'completed',output:[{type:'message',role:'assistant',content:[{type:'output_text',text:JSON.stringify(decision)}]}]}));
  };
@@ -793,15 +794,22 @@ test("signed QStash callbacks advance a recorded science job through real D1 rou
   const signature=await new SignJWT({body:createHash('sha256').update(body).digest('base64url')}).setProtectedHeader({alg:'HS256'}).setIssuer('Upstash').setSubject(uri).setIssuedAt().setExpirationTime('2m').setJti(id).sign(new TextEncoder().encode(env.WEB_RESEARCH_QSTASH_CURRENT_SIGNING_KEY));
   const resp=await app.fetch(new Request(uri,{method:'POST',headers:{'upstash-signature':signature,'upstash-message-id':id},body}),env);await assertStatus(resp,200);return (await resp.json()).status;
  }
- assert.equal(await send('fixture-1'),'WAITING_TOOL');assert.equal(published.length,2);
+ // First callback verifies bundle applicability without reserving a model
+ // call or fabricating a completed check. The next callback has a fresh lease.
+ assert.equal(await send('fixture-1'),'RUNNING');assert.equal(published.length,2);assert.equal(modelCalls,0);
+ const preflight=await history();assert.equal(preflight.checksCompleted,0);assert.equal(preflight.modelCalls,0);
+ const verifiedSnapshot=JSON.parse(db.database.prepare('SELECT snapshot FROM web_research_jobs WHERE id=?').get(job.id).snapshot).state;
+ assert.equal(verifiedSnapshot.toolApplicability.plannedSsoQueries,0);assert.equal(verifiedSnapshot.events.at(-1).kind,'TOOL_APPLICABILITY_VERIFIED');assert.equal(verifiedSnapshot.evidence.length,0);
+ assert.equal(await send('fixture-1'),'NOOP');assert.equal(modelCalls,0);assert.equal(published.length,2);
+ assert.equal(await send('fixture-2'),'WAITING_TOOL');assert.equal(published.length,3);
  assert.equal((await history()).stage,'CHECKING_EVIDENCE');
- assert.equal(await send('fixture-1'),'NOOP');assert.equal(modelCalls,1);
- assert.equal(await send('fixture-2'),'RUNNING');assert.equal(published.length,3);
+ assert.equal(await send('fixture-2'),'NOOP');assert.equal(modelCalls,1);
+ assert.equal(await send('fixture-3'),'RUNNING');assert.equal(published.length,4);
  const assessed=await history();assert.equal(assessed.stage,'ASSESSING_EVIDENCE');assert.equal(assessed.checksCompleted,1);
- assert.equal(await send('fixture-3'),'COMPLETE');assert.equal(modelCalls,2);assert.equal(published.length,3);assert.equal(new Set(published).size,3);
+ assert.equal(await send('fixture-4'),'COMPLETE');assert.equal(modelCalls,2);assert.equal(published.length,4);assert.equal(new Set(published).size,4);
  const detail=await app.fetch(new Request(ORIGIN+base+'/'+job.id,{headers:siteHeaders(email)}),env);await assertStatus(detail,200);
  const dossier=await detail.json();assert.equal(dossier.report.action,'LIKELY_ARTIFACT');assert.equal(dossier.evidence.length,1);assert(dossier.evidence[0].data.packetAssessment.claims.some(e=>e.claimCode==='TRIGGER_CENTRAL_MASK_CONTAMINATION'));assert.equal(dossier.publication,'PUBLIC');
- const publicFeed=await app.fetch(new Request(ORIGIN+'/api/v1/community/web-publications'),env);await assertStatus(publicFeed,200);const webPosts=(await publicFeed.json()).publications;assert.equal(webPosts.length,1);assert.equal(webPosts[0].author,'qstash_fixture');assert.equal(webPosts[0].outcome,'LIKELY_ARTIFACT');
+ const publicFeed=await app.fetch(new Request(ORIGIN+'/api/v1/community/web-publications'),env);await assertStatus(publicFeed,200);const webPosts=(await publicFeed.json()).publications;assert.equal(webPosts.length,1);assert.equal(webPosts[0].author,'qstash_fixture');assert.equal(webPosts[0].outcome,'LIKELY_ARTIFACT');assert.equal(dossier.publicationId,webPosts[0].id);
  const direct=await app.fetch(new Request(ORIGIN+'/api/v1/community/web-publications/'+webPosts[0].id),env);await assertStatus(direct,200);assert.deepEqual((await direct.json()).publications,webPosts);
  const missing=await app.fetch(new Request(ORIGIN+'/api/v1/community/web-publications/'+'0'.repeat(64)),env);await assertStatus(missing,404);
  for(const plane of ['science','template','difference']){
@@ -811,7 +819,7 @@ test("signed QStash callbacks advance a recorded science job through real D1 rou
  const wrong=await app.fetch(new Request(ORIGIN+'/api/v1/community/web-publications/'+webPosts[0].id+'/images/science?author=other_user&object=ZTF26fixture'),env);await assertStatus(wrong,404);
 
  assert.equal(dossier.objectLabel,f.full.objectId);assert.deepEqual(dossier.checks,[{tool:'photometry',purpose:'epochs',status:'COMPLETE',evidenceId:dossier.evidence[0].id}]);assert.equal((await history()).stage,'FINISHED');
- assert.equal(await send('fixture-4'),'IDLE');
+ assert.equal(await send('fixture-5'),'IDLE');
 });
 
 test("staged managed identity preserves legacy account and requires explicit linking",async t=>{

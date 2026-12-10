@@ -9,7 +9,7 @@ import {
   bestEffortWebResearchSignal,
   enqueueWebCandidateSignal,
 } from "../services/web-research-qstash-publisher.js";
-import {listWebPublications,listWebPublicationsPage,findWebPublication,publicWebPublication,webPublicationImage,packetPlaneImage,type PublicationRow} from "../services/web-publications.js";
+import {listWebPublications,listWebPublicationsPage,findWebPublication,publicWebPublication,projectFollowUpCatalog,webPublicationImage,packetPlaneImage,type PublicationRow} from "../services/web-publications.js";
 import { WebResearchRepository } from "../db/web-research-repository.js";
 // @ts-ignore Portable Worker module, as in ScientificRunnerService.
 import { WebResearchAdmission } from "../../runner-js/web-research-admission.mjs";
@@ -17,6 +17,14 @@ import { WebResearchAdmission } from "../../runner-js/web-research-admission.mjs
 import { restore,researchRejectionCounts } from "../../runner-js/web-scientific-controller.mjs";
 // @ts-ignore Runtime-neutral scientific hash helpers.
 import { sha256Hex, stableJson } from "../../runner-js/json.mjs";
+// @ts-ignore Runtime-neutral evidence reference projection.
+import { projectMeasurementReferences } from "../../runner-js/measurement-reference.mjs";
+// @ts-ignore Runtime-neutral typed measurement schema.
+import { projectStandardMeasurements } from "../../runner-js/standard-measurements.mjs";
+// @ts-ignore Runtime-neutral experimental WATCH observation plan.
+import { projectWatchObservationPlan } from "../../runner-js/watch-observation-plan.mjs";
+// @ts-ignore Runtime-neutral time boundary projection.
+import { researchTimeContext } from "../../runner-js/research-time-context.mjs";
 // @ts-ignore Runtime-neutral encrypted credential vault.
 import { WebResearchVault, validVaultMaster } from "../../runner-js/web-research-vault.mjs";
 
@@ -271,11 +279,17 @@ export function registerWebResearchRoutes(router:Router, guards:BrowserGuards):v
    revisitBy:typeof r.revisitBy==="string"?r.revisitBy:null,flipCondition:typeof r.flipCondition==="string"?r.flipCondition:null,
    evidenceIds:Array.isArray(r.evidenceIds)?r.evidenceIds:[]};
   if(report.evidenceIds.some((e:unknown)=>!evidence.some(x=>x.id===e)))throw new ApiError(503,"RESEARCH_REPORT_INVALID","Research evidence is incomplete");
+  const watchObservationPlan=projectWatchObservationPlan(state);
+  const catalogAssociation=projectFollowUpCatalog(state);
+  let measurements,standardMeasurements;
+  try{[measurements,standardMeasurements]=await Promise.all([projectMeasurementReferences(state),projectStandardMeasurements(state)]);}
+  catch{throw new ApiError(503,"RESEARCH_EVIDENCE_INVALID","Research evidence could not be verified");}
   // Render only typed tool dispositions. Do not expose model reasoning, event
   // trace, provider payloads or arbitrary tool arguments in the report.
-  const checks=state.evidence.map((e:{id:string;status:string;test?:{tool:string;purpose:string}})=>({
+  const checks=state.evidence.map((e:{id:string;status:string;test?:{tool:string;purpose:string};verifiedFacts?:string[]})=>({
     tool:e.test?.tool??"unknown",purpose:e.test?.purpose??"unknown",status:e.status,
     evidenceId:e.status==="COMPLETE"&&evidence.some(x=>x.id===e.id)?e.id:null,
+    ...(e.status==="COMPLETE"&&e.test?.tool==="solar_system"&&e.test?.purpose==="known_match"&&evidence.some(x=>x.id===e.id)&&e.verifiedFacts?.includes("SSO_NO_ELIGIBLE_MATCH")?{facts:["SSO_NO_ELIGIBLE_MATCH"]}:{}),
   }));
   const awaitedPublicId=await sha256Hex("public-web-research:"+id);
   const publications=await listWebPublications(context.env.DB,p.user.username??null,id);
@@ -285,7 +299,7 @@ export function registerWebResearchRoutes(router:Router, guards:BrowserGuards):v
   const publicationReason=publication==="PUBLIC"?null:row.phase==="PARTIAL"?"INCOMPLETE":intent?"VERIFICATION_FAILED":"NO_CONSENT";
   if(publicationReason)console.info("Research publication withheld",{reason:publicationReason,phase:row.phase,verifiedChecks:evidence.length,modelCalls:row.model_calls,rejectionCounts:researchRejectionCounts(state)});
 
-  return jsonResponse({job:project(row),objectLabel:row.object_label,report,evidence,checks,cutoff:state.cutoff,publication,publicationReason});
+  return jsonResponse({job:project(row),objectLabel:row.object_label,report:{...report,...(catalogAssociation?{catalogAssociation}:{}),...(measurements?.length?{measurements}:{}),...(standardMeasurements?.length?{standardMeasurements}:{}),...(watchObservationPlan?{watchObservationPlan}:{})},evidence,checks,cutoff:state.cutoff,timeContext:researchTimeContext(state),publication,...(publication==="PUBLIC"?{publicationId:awaitedPublicId}:{}),publicationReason});
  });
  router.get("/api/v1/me/web-research/:jobId/images/:plane",async context=>{
   await requireWebResearchStaging(context);const p=await guards.principal(context);

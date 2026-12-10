@@ -9,6 +9,10 @@ export interface WebResearchJob {
 }
 export interface ResearchLease { id: string; owner: string; generation: number; }
 
+// The delay belongs to the checkpointed, hash-bound scientific state, not the lease.
+// Missing values keep existing jobs immediately claimable.
+export const RESEARCH_RETRY_NOT_BEFORE_SQL = "COALESCE(json_extract(snapshot, '$.state.retryNotBefore'), 0)";
+
 function boundedTime(now: number, ttl: number): void {
  if (!Number.isSafeInteger(now) || now < 0 || !Number.isSafeInteger(ttl) || ttl < 1 || ttl > 900) throw new Error("INVALID_LEASE");
 }
@@ -22,8 +26,8 @@ export class WebResearchRepository {
   if (!owner) throw new Error("INVALID_LEASE");
   return this.db.prepare(`UPDATE web_research_jobs SET phase='RUNNING',lease_owner=?,lease_until=?,generation=generation+1,updated_at=?
    WHERE id=(SELECT id FROM web_research_jobs WHERE phase IN ('QUEUED','RUNNING')
-     AND (lease_owner IS NULL OR lease_until<=?) ORDER BY created_at,id LIMIT 1)
-   RETURNING *`).bind(owner,now+ttl,now,now).first<WebResearchJob>();
+     AND (lease_owner IS NULL OR lease_until<=?) AND ${RESEARCH_RETRY_NOT_BEFORE_SQL}<=? ORDER BY created_at,id LIMIT 1)
+   RETURNING *`).bind(owner,now+ttl,now,now,now).first<WebResearchJob>();
  }
  async reserveModelCall(lease: ResearchLease, revision: number, now: number): Promise<WebResearchJob | null> {
   // Reserve before provider I/O; ambiguous failed calls are never refunded.

@@ -12,7 +12,7 @@ import { readBoundedZip } from '../runner-js/zip.mjs';
 import { parseJsonBytes,sha256Hex,stableJson } from '../runner-js/json.mjs';
 
 const setup=async()=>{
- const fixture=await buildRecordedBundleFixture(),items=[];
+ const fixture=await buildRecordedBundleFixture({historyNormalization:'legacy-history-v0'}),items=[];
  for(const [kind,bytes] of fixture.artifacts)items.push({kind,sha256:await sha256Hex(bytes),byte_length:bytes.length,media_type:['PACKET_ARCHIVE','SSO_EVIDENCE'].includes(kind)?'application/zip':kind==='PACKET_MANIFEST'?'text/plain':'application/json'});
  const bundle={schema_version:'cloud-scientific-bundle-v2',object_round_id:'11111111-1111-4111-8111-111111111111',packet_id:fixture.packetResult.packetId,packet_content_sha256:fixture.packetResult.contentSha256,protocol_version:'cloud-analysis-protocol-v3',trigger_candid:FIXTURE_TRIGGER_CANDID,created_at_utc:FIXTURE_CREATED_AT,artifacts:items};
  const state=createResearch({id:'recorded-policy-benchmark',objectId:bundle.packet_id,packetHash:items.find(a=>a.kind==='PACKET_ARCHIVE').sha256,cutoff:'2026-09-15T00:00:00Z',maxSteps:WEB_RESEARCH_TESTS.length+1});

@@ -28,3 +28,14 @@ test('publish once per durable revision, bound attempt count, no external identi
  env.ENVIRONMENT='production';assert.equal(await enqueueWebResearchSignal(env,opts),'DISABLED');
  }finally{db.close()}
 });
+
+ test('a delayed retry receives one durable QStash signal scheduled no earlier than its checkpoint deadline',async()=>{
+ const db=new DatabaseSync(':memory:');try{
+ db.exec("CREATE TABLE users(id TEXT PRIMARY KEY); INSERT INTO users VALUES('u');");
+ for(const f of ['../migrations/0019_web_research.sql','../migrations/0024_web_research_qstash_outbox.sql'])db.exec(readFileSync(new URL(f,import.meta.url),'utf8'));
+ db.prepare("INSERT INTO web_research_jobs(id,user_id,request_key,phase,snapshot,max_model_calls,created_at,updated_at) VALUES('delayed','u','r','RUNNING',?,4,1,1)").run(JSON.stringify({state:{retryNotBefore:130}}));
+ const env={DB:{prepare(sql){return{async first(){return db.prepare(sql).get()??null},bind(...args){return{async first(){return db.prepare(sql).get(...args)??null},async run(){return{success:true,meta:{changes:db.prepare(sql).run(...args).changes}}}}}}}},ENVIRONMENT:'test',PUBLIC_ORIGIN:'https://staging.example.test',WEB_RESEARCH_STAGING_ENABLED:'true',WEB_RESEARCH_EXECUTION_ENABLED:'true',WEB_RESEARCH_QSTASH_STAGING_ENABLED:'true',WEB_RESEARCH_QSTASH_PUBLISH_ENABLED:'true',ASSIGNMENT_ISSUANCE_ENABLED:'false',WEB_RESEARCH_QSTASH_TOKEN:'fixture-only',WEB_RESEARCH_QSTASH_CURRENT_SIGNING_KEY:'fixture',WEB_RESEARCH_QSTASH_NEXT_SIGNING_KEY:'fixture'};
+ let calls=0;const opts={clock:()=>100,fetcher:async(_url,init)=>{calls++;assert.equal(init.headers['Upstash-Delay'],'30s');return new Response('{}',{status:200});}};
+ assert.equal(await enqueueWebResearchSignal(env,opts),'SENT');assert.equal(await enqueueWebResearchSignal(env,opts),'NOOP');assert.equal(calls,1);
+ }finally{db.close()}
+});

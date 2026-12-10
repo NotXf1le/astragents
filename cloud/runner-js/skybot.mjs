@@ -22,6 +22,42 @@ export function buildSkybotStatusRequest({providerContractVersion=null}={}){
   return {schema_version:'skybot-status-request-v1',provider:contract.provider,provider_contract_version:providerContractVersion||contract.provider_contract_version,adapter_version:policy.adapter_version,origin:contract.origin,path:contract.status.path,method:'GET',params:contract.status.params};
 }
 
+// Prospective diagnostic only. The provider documents an epoch-specific
+// status query: https://ssp.imcce.fr/webservices/skybot/api/status/
+// Keep the sealed historical status-request-v1 contract unchanged.
+export function buildSkybotEpochStatusRequest(epochJd){
+  if(typeof epochJd!=='number'||!Number.isFinite(epochJd)||epochJd<contract.cone.epoch_jd_min||epochJd>contract.cone.epoch_jd_max)throw new Error('SkyBoT status epoch is invalid');
+  const second=Math.floor((epochJd-2440587.5)*86400),epoch=new Date(second*1000).toISOString().slice(0,19).replace('T',' ');
+  return {...buildSkybotStatusRequest(),schema_version:'skybot-status-epoch-request-v1',query_epoch_jd:epochJd,params:{...contract.status.params,'-ep':epoch}};
+}
+
+function diagnosticUtcDate(value){
+  if(typeof value!=='string'||value.startsWith('0000-')||!/^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(?:Z|\+00:00)?$/.test(value))throw new Error('SkyBoT epoch status date is invalid');
+  const canonical=value.slice(0,19).replace(' ','T')+'Z',milliseconds=Date.parse(canonical);
+  if(!Number.isFinite(milliseconds)||new Date(milliseconds).toISOString().slice(0,19)+'Z'!==canonical)throw new Error('SkyBoT epoch status date is invalid');
+  return {iso:canonical,jd:milliseconds/86400000+2440587.5};
+}
+
+// The actual Dec 2026 provider response was a bare object with calendar
+// dates and state `uptodate`. Treat it strictly as an observation of a
+// reported database partition, never as a catalog completeness assertion.
+export async function parseSkybotEpochStatus({request,statusCode,contentType,raw,bodyTruncated=false}){
+  const expected=buildSkybotEpochStatusRequest(request?.query_epoch_jd);
+  if(JSON.stringify(canonical(request))!==JSON.stringify(canonical(expected)))throw new Error('SkyBoT epoch status request binding is invalid');
+  if(statusCode!==200||bodyTruncated||!(raw instanceof Uint8Array)||raw.length>policy.bounds.max_status_response_bytes)throw new Error('SkyBoT epoch status response is unavailable');
+  if(typeof contentType!=='string'||contentType.toLowerCase().split(';',1)[0].trim()!=='application/json')throw new Error('SkyBoT epoch status content type is invalid');
+  let value;try{value=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));}catch{throw new Error('SkyBoT epoch status response is invalid JSON');}
+  const envelope=Array.isArray(value)?'one_element_array':'object',row=envelope==='one_element_array'&&value.length===1?value[0]:value;
+  if(!row||Array.isArray(row)||typeof row!=='object'||Object.keys(row).sort().join('\0')!==Object.keys(contract.status.required_fields).sort().join('\0'))throw new Error('SkyBoT epoch status fields drifted');
+  if(typeof row.Status!=='string'||![...contract.status.allowed_states,'uptodate'].includes(row.Status.toLowerCase()))throw new Error('SkyBoT epoch status state is invalid');
+  const jd=value=>typeof value==='number'&&Number.isFinite(value)&&value>0?value:diagnosticUtcDate(value).jd;
+  const start=jd(row.Date_start),end=jd(row.Date_end),lastUpdate=diagnosticUtcDate(row.Last_update);
+  if(start>end)throw new Error('SkyBoT epoch status period is reversed');
+  const countKeys=['obj_aster','obj_planet','obj_satel','obj_comet'];
+  if(countKeys.some(key=>!Number.isSafeInteger(row[key])||row[key]<0))throw new Error('SkyBoT epoch status object count is invalid');
+  return {schema_version:'skybot-status-epoch-normalized-v1',response_envelope:envelope,reported_state:row.Status.toLowerCase(),query_epoch_jd:request.query_epoch_jd,requested_epoch_utc:request.params['-ep'],date_start_jd:start,date_end_jd:end,last_update_utc:lastUpdate.iso,object_counts:Object.fromEntries(countKeys.map(key=>[key,row[key]])),epoch_covered_by_reported_period:start<=request.query_epoch_jd&&request.query_epoch_jd<=end,calendar_time_interpretation:'UTC_ASSUMED_FOR_UNZONED_PROVIDER_DATES',provider_snapshot_guarantee:false,negative_eligible:false,raw_response_sha256:Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',raw)),byte=>byte.toString(16).padStart(2,'0')).join('')};
+}
+
 export async function fetchSkybotRequest(request,{fetch:fetcher=globalThis.fetch,signal}={}){
   if(request.origin!==contract.origin||![contract.cone.path,contract.status.path].includes(request.path))throw new Error('SkyBoT origin or path is not pinned');
   signal?.throwIfAborted();const url=new URL(request.path,request.origin);for(const [key,value] of Object.entries(request.params??{}))url.searchParams.set(key,String(value));
@@ -53,7 +89,7 @@ export async function parseSkybotStatus(payload,contentType,requestedEpochs){
 }
 
 export function skybotProviderFence(before,after){
-  if(!before?.available||!after?.available)return 'unavailable';
+  if(before?.available!==true||after?.available!==true||before.all_requested_epochs_covered!==true||after.all_requested_epochs_covered!==true||!Number.isSafeInteger(before.requested_epoch_count)||before.requested_epoch_count<=0||before.requested_epoch_count!==after.requested_epoch_count)return 'unavailable';
   if(!before.observed_state_fingerprint||!after.observed_state_fingerprint)return 'unverified';
   return before.observed_state_fingerprint===after.observed_state_fingerprint?'compatible':'changed';
 }

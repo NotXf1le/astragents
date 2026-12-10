@@ -296,6 +296,7 @@ def dedupe_photometry_rows(rows: Iterable[dict[str, Any]]) -> list[dict[str, Any
             _clean(raw_row.get("qid")),
             _clean(raw_row.get("pid")),
             _clean(raw_row.get("rfid")),
+            *(_clean(raw_row.get(field)) for field in ("fid", "rcid", "forcediffimflux_dn", "forcediffimfluxunc_dn", "magzpsci", "magzpsciunc", "magzpscirms")),
         )
         if key in seen:
             continue

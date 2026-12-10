@@ -1,9 +1,18 @@
-import type { WebResearchDetail, WebResearchFunding, WebResearchJob, WebResearchPhase, WebResearchState } from '../../web-frontend/src/WebResearchWorkspace';
+import type { WebResearchDetail, WebResearchFunding, WebResearchJob, WebResearchMeasurement, WebResearchPhase, WebResearchStandardMeasurement, WebResearchState } from '../../web-frontend/src/WebResearchWorkspace';
 import { researchStartRejection } from '../../web-frontend/src/lib/research-start';
+import { parseCatalogAssociation } from '../../web-frontend/src/lib/catalog-association';
 import { CloudResponseError } from './cloud-response';
 import { managedFetch } from './managed-auth';
 import { isRecord, requireCanonicalUuid, requireNonNegativeInteger, requireRecord, requireString } from './cloud-validation';
 import type { CloudTransport } from './cloud-transport';
+// @ts-ignore Runtime-neutral RFC 6901 resolution shared with the controller.
+import { MEASUREMENT_REFERENCE_LIMIT, MEASUREMENT_POINTER_LIMIT, resolveMeasurementPointer } from '../runner-js/measurement-reference.mjs';
+// @ts-ignore Runtime-neutral standard measurement projection bound.
+import { STANDARD_MEASUREMENT_LIMIT } from '../runner-js/standard-measurements.mjs';
+// @ts-ignore Runtime-neutral experimental WATCH observation plan validation.
+import { projectWatchObservationPlan } from '../runner-js/watch-observation-plan.mjs';
+// @ts-ignore Runtime-neutral calendar conversion and temporal projection.
+import { validateProjectedResearchTimeContext } from '../runner-js/research-time-context.mjs';
 
 const OUTCOMES=['LIKELY_ARTIFACT','KNOWN_OBJECT','WATCH','FOLLOW_UP_CANDIDATE','INSUFFICIENT_EVIDENCE','BUDGET_EXHAUSTED','MODEL_BUDGET_EXHAUSTED'];
 const LIVE_FACTS=['TERMINAL_ARTIFACT','EXPLANATORY_ASSOCIATION','POSITIVE_SIGNAL','TRIGGER_TRIPLET_PRESENT','MOTION_STATIONARY_RELIABLE','SSO_NO_ELIGIBLE_MATCH'];
@@ -62,7 +71,37 @@ export class CloudResearchClient {
         return value;
       };
       if(!Array.isArray(r.evidenceIds)||r.evidenceIds.some((id:unknown)=>typeof id!=='string'||!evidence.some(e=>e.id===id)))throw new Error('Research report references invalid evidence.');
-      return {action:field('action'),reason:field('reason'),rationale:field('rationale'),limitation:field('limitation'),revisitBy:field('revisitBy'),flipCondition:field('flipCondition'),evidenceIds:r.evidenceIds as string[]};
+      const cited=r.evidenceIds as string[];
+      function parseMeasurements<T extends WebResearchMeasurement>(items:unknown,limit:number,decorate:(item:Record<string,unknown>,base:WebResearchMeasurement)=>T):T[]|undefined{
+       if(items===undefined)return undefined;
+       try{
+        if(!Array.isArray(items)||items.length>limit)throw new Error('Research measurements are invalid.');
+        const seen=new Set<string>();
+        return items.map((item:unknown):T=>{
+          const m=requireRecord(item,'Research measurement is invalid.');
+          const e=evidence.find(e=>e.id===m.evidenceId&&cited.includes(e.id));
+          const value=m.value,jsonType=value===null?'null':typeof value;
+          if(!e||m.evidenceSha256!==e.sha256||typeof m.pointer!=='string'||m.pointer.length>MEASUREMENT_POINTER_LIMIT||!(value===null||typeof value==='string'||typeof value==='boolean'||typeof value==='number'&&Number.isFinite(value))||m.jsonType!==jsonType)throw new Error('Research measurement is invalid.');
+          const key=JSON.stringify([e.id,m.pointer]);
+          if(seen.has(key)||!Object.is(resolveMeasurementPointer(e.data,m.pointer),value))throw new Error('Research measurement is invalid.');
+          seen.add(key);
+          return decorate(m,{evidenceId:e.id,pointer:m.pointer,value,jsonType:jsonType as WebResearchMeasurement['jsonType'],evidenceSha256:e.sha256});
+        });
+       }catch{
+        // Supplementary display data must never hide the original verified report.
+        return undefined;
+       }
+      }
+      const measurements=parseMeasurements(r.measurements,MEASUREMENT_REFERENCE_LIMIT,(_item,base)=>base);
+      const standardMeasurements=parseMeasurements<WebResearchStandardMeasurement>(r.standardMeasurements,STANDARD_MEASUREMENT_LIMIT,(item,base)=>{
+        if(typeof item.label!=='string'||!item.label.trim()||item.label.length>100||!(item.unit===null||typeof item.unit==='string'&&item.unit.length<=32)||base.value===null)throw new Error('Research measurement is invalid.');
+        return {...base,label:item.label,unit:item.unit};
+      });
+      const watchObservationPlan=projectWatchObservationPlan({phase:job.phase,cutoff:body.cutoff,report:r,evidence:evidence.map(item=>({id:item.id,status:'COMPLETE'}))});
+      const association=job.phase==='COMPLETE'&&r.action==='FOLLOW_UP_CANDIDATE'?parseCatalogAssociation(r.catalogAssociation):undefined;
+      const supportedNegative=Array.isArray(body.checks)&&body.checks.some(c=>isRecord(c)&&c.tool==='solar_system'&&c.purpose==='known_match'&&c.status==='COMPLETE'&&typeof c.evidenceId==='string'&&cited.includes(c.evidenceId)&&Array.isArray(c.facts)&&c.facts.includes('SSO_NO_ELIGIBLE_MATCH'));
+      const catalogAssociation=association?.assessment==='QUALIFIED_NO_MATCH'&&!supportedNegative?undefined:association;
+      return {action:field('action'),reason:field('reason'),rationale:field('rationale'),limitation:field('limitation'),revisitBy:field('revisitBy'),flipCondition:field('flipCondition'),evidenceIds:cited,...(catalogAssociation?{catalogAssociation}:{}),...(measurements?.length?{measurements}:{}),...(standardMeasurements?.length?{standardMeasurements}:{}),...(watchObservationPlan?{watchObservationPlan}:{})};
     })();
     const checks=body.checks===undefined?undefined:(()=>{
       if(!Array.isArray(body.checks)||body.checks.length>32)throw new Error('Research checks are invalid.');
@@ -74,7 +113,8 @@ export class CloudResearchClient {
         return {tool:check.tool.slice(0,50),purpose:check.purpose.slice(0,50),status:check.status as NonNullable<WebResearchDetail['checks']>[number]['status'],evidenceId:check.evidenceId as string|null,...(facts.length?{facts}:{})};
       });
     })();
-    return {job:{id:jobId,phase:job.phase as WebResearchPhase,modelCalls:requireNonNegativeInteger(job.modelCalls,'Model call count is invalid.'),funding:job.funding},report,evidence,...(typeof body.cutoff==='string'?{cutoff:body.cutoff}:{}),...(typeof body.objectLabel==='string'?{objectLabel:body.objectLabel.slice(0,100)}:{}),...(checks?{checks}:{}),publication:body.publication==='PUBLIC'?'PUBLIC':'PRIVATE_DRAFT',publicationReason:body.publicationReason==='NO_CONSENT'||body.publicationReason==='VERIFICATION_FAILED'||body.publicationReason==='INCOMPLETE'?body.publicationReason:null};
+    const timeContext=validateProjectedResearchTimeContext(body.timeContext,body.cutoff);
+    return {job:{id:jobId,phase:job.phase as WebResearchPhase,modelCalls:requireNonNegativeInteger(job.modelCalls,'Model call count is invalid.'),funding:job.funding},report,evidence,...(typeof body.cutoff==='string'?{cutoff:body.cutoff}:{}),...(timeContext?{timeContext}:{}),...(typeof body.objectLabel==='string'?{objectLabel:body.objectLabel.slice(0,100)}:{}),...(checks?{checks}:{}),publication:body.publication==='PUBLIC'?'PUBLIC':'PRIVATE_DRAFT',...(body.publication==='PUBLIC'&&typeof body.publicationId==='string'&&/^[a-f0-9]{64}$/.test(body.publicationId)?{publicationId:body.publicationId}:{}),publicationReason:body.publicationReason==='NO_CONSENT'||body.publicationReason==='VERIFICATION_FAILED'||body.publicationReason==='INCOMPLETE'?body.publicationReason:null};
   }
 
   async publishWebResearch(jobId:string):Promise<void>{

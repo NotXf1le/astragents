@@ -12,7 +12,7 @@ import { selectNativeMetadata, nativeProductBase } from './irsa-fetch.mjs';
 import { verifyPacketMembers } from './packet-integrity.mjs';
 import { packetContentHash } from './packet-integrity.mjs';
 import { readBoundedZip } from './zip.mjs';
-import { ASSOCIATION_EPOCH_INDEX_VERSION, DETECTION_EVENT_RECONCILIATION_VERSION, DETECTION_SOURCE_LEDGER_VERSION, FIELD_MATRIX_VERSION, NATIVE_ASTROMETRY_ALGORITHM_VERSION, NATIVE_ASTROMETRY_POLICY_VERSION, NATIVE_PRODUCT_PROVIDER_VERSION, RUNTIME_PROVENANCE_VERSION, nativePolicyHash } from './packet.mjs';
+import { ASSOCIATION_EPOCH_INDEX_VERSION, DETECTION_EVENT_RECONCILIATION_VERSION, DETECTION_SOURCE_LEDGER_VERSION, FIELD_MATRIX_VERSION, NATIVE_ASTROMETRY_ALGORITHM_VERSION, NATIVE_ASTROMETRY_POLICY_VERSION, NATIVE_PRODUCT_PROVIDER_VERSION, RUNTIME_PROVENANCE_VERSION, HISTORY_NORMALIZATION_VERSION, NATIVE_HISTORY_FIELDS, nativePolicyHash } from './packet.mjs';
 import { compareText, decodeUtf8, finite, integer, parseJsonBytes, sha256Hex, stableJson } from './json.mjs';
 import { validateJsonSchema } from './schema.mjs';
 
@@ -513,7 +513,7 @@ async function verifyNativeArtifacts(files, packet, epochMetrics) {
 }
 
 function validatePacketShape(packet) {
-  return object(packet) && packet.schema_version === '2.2' && PACKET_ID.test(String(packet.packet_id)) && packet.survey === 'ZTF' && packet.mode === 'live' && object(packet.snapshot) && packet.snapshot.time_basis === 'absolute_jd' && CANDID.test(String(packet.snapshot.trigger_candid)) && Number.isFinite(packet.snapshot.cutoff_jd) && Number.isFinite(packet.snapshot.cutoff) && packet.snapshot.cutoff === packet.snapshot.cutoff_jd && object(packet.counts) && object(packet.policy) && Array.isArray(packet.files) && packet.files.every((name) => typeof name === 'string');
+  return object(packet) && packet.schema_version === '2.2' && PACKET_ID.test(String(packet.packet_id)) && packet.survey === 'ZTF' && packet.mode === 'live' && object(packet.snapshot) && packet.snapshot.time_basis === 'absolute_jd' && CANDID.test(String(packet.snapshot.trigger_candid)) && Number.isFinite(packet.snapshot.cutoff_jd) && Number.isFinite(packet.snapshot.cutoff) && packet.snapshot.cutoff === packet.snapshot.cutoff_jd && object(packet.counts) && object(packet.policy) && (!Object.hasOwn(packet.policy,'history_normalization') || packet.policy.history_normalization===HISTORY_NORMALIZATION_VERSION) && Array.isArray(packet.files) && packet.files.every((name) => typeof name === 'string');
 }
 
 function fileListMatches(packet, files) {
@@ -550,8 +550,17 @@ export async function verifySciencePacket(input, config = quorum) {
     const contentHash = integrity.valid ? await packetContentHash(files) : null; computed.packet_content_sha256 = contentHash;
     checks.packet_schema = { check: 'packet_schema', valid: validatePacketShape(packet) && fileListMatches(packet, files) };
     const detections = coerceDetectionRows(parseCsv(required(files, 'timeline/detections.csv'), 'detections'));
-    const nondetections = parseCsv(required(files, 'timeline/nondetections.csv'), 'nondetections');
-    const forced = parseCsv(required(files, 'timeline/forced_photometry.csv'), 'forced_photometry');
+    const nondetectionBytes = required(files, 'timeline/nondetections.csv'), forcedBytes = required(files, 'timeline/forced_photometry.csv');
+    const currentHistory = packet.policy.history_normalization === HISTORY_NORMALIZATION_VERSION;
+    // The sealed packet schema permits additive policy metadata. Bind the
+    // version to the actual CSV layout without changing that schema digest.
+    for (const history of [nondetectionBytes, forcedBytes]) {
+      const fields=decodeUtf8(history).split(/\r?\n/u,1)[0].split(',');
+      const count=NATIVE_HISTORY_FIELDS.filter(field=>fields.includes(field)).length;
+      if (currentHistory ? count!==NATIVE_HISTORY_FIELDS.length || new Set(fields).size!==fields.length : count!==0) throw new Error('HISTORY_NORMALIZATION_LAYOUT_MISMATCH');
+    }
+    const nondetections = parseCsv(nondetectionBytes, 'nondetections');
+    const forced = parseCsv(forcedBytes, 'forced_photometry');
     const ledger = readJson(files, 'verification/detection_source_ledger.json'), epochDocument = readJson(files, 'timeline/epoch_metrics.json'), motionDeclared = readJson(files, 'timeline/motion_fit.json'), episodeDeclared = readJson(files, 'timeline/episode_summary.json'), association = readJson(files, 'timeline/association_epoch_index.json'), fieldMatrix = readJson(files, 'context/embedded_field_availability.json'), cutoutSelection = readJson(files, 'timeline/cutout_selection.json'), runtime = readJson(files, 'integrity/runtime_provenance.json');
     const detectionRule = config?.detection_rule ?? quorum.detection_rule;
     const ledgerValid = validateLedger(ledger, detections, detectionRule);

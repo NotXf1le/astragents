@@ -1081,6 +1081,90 @@ def build_skybot_status_request(*, provider_contract_version: str | None = None)
     }
 
 
+def build_skybot_epoch_status_request(epoch_jd: float) -> dict:
+    """Epoch-specific diagnostic request; sealed status-request-v1 is unchanged."""
+    cone = _contract()["cone"]
+    if (
+        isinstance(epoch_jd, bool) or not isinstance(epoch_jd, (int, float))
+        or not math.isfinite(epoch_jd) or not cone["epoch_jd_min"] <= epoch_jd <= cone["epoch_jd_max"]
+    ):
+        raise ValueError("SkyBoT status epoch is invalid")
+    second = math.floor((epoch_jd - 2440587.5) * 86400)
+    epoch = datetime.fromtimestamp(second, tz=timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+    request = build_skybot_status_request()
+    return {
+        **request, "schema_version": "skybot-status-epoch-request-v1", "query_epoch_jd": epoch_jd,
+        "params": {**request["params"], "-ep": epoch},
+    }
+
+
+def _status_diagnostic_utc_date(value: str) -> tuple[str, float]:
+    if not isinstance(value, str) or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}[ T][0-9]{2}:[0-9]{2}:[0-9]{2}(?:Z|\+00:00)?", value):
+        raise ValueError("SkyBoT epoch status date is invalid")
+    canonical = value[:19].replace(" ", "T") + "Z"
+    try:
+        parsed = datetime.fromisoformat(canonical.replace("Z", "+00:00"))
+    except ValueError as exc:
+        raise ValueError("SkyBoT epoch status date is invalid") from exc
+    return canonical, parsed.timestamp() / 86400 + 2440587.5
+
+
+def parse_skybot_epoch_status(
+    payload: bytes, content_type: str, request: dict, *, status_code: int, body_truncated: bool = False,
+) -> dict:
+    """Observe a reported catalog period, without qualifying any negative search.
+
+    The observed December 2026 format is a bare JSON object with `uptodate`
+    and unzoned calendar dates. The newly supported shape is diagnostic only;
+    it deliberately cannot act as a compatible provider-state fence.
+    """
+    if not isinstance(request, dict) or request != build_skybot_epoch_status_request(request.get("query_epoch_jd")):
+        raise ValueError("SkyBoT epoch status request binding is invalid")
+    if status_code != 200 or body_truncated or not isinstance(payload, bytes) or len(payload) > int(_config()["bounds"]["max_status_response_bytes"]):
+        raise ValueError("SkyBoT epoch status response is unavailable")
+    if not isinstance(content_type, str) or content_type.lower().split(";", 1)[0].strip() != "application/json":
+        raise ValueError("SkyBoT epoch status content type is invalid")
+    try:
+        value = json.loads(payload.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("SkyBoT epoch status response is invalid JSON") from exc
+    envelope = "one_element_array" if isinstance(value, list) else "object"
+    row = value[0] if envelope == "one_element_array" and len(value) == 1 else value
+    contract = _contract()
+    if not isinstance(row, dict) or set(row) != set(contract["status"]["required_fields"]):
+        raise ValueError("SkyBoT epoch status fields drifted")
+    state = row["Status"]
+    if not isinstance(state, str) or state.lower() not in [*contract["status"]["allowed_states"], "uptodate"]:
+        raise ValueError("SkyBoT epoch status state is invalid")
+
+    def jd(value: Any) -> float:
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) and value > 0:
+            return value
+        return _status_diagnostic_utc_date(value)[1]
+
+    start, end = jd(row["Date_start"]), jd(row["Date_end"])
+    last_update, _ = _status_diagnostic_utc_date(row["Last_update"])
+    if start > end:
+        raise ValueError("SkyBoT epoch status period is reversed")
+    count_keys = ("obj_aster", "obj_planet", "obj_satel", "obj_comet")
+    if any(
+        isinstance(row[key], bool) or not isinstance(row[key], (int, float))
+        or not 0 <= row[key] <= 2**53 - 1 or int(row[key]) != row[key]
+        for key in count_keys
+    ):
+        raise ValueError("SkyBoT epoch status object count is invalid")
+    epoch_jd = request["query_epoch_jd"]
+    return {
+        "schema_version": "skybot-status-epoch-normalized-v1", "response_envelope": envelope,
+        "reported_state": state.lower(), "query_epoch_jd": epoch_jd, "requested_epoch_utc": request["params"]["-ep"],
+        "date_start_jd": start, "date_end_jd": end, "last_update_utc": last_update,
+        "object_counts": {key: int(row[key]) for key in count_keys},
+        "epoch_covered_by_reported_period": start <= epoch_jd <= end,
+        "calendar_time_interpretation": "UTC_ASSUMED_FOR_UNZONED_PROVIDER_DATES",
+        "provider_snapshot_guarantee": False, "negative_eligible": False, "raw_response_sha256": sha256_bytes(payload),
+    }
+
+
 def parse_skybot_status(payload: bytes, content_type: str, requested_epochs: list[float]) -> dict:
     config = _config()
     if len(payload) > int(config["bounds"]["max_status_response_bytes"]):
@@ -1168,7 +1252,13 @@ def _http_status(*, config: dict, requested_epochs: list[float] | None = None, t
 
 
 def _fence(before: dict, after: dict) -> str:
-    if not before.get("available") or not after.get("available"):
+    requested = before.get("requested_epoch_count")
+    if (
+        before.get("available") is not True or after.get("available") is not True
+        or before.get("all_requested_epochs_covered") is not True or after.get("all_requested_epochs_covered") is not True
+        or isinstance(requested, bool) or not isinstance(requested, int) or not 0 < requested <= 2**53 - 1
+        or isinstance(after.get("requested_epoch_count"), bool) or after.get("requested_epoch_count") != requested
+    ):
         return "unavailable"
     first = before.get("observed_state_fingerprint")
     second = after.get("observed_state_fingerprint")
