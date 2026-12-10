@@ -8,6 +8,7 @@ import {createScientificRunner} from '../services/scientific-runner-factory.js';
 import {webResearchModeEnabled} from '../services/web-release-mode.js';
 import {runWebCandidateRefill,candidateRefillReady} from '../services/web-candidate-refill.js';
 import { runStagingWebResearch } from '../services/web-research-worker.js';
+import { RESEARCH_RETRY_NOT_BEFORE_SQL } from '../db/web-research-repository.js';
 
 import { WEB_QSTASH_PATH as PATH, WEB_QSTASH_BODY as BODY,WEB_QSTASH_RECOVERY_BODY as RECOVERY_BODY,bestEffortWebResearchSignal } from '../services/web-research-qstash-publisher.js';
 const DAILY_CAP=500; // conservative app cap; provider quota includes transport retries
@@ -37,7 +38,7 @@ async function requireCallback(context:RequestContext):Promise<{id:string;signat
 // The usual lease/generation CAS remains the authority on claiming work.
 async function recoveryWorkReady(context:RequestContext):Promise<boolean>{
  const db=context.env.DB,now=context.now;
- const job=await db.prepare("SELECT 1 AS ready FROM web_research_jobs WHERE phase IN ('QUEUED','RUNNING') AND (lease_owner IS NULL OR lease_until<=?) LIMIT 1").bind(now).first();
+ const job=await db.prepare(`SELECT 1 AS ready FROM web_research_jobs WHERE phase IN ('QUEUED','RUNNING') AND (lease_owner IS NULL OR lease_until<=?) AND ${RESEARCH_RETRY_NOT_BEFORE_SQL}<=? LIMIT 1`).bind(now,now).first();
  if(job)return true;
  if(!candidateRefillReady(context.env))return false;
  return !!await db.prepare("SELECT 1 AS ready FROM web_candidate_refills WHERE state='QUEUED' OR (state='RUNNING' AND lease_expires_at<=?) OR (state='SUCCEEDED' AND resolved_at IS NULL) LIMIT 1").bind(now).first();

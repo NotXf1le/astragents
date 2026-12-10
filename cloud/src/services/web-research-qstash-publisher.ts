@@ -1,5 +1,6 @@
 import type { Env } from '../env.js';
 import {webResearchModeEnabled} from './web-release-mode.js';
+import {RESEARCH_RETRY_NOT_BEFORE_SQL} from '../db/web-research-repository.js';
 
 export const WEB_QSTASH_PATH='/api/v1/runner/web-research/qstash';
 export const WEB_QSTASH_BODY='{"kind":"web-research-tick-v1"}';
@@ -31,14 +32,15 @@ export async function enqueueWebResearchSignal(env:Env,{jobId,fetcher=globalThis
  AND (j.lease_owner IS NULL OR j.lease_until<=?)
  AND NOT EXISTS(SELECT 1 FROM web_research_qstash_outbox o WHERE o.job_id=j.id AND o.job_revision=j.revision)
  AND (SELECT COUNT(*) FROM web_research_qstash_outbox WHERE utc_day=?)<?
- ORDER BY j.created_at,j.id LIMIT 1 RETURNING job_id,job_revision,message_key`)
+ ORDER BY ${RESEARCH_RETRY_NOT_BEFORE_SQL},j.created_at,j.id LIMIT 1 RETURNING job_id,job_revision,message_key`)
  .bind(crypto.randomUUID(),now,day,jobId??null,jobId??null,now,day,DAILY_PUBLICATIONS).first<Reservation>();
  if(!row)return 'NOOP';
  let outcome:SignalStatus='FAILED';
  try{
-  const live=await db.prepare("SELECT 1 AS ready FROM web_research_jobs WHERE id=? AND revision=? AND phase IN ('QUEUED','RUNNING') AND (lease_owner IS NULL OR lease_until<=?)").bind(row.job_id,row.job_revision,clock()).first();
+  const sendAt=clock();
+  const live=await db.prepare(`SELECT ${RESEARCH_RETRY_NOT_BEFORE_SQL} AS retry_not_before FROM web_research_jobs WHERE id=? AND revision=? AND phase IN ('QUEUED','RUNNING') AND (lease_owner IS NULL OR lease_until<=?)`).bind(row.job_id,row.job_revision,sendAt).first<{retry_not_before:number}>();
   if(!live){outcome='CANCELLED';return outcome;}
-  const r=await fetcher(EU_PUBLISH+callback.href,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(5000),headers:{authorization:'Bearer '+token,'content-type':'application/json','Upstash-Delay':'2s','Upstash-Retries':'0','Upstash-Deduplication-Id':row.message_key},body:WEB_QSTASH_BODY});
+  const r=await fetcher(EU_PUBLISH+callback.href,{method:'POST',redirect:'manual',signal:AbortSignal.timeout(5000),headers:{authorization:'Bearer '+token,'content-type':'application/json','Upstash-Delay':`${Math.max(2,live.retry_not_before-sendAt)}s`,'Upstash-Retries':'0','Upstash-Deduplication-Id':row.message_key},body:WEB_QSTASH_BODY});
   if(r.ok&&!r.redirected)outcome='SENT';
   await r.body?.cancel().catch(()=>{});
   return outcome;

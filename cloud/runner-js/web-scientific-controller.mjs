@@ -2,9 +2,12 @@
 // The state transitions are pure and serializable; production persistence,
 // verified provider adapters, auth and billing are separate integration gates.
 import { sha256Hex, stableJson } from './json.mjs';
+import { isPermanentModelRequestCode } from './web-model-error.mjs';
 const statuses = new Set(['COMPLETE','UNAVAILABLE','INVALID','OUTSIDE_COVERAGE','INDETERMINATE']);
 const verifiedFactCodes=new Set(['OTHER','PACKET_POLICY_CHECKED','TERMINAL_ARTIFACT','EXPLANATORY_ASSOCIATION','POSITIVE_SIGNAL','TRIGGER_TRIPLET_PRESENT','MOTION_STATIONARY_RELIABLE','SSO_NO_ELIGIBLE_MATCH']);
 const actions = new Set(['LIKELY_ARTIFACT','KNOWN_OBJECT','WATCH','FOLLOW_UP_CANDIDATE']);
+const followUpChecks=Object.freeze(['photometry:epochs','stamps:morphology','solar_system:motion','solar_system:known_match']);
+const followUpFacts=Object.freeze(['PACKET_POLICY_CHECKED','POSITIVE_SIGNAL','TRIGGER_TRIPLET_PRESENT','MOTION_STATIONARY_RELIABLE','SSO_NO_ELIGIBLE_MATCH']);
 const tools = Object.freeze({
   photometry: new Set(['epochs','onset','color']),
   stamps: new Set(['subtraction','morphology']),
@@ -28,41 +31,68 @@ export function createResearch({id,objectId,cutoff,packetHash,maxSteps=8}){
     stepsUsed:0,pending:null,evidence:[],attempted:[],events:[],report:null};
 }
 function live(state,rev){check(state.revision===rev,'STALE_REVISION');check(!terminal.has(state.phase),'TERMINAL');}
+
+// A scientific option is eligible if the recorded facts support it. This is
+// not a recommendation: the researcher still decides which action to justify
+// and must cite the supporting evidence and supply the required report fields.
+// Use all completed evidence when offering options, and the actual citations
+// when validating a finish. Terminal precedence always uses all evidence.
+export function assessResearchEligibility(state,evidenceIds){
+  const available=state.evidence.filter(e=>e.status==='COMPLETE');
+  const citedIds=evidenceIds===undefined?null:new Set(evidenceIds);
+  const cited=citedIds===null?available:available.filter(e=>citedIds.has(e.id));
+  const testKey=e=>e.test?.tool+':'+e.test?.purpose;
+  const hasFact=(fact,items)=>items.some(e=>e.verifiedFacts?.includes(fact));
+  const hasTerminal=hasFact('TERMINAL_ARTIFACT',available);
+  const hasAssociation=hasFact('EXPLANATORY_ASSOCIATION',available);
+  const precedence=hasTerminal?'LIKELY_ARTIFACT':hasAssociation?'KNOWN_OBJECT':null;
+  const citedChecks=new Set(cited.map(testKey));
+  const missingChecks=followUpChecks.filter(test=>!citedChecks.has(test)).map(test=>({
+    test,status:available.some(e=>testKey(e)===test)?'NOT_CITED':state.evidence.find(e=>testKey(e)===test)?.status??'UNATTEMPTED',
+  }));
+  const missingFacts=followUpFacts.filter(f=>!hasFact(f,cited));
+  const blockedActions={};
+  for(const action of actions){
+    let reason;
+    if(!cited.length)reason='MISSING_EVIDENCE';
+    else if(available.some(e=>e.data?.source==='MULTIWAVELENGTH_EVIDENCE')&&!hasFact('PACKET_POLICY_CHECKED',available))reason='PACKET_POLICY_CHECK_REQUIRED';
+    else if(hasTerminal&&action!==precedence)reason='TERMINAL_ARTIFACT_PRECEDENCE_REQUIRED';
+    else if(hasAssociation&&action!==precedence)reason='EXPLANATORY_ASSOCIATION_PRECEDENCE_REQUIRED';
+    else if(action==='LIKELY_ARTIFACT'&&!hasFact('TERMINAL_ARTIFACT',cited))reason='ARTIFACT_NOT_VERIFIED';
+    else if(action==='KNOWN_OBJECT'&&!hasFact('EXPLANATORY_ASSOCIATION',cited))reason='ASSOCIATION_NOT_VERIFIED';
+    else if(action==='FOLLOW_UP_CANDIDATE'&&missingChecks.length)reason='FOLLOW_UP_EVIDENCE_REQUIRED';
+    else if(action==='FOLLOW_UP_CANDIDATE'&&missingFacts.length)reason='FOLLOW_UP_SCIENTIFIC_EVIDENCE_REQUIRED';
+    if(reason)blockedActions[action]=reason;
+  }
+  return {
+    eligibleActions:[...actions].filter(action=>!blockedActions[action]),
+    blockedActions,precedence,
+    precedenceEvidenceIds:precedence?available.filter(e=>e.verifiedFacts?.includes(hasTerminal?'TERMINAL_ARTIFACT':'EXPLANATORY_ASSOCIATION')).map(e=>e.id):[],
+    followUp:{requiredChecks:[...followUpChecks],requiredFacts:[...followUpFacts],missingChecks,missingFacts},
+    knownMatchStatus:state.evidence.find(e=>testKey(e)==='solar_system:known_match')?.status??'UNATTEMPTED',
+    insufficientAllowed:state.attempted.length>0,
+  };
+}
 export function propose(state, rev, decision){
   live(state,rev);check(state.phase==='RUNNING'&&!state.pending,'PENDING_TOOL');
   const s=clone(state);
   check(decision&&typeof decision==='object','INVALID_DECISION');
   if(decision.kind==='insufficient'){
-    check(nonempty(decision.limitation)&&s.attempted.length>0,'INSUFFICIENT_REASON_REQUIRED');
+    check(nonempty(decision.limitation)&&assessResearchEligibility(s).insufficientAllowed,'INSUFFICIENT_REASON_REQUIRED');
+    // An unfinished investigation does not authorize an automatic model
+    // conclusion. Preserve even decisive evidence for subsequent inspection.
     s.phase='PARTIAL';s.report={reason:'INSUFFICIENT_EVIDENCE',limitation:decision.limitation,evidenceIds:s.evidence.filter(x=>x.status==='COMPLETE').map(x=>x.id)};return append(s,{kind:'INSUFFICIENT_EVIDENCE'});
   }
   if(decision.kind==='finish'){
     check(actions.has(decision.action)&&nonempty(decision.rationale)&&nonempty(decision.limitation),'INVALID_REPORT');
     check(Array.isArray(decision.evidenceIds)&&decision.evidenceIds.length>0,'MISSING_EVIDENCE');
     check(new Set(decision.evidenceIds).size===decision.evidenceIds.length,'DUPLICATE_EVIDENCE');
-    const available=new Map(s.evidence.filter(x=>x.status==='COMPLETE').map(x=>[x.id,x]));
+    const available=new Set(s.evidence.filter(x=>x.status==='COMPLETE').map(x=>x.id));
     check(decision.evidenceIds.every(id=>available.has(id)),'UNVERIFIED_EVIDENCE');
-    const hasFact=(fact,items=available.values())=>[...items].some(e=>e.verifiedFacts?.includes(fact));
-    const citedItems=decision.evidenceIds.map(id=>available.get(id));
-    // A completed multiwavelength lookup does not replace the primary packet
-    // assessment. Incomplete jobs may still return an explicit PARTIAL.
-    if([...available.values()].some(e=>e.data?.source==='MULTIWAVELENGTH_EVIDENCE'))check(hasFact('PACKET_POLICY_CHECKED'),'PACKET_POLICY_CHECK_REQUIRED');
-    // Terminal image defects take precedence over other classifications,
-    // even when a model does not cite that evidence in its proposed report.
-    if(hasFact('TERMINAL_ARTIFACT'))check(decision.action==='LIKELY_ARTIFACT','TERMINAL_ARTIFACT_PRECEDENCE_REQUIRED');
-    else if(hasFact('EXPLANATORY_ASSOCIATION'))check(decision.action==='KNOWN_OBJECT','EXPLANATORY_ASSOCIATION_PRECEDENCE_REQUIRED');
-    // Require existing deterministic adjudication for strong labels; a model
-    // cannot manufacture "verified artifact" or "known match" as plain text.
-    if(decision.action==='LIKELY_ARTIFACT') check(decision.evidenceIds.some(id=>available.get(id).verifiedFacts?.includes('TERMINAL_ARTIFACT')),'ARTIFACT_NOT_VERIFIED');
-    if(decision.action==='KNOWN_OBJECT') check(decision.evidenceIds.some(id=>available.get(id).verifiedFacts?.includes('EXPLANATORY_ASSOCIATION')),'ASSOCIATION_NOT_VERIFIED');
-    if(decision.action==='FOLLOW_UP_CANDIDATE'){
-      const cited=new Set(decision.evidenceIds.map(id=>available.get(id).test).filter(Boolean).map(t=>t.tool+':'+t.purpose));
-      check(['photometry:epochs','stamps:morphology','solar_system:motion','solar_system:known_match'].every(t=>cited.has(t))&&nonempty(decision.flipCondition),'FOLLOW_UP_EVIDENCE_REQUIRED');
-      // Completing a tool is not positive scientific evidence. Require the
-      // deterministic trigger claim, available triplet, reliable stationary
-      // fit, and a qualified negative known-SSO catalog result.
-      check(['PACKET_POLICY_CHECKED','POSITIVE_SIGNAL','TRIGGER_TRIPLET_PRESENT','MOTION_STATIONARY_RELIABLE','SSO_NO_ELIGIBLE_MATCH'].every(f=>hasFact(f,citedItems)),'FOLLOW_UP_SCIENTIFIC_EVIDENCE_REQUIRED');
-    }
+    const reason=assessResearchEligibility(s,decision.evidenceIds).blockedActions[decision.action];
+    if(decision.action==='FOLLOW_UP_CANDIDATE'&&(!reason||reason==='FOLLOW_UP_SCIENTIFIC_EVIDENCE_REQUIRED'))
+      check(nonempty(decision.flipCondition),'FOLLOW_UP_EVIDENCE_REQUIRED');
+    check(!reason,reason);
     if(decision.action==='WATCH')check(Number.isFinite(Date.parse(decision.revisitBy))&&Date.parse(decision.revisitBy)>Date.parse(s.cutoff)&&nonempty(decision.flipCondition),'WATCH_PLAN_REQUIRED');
     s.phase='COMPLETE';s.report=clone(decision);return append(s,{kind:'COMPLETED'});
   }
@@ -103,6 +133,16 @@ export function recordTool(state,rev,callId,result,{observedAt}={}){
   s.evidence.push({...artifact,id:artifact?.id??'unavailable:'+callId,status:result.status,callId,test:{tool:s.pending.tool,purpose:s.pending.purpose,question:s.pending.question,hypothesis:s.pending.hypothesis,expectedEvidence:s.pending.expectedEvidence}});
   s.pending=null;s.phase='RUNNING';return append(s,{kind:'TOOL_FINISHED',callId,status:result.status});
 }
+// Retry a technical execution failure without spending a second scientific
+// test or assigning a new identity to the pending logical check.
+export function retryTechnicalTool(state,rev,callId){
+  live(state,rev);
+  check(state.phase==='WAITING_TOOL'&&state.pending?.id===callId,'UNKNOWN_CALL');
+  check((state.pending.technicalRetries??0)<1,'TOOL_TECHNICAL_RETRY_EXHAUSTED');
+  const s=clone(state);
+  s.pending.technicalRetries=(s.pending.technicalRetries??0)+1;
+  return append(s,{kind:'TOOL_TECHNICAL_RETRY',callId});
+}
 export function cancel(state,rev){
   live(state,rev);const s=clone(state);s.phase='CANCELLED';s.pending=null;return append(s,{kind:'CANCELLED'});
 }
@@ -113,18 +153,22 @@ export function exhaust(state,rev){live(state,rev);check(state.phase==='RUNNING'
 export function fail(state,rev){live(state,rev);const s=clone(state);s.phase='FAILED';s.pending=null;s.report={reason:'EXECUTION_CONTEXT_UNAVAILABLE'};return append(s,{kind:'EXECUTION_CONTEXT_UNAVAILABLE'});}
 
 // Persist only known validation codes, never arbitrary provider error text.
-const MODEL_REJECTION_CODES=new Set(['MODEL_TOOL_UNAVAILABLE','MODEL_OUTPUT_TOKEN_LIMIT','MODEL_REQUEST_REJECTED','MODEL_INPUT_TOO_LARGE','MODEL_OUTPUT_INVALID','MODEL_RESPONSE_INCOMPLETE','MODEL_REQUEST_FAILED','MODEL_RATE_LIMITED','MODEL_UPSTREAM_UNAVAILABLE','UNKNOWN_DECISION','TOOL_NOT_ALLOWED','MISSING_SCIENTIFIC_RATIONALE','DUPLICATE_TEST','INSUFFICIENT_REASON_REQUIRED','INVALID_REPORT','MISSING_EVIDENCE','DUPLICATE_EVIDENCE','UNVERIFIED_EVIDENCE','ARTIFACT_NOT_VERIFIED','ASSOCIATION_NOT_VERIFIED','WATCH_PLAN_REQUIRED','FOLLOW_UP_EVIDENCE_REQUIRED','FOLLOW_UP_SCIENTIFIC_EVIDENCE_REQUIRED','PACKET_POLICY_CHECK_REQUIRED','TERMINAL_ARTIFACT_PRECEDENCE_REQUIRED','EXPLANATORY_ASSOCIATION_PRECEDENCE_REQUIRED']);
+const MODEL_REJECTION_CODES=new Set(['MODEL_TOOL_UNAVAILABLE','MODEL_OUTPUT_TOKEN_LIMIT','MODEL_OUTPUT_INVALID','MODEL_RESPONSE_INCOMPLETE','MODEL_REQUEST_FAILED','MODEL_RATE_LIMITED','MODEL_UPSTREAM_UNAVAILABLE','UNKNOWN_DECISION','TOOL_NOT_ALLOWED','MISSING_SCIENTIFIC_RATIONALE','DUPLICATE_TEST','INSUFFICIENT_REASON_REQUIRED','INVALID_REPORT','MISSING_EVIDENCE','DUPLICATE_EVIDENCE','UNVERIFIED_EVIDENCE','ARTIFACT_NOT_VERIFIED','ASSOCIATION_NOT_VERIFIED','WATCH_PLAN_REQUIRED','FOLLOW_UP_EVIDENCE_REQUIRED','FOLLOW_UP_SCIENTIFIC_EVIDENCE_REQUIRED','PACKET_POLICY_CHECK_REQUIRED','TERMINAL_ARTIFACT_PRECEDENCE_REQUIRED','EXPLANATORY_ASSOCIATION_PRECEDENCE_REQUIRED']);
+const isRejectionCode=code=>isPermanentModelRequestCode(code)||MODEL_REJECTION_CODES.has(code);
 export function researchRejectionCounts(state){
  const counts={};
- for(const event of state.events??[])if(event.kind==='MODEL_DECISION_REJECTED'&&(MODEL_REJECTION_CODES.has(event.code)||event.code==='MODEL_DECISION_UNAVAILABLE'))counts[event.code]=(counts[event.code]??0)+1;
+ for(const event of state.events??[])if(event.kind==='MODEL_DECISION_REJECTED'&&(isRejectionCode(event.code)||event.code==='MODEL_DECISION_UNAVAILABLE'))counts[event.code]=(counts[event.code]??0)+1;
  return counts;
 }
 export function rejectModelDecision(state,rev,error){
  live(state,rev);check(state.phase==='RUNNING','PENDING_TOOL');
- const code=error instanceof Error&&MODEL_REJECTION_CODES.has(error.message)?error.message:'MODEL_DECISION_UNAVAILABLE';
+ const code=error instanceof Error&&isRejectionCode(error.message)?error.message:'MODEL_DECISION_UNAVAILABLE';
  return append(clone(state),{kind:'MODEL_DECISION_REJECTED',code});
 }
 
-export function requestRejected(state,rev){live(state,rev);check(state.phase==='RUNNING','PENDING_TOOL');const s=clone(state);s.phase='FAILED';s.report={reason:'MODEL_REQUEST_REJECTED'};return append(s,{kind:'MODEL_REQUEST_REJECTED'});}
+export function requestRejected(state,rev,reason='MODEL_REQUEST_REJECTED'){
+  live(state,rev);check(state.phase==='RUNNING','PENDING_TOOL');check(isPermanentModelRequestCode(reason),'INVALID_REQUEST_REJECTION');
+  const s=clone(state);s.phase='FAILED';s.report={reason};return append(s,{kind:reason});
+}
 
 export function providerDenied(state,rev){live(state,rev);check(state.phase==='RUNNING','PENDING_TOOL');const s=clone(state);s.phase='FAILED';s.report={reason:'MODEL_PROVIDER_DENIED'};return append(s,{kind:'MODEL_PROVIDER_DENIED'});}

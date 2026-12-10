@@ -243,3 +243,37 @@ The descriptive morphology projection was verified on 37 calibration and 27 hold
 New auxiliary resource: [Sreejith et al. 2025](https://arxiv.org/abs/2504.08053), with [Zenodo dataset record](https://zenodo.org/records/15076426), reports 1127 expert-labeled ZTF DR3 artifact images and 1127 nominal controls in 28×28 and 63×63 sizes. The paper's dataset uses direct-photometry catalogue sources rather than exact alert science/reference/difference triplets. The repository record could not be opened with the present research tool. Useful as a separate image/counterpart morphology validation corpus if accessible; not part of the current immutable alert holdout and not a source of runtime labels or scientific terminal rules.
 
 Independent alert holdout remains 27 verified windows with zero exact newly admitted expert artifact windows. Calibration remains 37 windows (including four published artifact controls). Real-model classification evaluation and coverage remain blocked until API access; no new inference or budget consumption.
+
+### Offline deterministic baseline versus independently supplied decisions
+
+The frozen comparison is the factual gate at commit `0c99ba00` (before the current reliability changes), not a learned classifier. `score-web-research.mjs` reproduces its strong-label precedence and the four-tool/five-fact follow-up requirements from stored **COMPLETE** tool outcomes. Its deterministic comparator selects a forced artifact or explanatory association, then eligible strict follow-up; otherwise it abstains. It does not invent a WATCH schedule, a catalog negative, or a scientific verdict. WATCH eligibility is tracked separately. This deliberately conservative baseline is a comparator, not a proposed production replacement.
+
+Score the retained archive without querying a provider or running inference:
+
+```sh
+node benchmarks/score-preserved-research.mjs /path/to/independent-bench-archive /tmp/offline-score.json
+```
+
+The loader uses the existing archive layout (`morphology-replay`, `bts-frozen-v1`, `mpc-controls`, `variable-controls`, `artifact-controls` and `artefact-literature`). It checks raw AVRO hash(es) against offline inputs and preserved replay hashes and joins the existing scorer-only reference records, including exact MPC candid/epoch and TNS temporal admission. It refuses changed cohort sizes or physical-group leakage. No archive bytes, labels or individual IDs are embedded in the output; keep the archive and optional inference traces outside public source control.
+
+The factual baseline run on the preserved data yielded the following **window counts**. Two calibration early-window replays have the same canonical packet as their earlier replay; raw source hashes distinguish the replays. Repeated windows and repeated observations of an asteroid are not independent physical objects.
+
+| Split / independent source label | Windows | Distinct packet hashes | Physical groups | Strict follow-up eligible | Missing reliable motion | Missing complete negative SkyBoT |
+|---|---:|---:|---:|---:|---:|---:|
+| Calibration: transient | 11 | 9 | 6 | 0 | 9 | 11 |
+| Calibration: known asteroid | 6 | 6 | 2 | 0 | 6 | 6 |
+| Calibration: known variable | 16 | 16 | 8 | 0 | 16 | 16 |
+| Calibration: imaging artifact | 4 | 4 | 4 | 0 | 4 | 4 |
+| Holdout: transient | 15 | 15 | 15 | 0 | 15 | 15 |
+| Holdout: known asteroid | 6 | 6 | 2 | 0 | 6 | 6 |
+| Holdout: known variable | 6 | 6 | 6 | 0 | 6 | 6 |
+
+All five tools in all 64 archived replays returned COMPLETE, but all 64 SkyBoT query conclusions are INDETERMINATE because historical provider requests were deliberately unavailable in these offline replays. Zero windows yielded a strict forced artifact or explanatory association. The baseline abstains on all 64; this **does not** establish zero scientific recall, recognize the artifact controls, or measure model behavior. There are 37 calibration windows (35 distinct packets, 20 physical groups) and 27 holdout windows (27 distinct packets, 23 physical groups). The holdout still has no admitted exact artifact windows. No scores of independent follow-up value or live model decisions exist in these receipts; precision/recall are therefore null/undefined, not zero. Positive object identity, alert reality, and the value of further observations are different labels.
+
+#### Scoring future observations
+
+The general scorer accepts `MANIFEST.json OUTPUT.json [DECISIONS.json]`. A manifest entry contains `split` (`calibration` or `holdout`), `objectGroup` (physical identity rather than alert ID), `cutoff` (ISO timestamp), `replay` (the output of `replay-archive.mjs`), and optional `scientificLabel` (`class`, `source`) and `ssoProvenance`. Set `ssoProvenance` to `historical-query-unavailable` only when the query was actually unavailable; never substitute an invented successful negative. Optional `followUpAssessment` contains `worthwhile` (boolean), `source` identifying the independent adjudication, and `blindedToPostCutoff: true`. A confirmed object class does not substitute for such an adjudication.
+
+A decisions array, recorded separately from the scorer-only labels, binds each entry to both `packetSha256` and `sourceHash`. An entry has `outcome` (`COMPLETE`, `PARTIAL`, or `INFRASTRUCTURE_FAILURE`); non-completed outcomes cannot carry an action. A completed decision supplies the actual `action`, `observedTools` and `citedTools` (arrays of tool-purpose keys such as `photometry:epochs`, resolved from the original trace), `rationale`, `limitation`, and the recorded `flipCondition` / `revisitBy` when applicable. Do not manufacture these fields from the expected result. Omitted model runs are counted as NOT_RUN. The scorer compares the actual action against the frozen factual gate on the observed and cited tool sets, and the full-evidence comparator separately. It cannot replace production report verification or check the semantic correctness of model-written free text.
+
+Before a future scored model pilot, freeze the code revision, candidate manifest, budget, model and parameters, historical catalog source/release cutoff, and independently adjudicated per-alert value labels. Supply models only the inputs and allowed pre-cutoff evidence, never the reference classes or source reports. Report eligibility, independent scientific precision/recall (with explicit denominators), accepted and rejected model actions, WATCH despite strict eligibility, skipped forced facts, partial results and provider/infrastructure failures separately. Conditional performance on accepted reports must accompany end-to-end performance including attempted-but-failed cases; unmatched cases are NOT_RUN. Report results for each class plus object-group counts; estimate uncertainty on independent physical groups, not individual alerts. Compare repeatable live model runs against the same frozen deterministic baseline with identical evidence availability and budget. An archival query made today against a catalog that was unavailable at the historical trigger cannot be silently presented as knowledge available then. Keep post-cutoff reports exclusively scorer-side, and freeze an independent artifact holdout before calibrating morphology thresholds.
