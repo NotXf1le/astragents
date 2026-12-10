@@ -6,7 +6,7 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 let code=(await build({entryPoints:[fileURLToPath(new URL('../../web-frontend/src/WebPublications.tsx',import.meta.url))],bundle:true,write:false,platform:'node',format:'esm',packages:'external',jsx:'automatic',loader:{'.css':'empty'}})).outputFiles[0].text;
 code=code.replace(/from ["'](react(?:\/jsx-runtime)?)["']/g,(_,name)=>`from '${import.meta.resolve(name)}'`);
-const {parseWebPublications,publicationUpdate,WebPublicationStatus,matchPublications,publicPublicationPath,selectedPublicationId,WebPublications,plotDomain,fetchWebPublications,fetchWebPublication,curveSummary}=await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+const {parseWebPublications,publicationUpdate,WebPublicationStatus,matchPublications,publicPublicationPath,selectedPublicationId,WebPublications,plotDomain,fetchWebPublications,fetchWebPublication,curveSummary,groupPublications,mergePublicationPages,fetchWebPublicationPage,WebPublicationPagination,WebPublicationTile}=await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
 const item={id:'a'.repeat(64),object:'ZTF26fixture',author:'test_user',palette:['#123456','#abcdef','#ffffff'],phase:'COMPLETE',outcome:'WATCH',publishedAt:'2026-12-06T00:00:00.000Z',checks:[]};
 test('empty success is distinct from unavailable and stale publication responses',()=>{
  const initial={items:[],status:'loading'};
@@ -103,4 +103,38 @@ test('post headline describes the measured brightness change, and only with two 
  assert.equal(curveSummary([e(2460600,'g',18.6),e(2460610,'g',18.62)])?.trend,'flat');
  assert.equal(curveSummary([e(2460600,'g',18.6),e(2460610,'r',18.2)]),null);
  assert.equal(curveSummary(undefined),null);
+});
+
+
+test('Feed groups canonical object IDs while preserving every author report, verdict, timestamp and share link',()=>{
+ const newer={...item,id:'b'.repeat(64),author:'other_author',object:item.object.toLowerCase(),publishedAt:'2026-12-07T00:00:00Z',outcome:'LIKELY_ARTIFACT',checks:[{test:'stamps:morphology',status:'COMPLETE'}]};
+ const older={...item,checks:[{test:'photometry:epochs',status:'COMPLETE'}]};
+ const third={...item,id:'c'.repeat(64),object:'ZTF26another'};
+ const merged=mergePublicationPages([newer,third],[older,newer]);
+ assert.equal(merged.length,3);const groups=groupPublications(merged);assert.equal(groups.length,2);
+ assert.deepEqual(groups[0].reports,[newer,older]);
+ const html=renderToStaticMarkup(React.createElement(WebPublications,{items:merged}));
+ assert.equal((html.match(/<article/g)||[]).length,2);assert.match(html,/2 reports · 2 contributors/);
+ for(const report of [newer,older]){assert.ok(html.includes('/@'+report.author));assert.ok(html.includes(publicPublicationPath(report.id)));assert.ok(html.includes('dateTime="'+report.publishedAt+'"'));}
+ assert.match(html,/Likely artifact/);assert.match(html,/Watch/);
+ assert.match(html,/All <span>2<\/span>/);
+ const direct=renderToStaticMarkup(React.createElement(WebPublications,{items:[older],selectedId:older.id}));
+ assert.match(direct,/Photometry/);assert.doesNotMatch(direct,/Image morphology/);
+ const profile=renderToStaticMarkup(React.createElement(React.Fragment,{},...merged.filter(p=>p.author===item.author).map(p=>React.createElement(WebPublicationTile,{publication:p,key:p.id}))));
+ assert.equal((profile.match(/class="result-tile/g)||[]).length,2);assert.doesNotMatch(profile,new RegExp(newer.id));
+});
+test('client follows explicit cursor, including empty pages; pagination remains bounded until user action',async()=>{
+ const signal=new AbortController().signal,cursor='100.'+'d'.repeat(64),next='99.'+'e'.repeat(64);
+ const page=await fetchWebPublicationPage('test_user',signal,cursor,async(url,options)=>{
+  assert.equal(url,'/api/v1/community/web-publications?author=test_user&cursor='+cursor);assert.equal(options.credentials,'omit');
+  return new Response(JSON.stringify({publications:[],nextCursor:next}));
+ });
+ assert.deepEqual(page,{items:[],nextCursor:next});
+ assert.deepEqual(await fetchWebPublicationPage(undefined,signal,undefined,async()=>new Response(JSON.stringify({publications:[item]}))),{items:[item],nextCursor:null});
+ await assert.rejects(fetchWebPublicationPage(undefined,signal,cursor,async()=>new Response(JSON.stringify({publications:[],nextCursor:cursor}))),/unavailable/);
+ await assert.rejects(fetchWebPublicationPage('other_author',signal,cursor,async()=>new Response(JSON.stringify({publications:[item],nextCursor:null}))),/unavailable/);
+ const controls=renderToStaticMarkup(React.createElement(WebPublicationPagination,{state:{items:[],status:'ready',nextCursor:next,paused:false,loadingMore:false,loadMore(){},refresh(){}}}));
+ assert.match(controls,/Load more reports/);assert.doesNotMatch(controls,/Refresh latest/);
+ const paused=renderToStaticMarkup(React.createElement(WebPublicationPagination,{state:{items:[item],status:'ready',nextCursor:null,paused:true,loadingMore:false,loadMore(){},refresh(){}}}));
+ assert.match(paused,/Refresh latest/);assert.doesNotMatch(paused,/Load more reports/);
 });

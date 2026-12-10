@@ -53,7 +53,8 @@ export async function publicWebPublication(db:D1Database,row:PublicationRow){
   return {id:await sha256Hex('public-web-research:'+row.id),object:row.source_object_id,author:row.username,authorId:row.user_id,palette,phase:row.phase,outcome,publishedAt:new Date(row.updated_at*1000).toISOString(),observationJd,facts:[...facts],epochs,checks};
  }catch{return null;}
 }
-async function publicationRows(db:D1Database,author:string|null=null,jobId:string|null=null,after:string|null=null){
+type PublicationCursor={updatedAt:number;jobId:string};
+async function publicationRows(db:D1Database,author:string|null=null,jobId:string|null=null,after:string|null=null,pageAfter:PublicationCursor|null=null,limit=50){
  const ready=await db.prepare("SELECT 1 AS ready FROM sqlite_master WHERE type='table' AND name='web_research_publication_intents'").first();
  if(!ready)return [];
  const result=await db.prepare(`SELECT j.id,j.phase,j.snapshot,j.updated_at,a.packet_id,a.packet_hash,r.source_object_id,u.id AS user_id,u.username,p.palette_json
@@ -64,13 +65,35 @@ async function publicationRows(db:D1Database,author:string|null=null,jobId:strin
  JOIN object_rounds r ON r.id=a.round_id
  WHERE j.phase='COMPLETE' AND j.user_id=a.user_id AND (? IS NULL OR u.username=?) AND (? IS NULL OR j.id=?) AND (i.created_at<=a.created_at OR i.explicit_existing=1)
  AND (? IS NULL OR j.id>?)
- ORDER BY CASE WHEN ? IS NULL THEN j.updated_at END DESC,j.id LIMIT 50`).bind(author,author,jobId,jobId,after,after,after).all<PublicationRow>();
+ AND (? IS NULL OR j.updated_at<? OR (j.updated_at=? AND j.id>?))
+ ORDER BY CASE WHEN ? IS NULL THEN j.updated_at END DESC,j.id LIMIT ?`).bind(author,author,jobId,jobId,after,after,pageAfter?.updatedAt??null,pageAfter?.updatedAt??null,pageAfter?.updatedAt??null,pageAfter?.jobId??null,after,limit).all<PublicationRow>();
  if(!result.success)throw new Error('PUBLICATIONS_UNAVAILABLE');
  return result.results??[];
 }
 export async function listWebPublications(db:D1Database,author:string|null=null,jobId:string|null=null){
  const rows=await publicationRows(db,author,jobId);
  return (await Promise.all(rows.map(row=>publicWebPublication(db,row)))).filter(x=>x!==null);
+}
+
+// Public cursors contain only a timestamp and the opaque public hash, never an
+// internal job identifier. The raw row boundary also advances past invalid
+// or unavailable projections, so a short/empty page does not end the scan.
+export async function listWebPublicationsPage(db:D1Database,author:string|null=null,cursor:string|null=null){
+ let pageAfter:PublicationCursor|null=null;
+ if(cursor!==null){
+  const match=/^(0|[1-9][0-9]{0,14})\.([a-f0-9]{64})$/.exec(cursor);
+  const updatedAt=Number(match?.[1]);
+  const id=match?.[2];
+  if(!id||!Number.isSafeInteger(updatedAt))throw new ApiError(400,'INVALID_CURSOR','Invalid publication cursor');
+  const jobId=await findWebPublicationJobId(db,id,author,null,updatedAt);
+  if(!jobId)throw new ApiError(400,'INVALID_CURSOR','Publication cursor is no longer available');
+  pageAfter={updatedAt,jobId};
+ }
+ const fetched=await publicationRows(db,author,null,null,pageAfter,51);
+ const rows=fetched.slice(0,50);
+ const publications=(await Promise.all(rows.map(row=>publicWebPublication(db,row)))).filter(x=>x!==null);
+ const last=fetched.length>50?rows[rows.length-1]:undefined;
+ return {publications,nextCursor:last?last.updated_at+'.'+await sha256Hex('public-web-research:'+last.id):null};
 }
 
 export async function countRankedPublications(db:D1Database){
@@ -86,7 +109,7 @@ export async function countRankedPublications(db:D1Database){
 }
 
 // Resolve legacy opaque share links independently of the paginated Feed.
-export async function findWebPublicationJobId(db:D1Database,id:string,author:string|null=null,object:string|null=null):Promise<string|null>{
+export async function findWebPublicationJobId(db:D1Database,id:string,author:string|null=null,object:string|null=null,updatedAt:number|null=null):Promise<string|null>{
  if(!/^[a-f0-9]{64}$/.test(id))return null;
  const ready=await db.prepare("SELECT 1 AS ready FROM sqlite_master WHERE type='table' AND name='web_research_publication_intents'").first();
  if(!ready)return null;
@@ -97,8 +120,8 @@ export async function findWebPublicationJobId(db:D1Database,id:string,author:str
    JOIN web_research_publication_intents i ON i.user_id=a.user_id AND i.request_key=a.request_key
    JOIN users u ON u.id=a.user_id AND u.status='ACTIVE'
    JOIN object_rounds r ON r.id=a.round_id
-   WHERE j.phase='COMPLETE' AND (i.created_at<=a.created_at OR i.explicit_existing=1) AND j.id>? AND (? IS NULL OR u.username=?) AND (? IS NULL OR r.source_object_id=?)
-   ORDER BY j.id LIMIT 200`).bind(after,author,author,object,object).all<{id:string}>();
+   WHERE j.phase='COMPLETE' AND (i.created_at<=a.created_at OR i.explicit_existing=1) AND j.id>? AND (? IS NULL OR u.username=?) AND (? IS NULL OR r.source_object_id=?) AND (? IS NULL OR j.updated_at=?)
+   ORDER BY j.id LIMIT 200`).bind(after,author,author,object,object,updatedAt,updatedAt).all<{id:string}>();
   if(!result.success)throw new Error('PUBLICATIONS_UNAVAILABLE');
   const rows=result.results??[];
   for(const row of rows)if(await sha256Hex('public-web-research:'+row.id)===id)return row.id;
