@@ -43,8 +43,10 @@ const clock=()=>Math.floor(Date.now()/1000);
 const loader=makeResearchBundleLoader({db:runtime.db,readArtifact:async hash=>{const row=await repo.findArtifact(hash);return {row,bytes:await artifactService.read(row)}},protocolVersion:values.CURRENT_ANALYSIS_PROTOCOL_VERSION,manifestHash,termsVersion:values.CURRENT_TERMS_VERSION,privacyVersion:values.CURRENT_PRIVACY_VERSION,clock});
 const tools=await buildVerifiedBundleTools((_id,args)=>loader.load(args));
 const model={async decide({state}){
- if(!state.attempted.length)return {kind:'tool',tool:'photometry',purpose:'epochs',question:'What is the observed brightness history?',hypothesis:'Possible changing transient',expectedEvidence:'Selected alert epochs'};
- if(state.attempted.length===1)return {kind:'tool',tool:'solar_system',purpose:'known_match',question:'Is a solar system match supported?',hypothesis:'Potential moving object',expectedEvidence:'Verified SkyBoT summary'};
+ if(!state.attempted.includes('photometry:epochs'))return {kind:'tool',tool:'photometry',purpose:'epochs',question:'What is the observed brightness history?',hypothesis:'Possible changing transient',expectedEvidence:'Selected alert epochs'};
+ // The recorded fixture has no queryable SkyBoT epochs. Inspect the actual
+ // trigger morphology instead of repeatedly requesting an inapplicable check.
+ if(!state.attempted.includes('stamps:morphology'))return {kind:'tool',tool:'stamps',purpose:'morphology',question:'Can measured trigger morphology corroborate the artifact?',hypothesis:'Subtraction artifact',expectedEvidence:'Verified numeric stamp measurements and limitations'};
  const complete=state.evidence.filter(e=>e.status==='COMPLETE');
  if(!complete.length)return {kind:'insufficient',limitation:'No verified evidence in recorded fixture.'};
  return {kind:'finish',action:'LIKELY_ARTIFACT',rationale:'Recorded fixture contains verified terminal image-artifact indicators.',limitation:'This is a deterministic demonstration, not a live model result.',evidenceIds:complete.map(e=>e.id)};
@@ -52,7 +54,7 @@ const model={async decide({state}){
 let busy=false;
 const timer=setInterval(async()=>{
  if(busy)return;busy=true;
- try{const result=await runResearchTurn({repository:new WebResearchRepository(runtime.db),owner:'local-preview:'+randomUUID(),clock,model,tools,authorize:loader.authorize});if(result.status!=='IDLE')console.log('preview turn',result.status);}
+ try{const result=await runResearchTurn({repository:new WebResearchRepository(runtime.db),owner:'local-preview:'+randomUUID(),clock,model,tools,authorize:loader.authorize,onDiagnostic:event=>console.log('preview diagnostic',event.code)});if(result.status!=='IDLE')console.log('preview turn',result.status);}
  catch(error){console.error('preview turn failed',error instanceof Error?error.message:'unknown');}finally{busy=false;}
 },Number(process.env.ASTRAGENTS_PREVIEW_TICK_MS??8000));
 console.log('RECORDED FIXTURE PREVIEW '+runtime.origin+'/research');

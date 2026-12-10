@@ -24,11 +24,17 @@ test('isolated preview completes while the browser makes no requests',async()=>{
   const cancel=await fetch(origin+path+'/'+first.job.id+'/cancel',{method:'POST',headers,body:'{}'});
   assert.equal(cancel.status,200);const stopped=await cancel.json();assert.equal(stopped.job.phase,'CANCELLED');assert.equal(stopped.balance,4);
   const next=await start();assert.equal(next.balance,3);
-  // Simulate a closed tab: make no HTTP calls until server-side timer is done.
-  await pause(8500);
+  // Simulate a closed tab: observe the server process, not its HTTP endpoints.
+  // One extra deterministic preflight turn is expected; do not assume a fixed
+  // wall-clock deadline shorter than the complete sequence of timer callbacks.
+  for(let i=0;i<140&&!log.includes('preview turn COMPLETE');i++){if(child.exitCode!==null)throw new Error(log);await pause(100);}
+  assert(log.includes('preview turn COMPLETE'),log);
+  assert(!log.includes('preview diagnostic'),log);
   const result=await list();assert.equal(result.jobs.find(j=>j.id===next.job.id).phase,'COMPLETE',log);
+  assert.equal(result.jobs.find(j=>j.id===next.job.id).modelCalls,3);
   const detail=await (await fetch(origin+path+'/'+next.job.id,{headers})).json();
   assert.equal(detail.publication,'PRIVATE_DRAFT');assert.equal(detail.report.action,'LIKELY_ARTIFACT');assert.equal(detail.evidence.length,2);
+  assert.deepEqual(detail.checks.map(c=>`${c.tool}:${c.purpose}`),['photometry:epochs','stamps:morphology']);
   const feed=await fetch(origin+'/api/v1/community');assert.equal(feed.status,404);
   const publicFeed=await fetch(origin+'/api/v1/community/web-publications');assert.equal(publicFeed.status,200);
  }finally{child.kill('SIGTERM');if(child.exitCode===null)await once(child,'exit')}
