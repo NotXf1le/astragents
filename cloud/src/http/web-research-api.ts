@@ -21,6 +21,8 @@ import { sha256Hex, stableJson } from "../../runner-js/json.mjs";
 import { projectMeasurementReferences } from "../../runner-js/measurement-reference.mjs";
 // @ts-ignore Runtime-neutral typed measurement schema.
 import { projectStandardMeasurements } from "../../runner-js/standard-measurements.mjs";
+// @ts-ignore Runtime-neutral experimental WATCH observation plan.
+import { projectWatchObservationPlan } from "../../runner-js/watch-observation-plan.mjs";
 // @ts-ignore Runtime-neutral encrypted credential vault.
 import { WebResearchVault, validVaultMaster } from "../../runner-js/web-research-vault.mjs";
 
@@ -275,6 +277,7 @@ export function registerWebResearchRoutes(router:Router, guards:BrowserGuards):v
    revisitBy:typeof r.revisitBy==="string"?r.revisitBy:null,flipCondition:typeof r.flipCondition==="string"?r.flipCondition:null,
    evidenceIds:Array.isArray(r.evidenceIds)?r.evidenceIds:[]};
   if(report.evidenceIds.some((e:unknown)=>!evidence.some(x=>x.id===e)))throw new ApiError(503,"RESEARCH_REPORT_INVALID","Research evidence is incomplete");
+  const watchObservationPlan=projectWatchObservationPlan(state);
   let measurements,standardMeasurements;
   try{[measurements,standardMeasurements]=await Promise.all([projectMeasurementReferences(state),projectStandardMeasurements(state)]);}
   catch{throw new ApiError(503,"RESEARCH_EVIDENCE_INVALID","Research evidence could not be verified");}
@@ -292,7 +295,7 @@ export function registerWebResearchRoutes(router:Router, guards:BrowserGuards):v
   const publicationReason=publication==="PUBLIC"?null:row.phase==="PARTIAL"?"INCOMPLETE":intent?"VERIFICATION_FAILED":"NO_CONSENT";
   if(publicationReason)console.info("Research publication withheld",{reason:publicationReason,phase:row.phase,verifiedChecks:evidence.length,modelCalls:row.model_calls,rejectionCounts:researchRejectionCounts(state)});
 
-  return jsonResponse({job:project(row),objectLabel:row.object_label,report:{...report,...(measurements?.length?{measurements}:{}),...(standardMeasurements?.length?{standardMeasurements}:{})},evidence,checks,cutoff:state.cutoff,publication,publicationReason});
+  return jsonResponse({job:project(row),objectLabel:row.object_label,report:{...report,...(measurements?.length?{measurements}:{}),...(standardMeasurements?.length?{standardMeasurements}:{}),...(watchObservationPlan?{watchObservationPlan}:{})},evidence,checks,cutoff:state.cutoff,publication,publicationReason});
  });
  router.get("/api/v1/me/web-research/:jobId/images/:plane",async context=>{
   await requireWebResearchStaging(context);const p=await guards.principal(context);

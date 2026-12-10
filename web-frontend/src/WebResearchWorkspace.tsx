@@ -46,7 +46,8 @@ export type WebResearchCheck={tool:string;purpose:string;status:'COMPLETE'|'UNAV
 export type WebResearchEvidence={id:string;sha256:string;availableAt:string;data:Record<string,unknown>};
 export type WebResearchMeasurement={evidenceId:string;pointer:string;value:string|number|boolean|null;jsonType:'string'|'number'|'boolean'|'null';evidenceSha256:string};
 export type WebResearchStandardMeasurement=WebResearchMeasurement&{label:string;unit:string|null};
-export type WebResearchDetail={job:WebResearchJob;report:{action:string|null;reason:string|null;rationale:string|null;limitation:string|null;revisitBy:string|null;flipCondition:string|null;evidenceIds:string[];measurements?:WebResearchMeasurement[];standardMeasurements?:WebResearchStandardMeasurement[]}|null;evidence:WebResearchEvidence[];cutoff?:string;objectLabel?:string;checks?:WebResearchCheck[];publication?:'PUBLIC'|'PRIVATE_DRAFT';publicationReason?:'NO_CONSENT'|'VERIFICATION_FAILED'|'INCOMPLETE'|null};
+export type WebResearchWatchObservationPlan={policyVersion:string;maxRevisitDays:number;revisitBy:string;observationType:string;observation:string;evidenceIds:string[];alternatives:Array<{hypothesis:string;expectedOutcome:string}>};
+export type WebResearchDetail={job:WebResearchJob;report:{action:string|null;reason:string|null;rationale:string|null;limitation:string|null;revisitBy:string|null;flipCondition:string|null;evidenceIds:string[];measurements?:WebResearchMeasurement[];standardMeasurements?:WebResearchStandardMeasurement[];watchObservationPlan?:WebResearchWatchObservationPlan}|null;evidence:WebResearchEvidence[];cutoff?:string;objectLabel?:string;checks?:WebResearchCheck[];publication?:'PUBLIC'|'PRIVATE_DRAFT';publicationReason?:'NO_CONSENT'|'VERIFICATION_FAILED'|'INCOMPLETE'|null};
 export interface WebResearchPort{
   detail(jobId:string):Promise<WebResearchDetail>;
   publish?(jobId:string):Promise<void>;
@@ -293,6 +294,11 @@ export function ResearchReport({detail,onClose,onPublish,publishing=false,public
         {report.limitation&&<div><h4>Limitations</h4><p>{report.limitation}</p></div>}
       </div>}
       {report.revisitBy&&<p className="web-report-revisit">Look again by {cutoffText(report.revisitBy)}</p>}
+      {report.watchObservationPlan&&<details className="web-evidence-provenance"><summary>Suggested next observation (experimental)</summary>
+        <p>{report.watchObservationPlan.observation}</p>
+        <dl className="web-report-fields">{report.watchObservationPlan.alternatives.map(alt=><div key={alt.hypothesis}><dt>{alt.hypothesis}</dt><dd>{alt.expectedOutcome}</dd></div>)}</dl>
+        <p className="web-report-note">Suggestion only. No observation is scheduled.</p>
+      </details>}
     </div>
     {detail.checks&&<div className="web-report-checks">{detail.checks.length===0?<p>No completed scientific check was recorded.</p>:<ul className="object-check-chips" aria-label="Scientific checks">{detail.checks.map((check,i)=>{
       const done=check.status==='COMPLETE'&&!!check.evidenceId;

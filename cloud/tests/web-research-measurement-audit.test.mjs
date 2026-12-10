@@ -87,19 +87,22 @@ test('only the authenticated private report receives resolved values; public pro
   const admitted=await (await request('POST',base,{requestKey:'request_measurement_audit',funding:'PLATFORM'})).json();
   const id=admitted.job.id,row=db.database.prepare("SELECT snapshot FROM web_research_jobs WHERE id=?").get(id);
   const state=await collect(await restore(JSON.parse(row.snapshot)));
-  const old=propose(state,state.revision,finish({})),revised=propose(state,state.revision,finish({measurementReferences:[ref('/nested/value')]}));
+  const optionalPlan={observationType:'REPEAT_PHOTOMETRY',observation:'Obtain an independent calibrated same-band measurement.',evidenceIds:['evidence1'],alternatives:[{hypothesis:'Coherent signal',expectedOutcome:'Repeat photometry corroborates the change.'},{hypothesis:'Image subtraction residual',expectedOutcome:'Independent imaging does not reproduce the residual.'}]};
+  const old=propose(state,state.revision,finish({})),revised=propose(state,state.revision,finish({measurementReferences:[ref('/nested/value')],watchObservationPlan:optionalPlan}));
   const save=async s=>db.database.prepare("UPDATE web_research_jobs SET phase='COMPLETE',snapshot=? WHERE id=?").run(JSON.stringify(await checkpoint(s)),id);
   await save(old);
   const plain=await (await request('GET',base+'/'+id)).json();assert.equal(Object.hasOwn(plain.report,'measurements'),false);
+  assert.equal(Object.hasOwn(plain.report,'watchObservationPlan'),false);
   assert.equal(plain.report.standardMeasurements.find(m=>m.label==='Trigger difference magnitude').value,19.200013);
   await save(revised);
   const detail=await (await request('GET',base+'/'+id)).json();
   assert.deepEqual(detail.report.measurements,[{evidenceId:'evidence1',pointer:'/nested/value',value:'19.2',jsonType:'string',evidenceSha256:state.evidence[0].sha256,sourceSha256:packetHash}]);
   assert.deepEqual(detail.report.standardMeasurements,plain.report.standardMeasurements);
+  assert.deepEqual(detail.report.watchObservationPlan,{policyVersion:'watch-observation-plan-v1',maxRevisitDays:30,revisitBy:'2026-12-05T08:00:00.000Z',...optionalPlan});
   user='u2';await assert.rejects(request('GET',base+'/'+id),e=>e.status===404);
   const projectionRow={id,phase:'COMPLETE',packet_id:state.objectId,packet_hash:packetHash,source_object_id:'ZTF26abc',user_id:'u1',username:'owner',palette_json:'["#000000","#ffffff","#abcdef"]',updated_at:now};
   const previous=await publicWebPublication(db,{...projectionRow,snapshot:JSON.stringify(await checkpoint(old))});
   const current=await publicWebPublication(db,{...projectionRow,snapshot:JSON.stringify(await checkpoint(revised))});
-  assert(previous);assert.deepEqual(current,previous);assert(!JSON.stringify(current).includes('measurement'));
+  assert(previous);assert.deepEqual(current,previous);assert(!JSON.stringify(current).includes('measurement'));assert(!JSON.stringify(current).includes('watchObservationPlan'));
  }finally{db.close();}
 });
