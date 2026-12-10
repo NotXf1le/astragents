@@ -1,9 +1,11 @@
-import type { WebResearchDetail, WebResearchFunding, WebResearchJob, WebResearchPhase, WebResearchState } from '../../web-frontend/src/WebResearchWorkspace';
+import type { WebResearchDetail, WebResearchFunding, WebResearchJob, WebResearchMeasurement, WebResearchPhase, WebResearchState } from '../../web-frontend/src/WebResearchWorkspace';
 import { researchStartRejection } from '../../web-frontend/src/lib/research-start';
 import { CloudResponseError } from './cloud-response';
 import { managedFetch } from './managed-auth';
 import { isRecord, requireCanonicalUuid, requireNonNegativeInteger, requireRecord, requireString } from './cloud-validation';
 import type { CloudTransport } from './cloud-transport';
+// @ts-ignore Runtime-neutral RFC 6901 resolution shared with the controller.
+import { MEASUREMENT_REFERENCE_LIMIT, MEASUREMENT_POINTER_LIMIT, resolveMeasurementPointer } from '../runner-js/measurement-reference.mjs';
 
 const OUTCOMES=['LIKELY_ARTIFACT','KNOWN_OBJECT','WATCH','FOLLOW_UP_CANDIDATE','INSUFFICIENT_EVIDENCE','BUDGET_EXHAUSTED','MODEL_BUDGET_EXHAUSTED'];
 const LIVE_FACTS=['TERMINAL_ARTIFACT','EXPLANATORY_ASSOCIATION','POSITIVE_SIGNAL','TRIGGER_TRIPLET_PRESENT','MOTION_STATIONARY_RELIABLE','SSO_NO_ELIGIBLE_MATCH'];
@@ -62,7 +64,27 @@ export class CloudResearchClient {
         return value;
       };
       if(!Array.isArray(r.evidenceIds)||r.evidenceIds.some((id:unknown)=>typeof id!=='string'||!evidence.some(e=>e.id===id)))throw new Error('Research report references invalid evidence.');
-      return {action:field('action'),reason:field('reason'),rationale:field('rationale'),limitation:field('limitation'),revisitBy:field('revisitBy'),flipCondition:field('flipCondition'),evidenceIds:r.evidenceIds as string[]};
+      const cited=r.evidenceIds as string[];
+      const measurements=r.measurements===undefined?undefined:(()=>{
+       try{
+        if(!Array.isArray(r.measurements)||r.measurements.length>MEASUREMENT_REFERENCE_LIMIT)throw new Error('Research measurements are invalid.');
+        const seen=new Set<string>();
+        return r.measurements.map((item:unknown):WebResearchMeasurement=>{
+          const m=requireRecord(item,'Research measurement is invalid.');
+          const e=evidence.find(e=>e.id===m.evidenceId&&cited.includes(e.id));
+          const value=m.value,jsonType=value===null?'null':typeof value;
+          if(!e||m.evidenceSha256!==e.sha256||typeof m.pointer!=='string'||m.pointer.length>MEASUREMENT_POINTER_LIMIT||!(value===null||typeof value==='string'||typeof value==='boolean'||typeof value==='number'&&Number.isFinite(value))||m.jsonType!==jsonType)throw new Error('Research measurement is invalid.');
+          const key=JSON.stringify([e.id,m.pointer]);
+          if(seen.has(key)||!Object.is(resolveMeasurementPointer(e.data,m.pointer),value))throw new Error('Research measurement is invalid.');
+          seen.add(key);
+          return {evidenceId:e.id,pointer:m.pointer,value,jsonType:jsonType as WebResearchMeasurement['jsonType'],evidenceSha256:e.sha256};
+        });
+       }catch{
+        // Supplementary display data must never hide the original verified report.
+        return undefined;
+       }
+      })();
+      return {action:field('action'),reason:field('reason'),rationale:field('rationale'),limitation:field('limitation'),revisitBy:field('revisitBy'),flipCondition:field('flipCondition'),evidenceIds:cited,...(measurements?.length?{measurements}:{})};
     })();
     const checks=body.checks===undefined?undefined:(()=>{
       if(!Array.isArray(body.checks)||body.checks.length>32)throw new Error('Research checks are invalid.');

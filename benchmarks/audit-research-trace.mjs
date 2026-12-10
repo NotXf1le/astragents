@@ -5,36 +5,12 @@ import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {restore,assessResearchEligibility} from '../cloud/runner-js/web-scientific-controller.mjs';
 import {sha256Hex,stableJson} from '../cloud/runner-js/json.mjs';
+import {resolveMeasurementPointer,resolveMeasurementReference} from '../cloud/runner-js/measurement-reference.mjs';
+export {resolveMeasurementPointer,resolveMeasurementReference};
 
 const key=e=>e.test.tool+':'+e.test.purpose;
-const own=(obj,prop)=>obj!==null&&typeof obj==='object'&&Object.hasOwn(obj,prop);
-const scalar=value=>value===null||typeof value==='string'||typeof value==='boolean'||typeof value==='number'&&Number.isFinite(value);
 const same=(a,b)=>stableJson(a)===stableJson(b);
 const requireMatch=(ok,code)=>{if(!ok)throw Error(code);};
-
-// RFC 6901 string form: escaped tokens, canonical array positions, own
-// properties only. An absent field differs from a recorded null value.
-export function resolveMeasurementPointer(payload,pointer){
- if(typeof pointer!=='string'||pointer!==''&&!pointer.startsWith('/'))throw Error('INVALID_JSON_POINTER');
- let value=payload;
- for(const raw of pointer===''?[]:pointer.slice(1).split('/')){
-  if(/~(?![01])/u.test(raw))throw Error('INVALID_JSON_POINTER_ESCAPE');
-  const field=raw.replace(/~1/g,'/').replace(/~0/g,'~');
-  if(Array.isArray(value)&&!/^(0|[1-9]\d*)$/u.test(field))throw Error('INVALID_JSON_POINTER_INDEX');
-  if(!own(value,field))throw Error('JSON_POINTER_NOT_FOUND');
-  value=value[field];
- }
- if(!scalar(value))throw Error('MEASUREMENT_NOT_SCALAR');
- return value;
-}
-
-export async function resolveMeasurementReference(state,{evidenceId,pointer}){
- const evidence=state.evidence.find(e=>e.id===evidenceId);
- requireMatch(evidence?.status==='COMPLETE','MEASUREMENT_EVIDENCE_NOT_COMPLETE');
- requireMatch(typeof evidence.sha256==='string'&&await sha256Hex(stableJson(evidence.data))===evidence.sha256,'MEASUREMENT_EVIDENCE_HASH_MISMATCH');
- const value=resolveMeasurementPointer(evidence.data,pointer);
- return {evidenceId,pointer,value,jsonType:value===null?'null':typeof value,evidenceSha256:evidence.sha256,sourceSha256:evidence.data?.sourceSha256??null};
-}
 
 // Named projections of the existing tool schemas, rather than a language
 // model or number matcher. Do not calculate derived measurements or invent a

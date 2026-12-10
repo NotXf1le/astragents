@@ -3,6 +3,7 @@
 // verified provider adapters, auth and billing are separate integration gates.
 import { sha256Hex, stableJson } from './json.mjs';
 import { isPermanentModelRequestCode } from './web-model-error.mjs';
+import { validatedMeasurementReferences } from './measurement-reference.mjs';
 const statuses = new Set(['COMPLETE','UNAVAILABLE','INVALID','OUTSIDE_COVERAGE','INDETERMINATE']);
 const verifiedFactCodes=new Set(['OTHER','PACKET_POLICY_CHECKED','TERMINAL_ARTIFACT','EXPLANATORY_ASSOCIATION','POSITIVE_SIGNAL','TRIGGER_TRIPLET_PRESENT','MOTION_STATIONARY_RELIABLE','SSO_NO_ELIGIBLE_MATCH']);
 const actions = new Set(['LIKELY_ARTIFACT','KNOWN_OBJECT','WATCH','FOLLOW_UP_CANDIDATE']);
@@ -94,7 +95,14 @@ export function propose(state, rev, decision){
       check(nonempty(decision.flipCondition),'FOLLOW_UP_EVIDENCE_REQUIRED');
     check(!reason,reason);
     if(decision.action==='WATCH')check(Number.isFinite(Date.parse(decision.revisitBy))&&Date.parse(decision.revisitBy)>Date.parse(s.cutoff)&&nonempty(decision.flipCondition),'WATCH_PLAN_REQUIRED');
-    s.phase='COMPLETE';s.report=clone(decision);return append(s,{kind:'COMPLETED'});
+    s.phase='COMPLETE';s.report=clone(decision);
+    const refs=validatedMeasurementReferences(s.evidence,decision.evidenceIds,decision.measurementReferences);
+    if(refs!==undefined)s.report.measurementReferences=refs;
+    else if(Object.hasOwn(s.report,'measurementReferences')){
+      delete s.report.measurementReferences;
+      append(s,{kind:'MEASUREMENT_REFERENCES_OMITTED',code:'INVALID_MEASUREMENT_REFERENCES'});
+    }
+    return append(s,{kind:'COMPLETED'});
   }
   check(decision.kind==='tool','UNKNOWN_DECISION');
   check(Object.hasOwn(tools,decision.tool)&&tools[decision.tool].has(decision.purpose),'TOOL_NOT_ALLOWED');
