@@ -58,10 +58,12 @@ export async function runResearchTurn({ repository, owner, clock, model, tools, 
  }
  if(state.phase!=='RUNNING')throw new Error('JOB_SNAPSHOT_PHASE_MISMATCH');
  if(job.model_calls>=job.max_model_calls)return save(job.revision,exhaust(state,state.revision));
- // One read-only verified preflight turn precedes any model reservation. It
- // consumes no scientific step or inference and grants a fresh lease to the
- // subsequent provider call. Older checkpoints acquire this metadata once.
- if(typeof tools.inspectApplicability==='function'&&!Object.hasOwn(state,'toolApplicability')){
+ // One read-only verified preflight precedes the first reservation of a fresh
+ // job. Legacy jobs with attempted work or an existing paid reservation retain
+ // their original planning behavior: a new bundle read must not prevent
+ // resuming or finalizing against previously verified checkpointed evidence.
+ const fresh=job.model_calls===0&&state.stepsUsed===0&&state.attempted.length===0&&state.evidence.length===0;
+ if(fresh&&typeof tools.inspectApplicability==='function'&&!Object.hasOwn(state,'toolApplicability')){
   try{
    const applicability=await tools.inspectApplicability({state:structuredClone(state),lease,revision:job.revision,signal:AbortSignal.timeout((leaseSeconds-1)*1000)});
    state=recordToolApplicability(state,state.revision,applicability);

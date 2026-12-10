@@ -96,10 +96,10 @@ test('real immutable bundle preflight retains limited two-epoch motion and rejec
 });
 
 function adapter(db){return {prepare(sql){return {bind(...args){return {async first(){return db.prepare(sql).get(...args)??null},async run(){return {success:true,meta:{changes:db.prepare(sql).run(...args).changes}}}}}}}}}
-async function durableFixture(t,state=stubState()){
+async function durableFixture(t,state=stubState(),modelCalls=0){
  const db=new DatabaseSync(':memory:');t.after(()=>db.close());db.exec("CREATE TABLE users(id TEXT PRIMARY KEY); INSERT INTO users VALUES('u');");
  db.exec(readFileSync(new URL('../migrations/0019_web_research.sql',import.meta.url),'utf8'));
- db.prepare("INSERT INTO web_research_jobs(id,user_id,request_key,phase,snapshot,max_model_calls,created_at,updated_at) VALUES('job','u','request','QUEUED',?,12,0,0)").run(JSON.stringify(await checkpoint(state)));
+ db.prepare("INSERT INTO web_research_jobs(id,user_id,request_key,phase,snapshot,model_calls,max_model_calls,created_at,updated_at) VALUES('job','u','request','QUEUED',?,?,12,0,0)").run(JSON.stringify(await checkpoint(state)),modelCalls);
  const row=()=>db.prepare("SELECT * FROM web_research_jobs WHERE id='job'").get();let now=1;
  return {repository:new WebResearchRepository(adapter(db)),row,clock:()=>now++,advance:seconds=>{now+=seconds;},current:async()=>restore(JSON.parse(row().snapshot))};
 }
@@ -137,4 +137,30 @@ test('cancellation or lost authorization during preflight cannot commit metadata
   }}};
   assert.equal((await runResearchTurn(args)).status,cancel?'STALE':'FAILED');assert.equal(row().model_calls,0);assert.equal(row().phase,cancel?'CANCELLED':'FAILED');assert.equal((await current()).toolApplicability,undefined);
  }
+});
+
+test('an in-flight legacy investigation can finalize existing verified evidence without a new bundle read',async t=>{
+ let legacy=stubState();
+ legacy=propose(legacy,legacy.revision,tool());
+ const data={count:1};
+ legacy=recordTool(legacy,legacy.revision,legacy.pending.id,{status:'COMPLETE',artifact:{id:'existing-evidence',sha256:await sha256Hex(stableJson(data)),objectId:legacy.objectId,packetHash:legacy.packetHash,availableAt:cutoff,verifiedFacts:['PACKET_POLICY_CHECKED','POSITIVE_SIGNAL'],data}});
+ const {repository,row,clock,current}=await durableFixture(t,legacy,11);
+ let reads=0,calls=0;
+ const inaccessible=async()=>{reads++;throw Object.assign(new Error('Storage temporarily unavailable'),{code:'ARTIFACT_UNAVAILABLE'});};
+ const result=await runResearchTurn({repository,owner:'replacement',clock,tools:{inspectApplicability:inaccessible,execute:inaccessible},model:{async decide({state,remainingModelCalls,finalizationOnly}){
+  calls++;assert.equal(remainingModelCalls,0);assert.equal(finalizationOnly,true);assert.equal(state.toolApplicability,undefined);
+  assert.deepEqual(state.evidence,legacy.evidence);
+  return {kind:'finish',action:'WATCH',evidenceIds:['existing-evidence'],rationale:'Monitor verified positive signal',limitation:'Limited observations',revisitBy:'2026-09-16T00:00:00Z',flipCondition:'New observation'};
+ }}});
+ assert.equal(result.status,'COMPLETE');assert.equal(reads,0);assert.equal(calls,1);assert.equal(row().model_calls,12);
+ const state=await current();assert.equal(state.report.action,'WATCH');assert.equal(state.toolApplicability,undefined);assert.deepEqual(state.evidence,legacy.evidence);
+});
+
+test('a legacy paid reservation without completed evidence also retains original planning behavior',async t=>{
+ const {repository,row,clock,current}=await durableFixture(t,stubState(),1);
+ let calls=0;
+ const result=await runResearchTurn({repository,owner:'replacement',clock,tools:{async inspectApplicability(){assert.fail('Legacy reservation must not trigger new preflight')}},model:{async decide({remainingModelCalls}){
+  calls++;assert.equal(remainingModelCalls,10);return tool();
+ }}});
+ assert.equal(result.status,'WAITING_TOOL');assert.equal(calls,1);assert.equal(row().model_calls,2);assert.equal((await current()).toolApplicability,undefined);
 });
