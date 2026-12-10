@@ -11,7 +11,7 @@ import {makeResponsesResearchModel,makeOpenRouterResearchModel} from '../runner-
 import {sha256Hex,stableJson} from '../runner-js/json.mjs';
 
 const packetHash='a'.repeat(64);
-const data={source:'PACKET_ARCHIVE',sourceSha256:packetHash,cutoffJd:2461378.5,epochs:[{jd:2461378.4,band:'g',magpsf:19.200013,sigmapsf:0.1,isdiffpos:true}],nested:{value:'19.2',missing:null,'a/b':'exact source value'}};
+const data={source:'PACKET_ARCHIVE',sourceSha256:packetHash,cutoffJd:2461378.5,count:1,packetAssessment:{trigger:{jd:2461378.4}},epochs:[{jd:2461378.4,band:'g',magpsf:19.200013,sigmapsf:0.1,isdiffpos:true}],nested:{value:'19.2',missing:null,'a/b':'exact source value'}};
 const initial=()=>createResearch({id:'fixture',objectId:'packet',packetHash,cutoff:'2026-12-04T08:00:00Z'});
 async function collect(state,id='evidence1',purpose='epochs'){
  const next=propose(state,state.revision,{kind:'tool',tool:'photometry',purpose,question:'What was measured?',hypothesis:'Transient',expectedEvidence:'Verified measurement'});
@@ -91,9 +91,11 @@ test('only the authenticated private report receives resolved values; public pro
   const save=async s=>db.database.prepare("UPDATE web_research_jobs SET phase='COMPLETE',snapshot=? WHERE id=?").run(JSON.stringify(await checkpoint(s)),id);
   await save(old);
   const plain=await (await request('GET',base+'/'+id)).json();assert.equal(Object.hasOwn(plain.report,'measurements'),false);
+  assert.equal(plain.report.standardMeasurements.find(m=>m.label==='Trigger difference magnitude').value,19.200013);
   await save(revised);
   const detail=await (await request('GET',base+'/'+id)).json();
   assert.deepEqual(detail.report.measurements,[{evidenceId:'evidence1',pointer:'/nested/value',value:'19.2',jsonType:'string',evidenceSha256:state.evidence[0].sha256,sourceSha256:packetHash}]);
+  assert.deepEqual(detail.report.standardMeasurements,plain.report.standardMeasurements);
   user='u2';await assert.rejects(request('GET',base+'/'+id),e=>e.status===404);
   const projectionRow={id,phase:'COMPLETE',packet_id:state.objectId,packet_hash:packetHash,source_object_id:'ZTF26abc',user_id:'u1',username:'owner',palette_json:'["#000000","#ffffff","#abcdef"]',updated_at:now};
   const previous=await publicWebPublication(db,{...projectionRow,snapshot:JSON.stringify(await checkpoint(old))});

@@ -6,76 +6,12 @@ import {pathToFileURL} from 'node:url';
 import {restore,assessResearchEligibility} from '../cloud/runner-js/web-scientific-controller.mjs';
 import {sha256Hex,stableJson} from '../cloud/runner-js/json.mjs';
 import {resolveMeasurementPointer,resolveMeasurementReference} from '../cloud/runner-js/measurement-reference.mjs';
+import {measurementCandidates} from '../cloud/runner-js/standard-measurements.mjs';
 export {resolveMeasurementPointer,resolveMeasurementReference};
 
 const key=e=>e.test.tool+':'+e.test.purpose;
 const same=(a,b)=>stableJson(a)===stableJson(b);
 const requireMatch=(ok,code)=>{if(!ok)throw Error(code);};
-
-// Named projections of the existing tool schemas, rather than a language
-// model or number matcher. Do not calculate derived measurements or invent a
-// scalar for an absent field.
-function measurementCandidates(e){
- const data=e.data,items=[];
- if(e.status!=='COMPLETE'||!data)return items;
- const add=(label,pointer,unit=null)=>{try{resolveMeasurementPointer(data,pointer);items.push({label,evidenceId:e.id,pointer,unit});}catch(error){if(!['JSON_POINTER_NOT_FOUND','MEASUREMENT_NOT_SCALAR'].includes(error.message))throw error;}};
- switch(key(e)){
-  case 'photometry:epochs':{
-   add('Selected photometric epochs','/count');
-   const triggerJd=data.packetAssessment?.trigger?.jd;
-   const matches=Number.isFinite(triggerJd)&&Array.isArray(data.epochs)?data.epochs.map((row,i)=>row.jd===triggerJd?i:-1).filter(i=>i>=0):[];
-   // A duplicated timestamp alone does not uniquely identify a trigger.
-   if(matches.length===1){const base='/epochs/'+matches[0];
-    add('Trigger Julian date',base+'/jd','JD');add('Trigger band',base+'/band');
-    add('Trigger difference magnitude',base+'/magpsf','mag');add('Trigger magnitude uncertainty',base+'/sigmapsf','mag');
-    add('Trigger subtraction sign',base+'/isdiffpos');add('Trigger PSF signal-to-noise',base+'/snr_psf');
-   }
-   break;
-  }
-  case 'photometry:onset':{
-   for(const [code,fields] of [
-    ['DETECTION_HISTORY_SUMMARY',[['Quality-passing positive detections','quality_positive_detections'],['Negative subtraction detections','negative_subtraction_detections']]],
-    ['TEMPORAL_EPISODE_MODEL_COMPARISON',[['Temporal context state','summary_state'],['Onset constraint','onset_state'],['Temporal fit state','temporal_model_state'],['Temporal fit points','temporal_model_point_count'],['Prior same-band quality detections','same_band_quality_detection_count']]],
-    ['UPPER_LIMIT_HISTORY_SUMMARY',[['Recorded upper limits','upper_limits']]],
-   ]){
-    const index=data.history?.findIndex(item=>item.claimCode===code)??-1;
-    if(index>=0)for(const [label,field] of fields)add(label,'/history/'+index+'/measurements/'+field);
-   }
-   break;
-  }
-  case 'solar_system:motion':
-   add('Motion classification','/fit/classification');add('Motion reliability','/fit/reliability');add('Eligible astrometric epochs','/fit/input_summary/epoch_count');
-   add('Astrometric baseline','/fit/input_summary/time_baseline_days','day');add('Motion fit reason','/fit/reason');
-   break;
-  case 'solar_system:known_match':
-   add('Known-object result','/conclusion');add('Catalog query scope','/summary/query_scope');add('Eligible association epochs','/summary/counts/association_eligible_epochs');
-   add('Planned catalog queries','/summary/counts/planned_query_epochs');add('Executed catalog queries','/summary/counts/queried_epochs');
-   add('Complete catalog queries','/summary/counts/complete_queries');add('Catalog stop reason','/summary/query_selection/stop_reason');
-   break;
-  case 'stamps:morphology':{
-   const base='/triggerStampContext';
-   add('Numeric stamp context',base+'/state');add('Positive peaks',base+'/positive/count');add('Negative peaks',base+'/negative/count');
-   // Null records that this descriptor returned no pair, not a scientifically
-   // verified absence of subtraction artifacts.
-   if(data.triggerStampContext?.centralOppositeSignPair===null)add('Central opposite-sign pair descriptor',base+'/centralOppositeSignPair');
-   else{
-    add('Central pair separation',base+'/centralOppositeSignPair/separationPx','px');
-    add('Central pair positive relative background scale',base+'/centralOppositeSignPair/positiveScale');
-    add('Central pair negative relative background scale',base+'/centralOppositeSignPair/negativeScale');
-   }
-   if(Array.isArray(data.triggerStampContext?.negative?.peaks)&&data.triggerStampContext.negative.peaks.length){
-    const peaks=data.triggerStampContext.negative.peaks;
-    const ranked=peaks.map((p,i)=>({scale:p.relativeBackgroundScale,i})).filter(p=>Number.isFinite(p.scale)).sort((a,b)=>b.scale-a.scale);
-    if(ranked.length){const p=base+'/negative/peaks/'+ranked[0].i;
-     add('Largest recorded negative peak relative scale',p+'/relativeBackgroundScale');
-     add('Largest recorded negative peak horizontal offset',p+'/dx','px');add('Largest recorded negative peak vertical offset',p+'/dy','px');
-    }
-   }
-   break;
-  }
- }
- return items;
-}
 
 function applicability(e,previous){
  const data=e.data;

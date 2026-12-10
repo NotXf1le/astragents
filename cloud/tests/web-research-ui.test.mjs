@@ -86,6 +86,24 @@ test('private measurement references render exact scalar values and omit inconsi
  }
 });
 
+test('standard private measurements display without model-selected references and remain separately typed',async t=>{
+ const standardMeasurements=[{evidenceId:evidence.id,pointer:'/epochs/0/snr_psf',value:8,jsonType:'number',evidenceSha256:evidence.sha256,label:'Trigger PSF signal-to-noise',unit:null}];
+ const complete={...detail,job:{...detail.job,phase:'COMPLETE'},report:{...report,action:'WATCH',reason:null,rationale:'Monitor.',limitation:'Limited observations',revisitBy:'2026-12-04',flipCondition:'New data',standardMeasurements}};
+ let value=complete;
+ globalThis.window={location:{origin:'https://fixture.test'}};t.after(()=>{delete globalThis.window;});
+ t.mock.method(globalThis,'fetch',async()=>fixtureResponse(value));
+ const parsed=await api().loadWebResearchDetail(id);
+ assert.deepEqual(parsed.report.standardMeasurements,standardMeasurements);
+ assert.equal(parsed.report.measurements,undefined);
+ const html=renderToStaticMarkup(React.createElement(ResearchReport,{detail:parsed,onClose:()=>{}}));
+ assert.match(html,/Standard measurements/);assert.match(html,/Trigger PSF signal-to-noise/);assert.doesNotMatch(html,/agent-selected/);
+ value={...complete,report:{...complete.report,measurements:[{evidenceId:evidence.id,pointer:'/absent',value:99,jsonType:'number',evidenceSha256:evidence.sha256}]}};
+ const fallback=await api().loadWebResearchDetail(id);
+ assert.deepEqual(fallback.report.standardMeasurements,standardMeasurements);assert.equal(fallback.report.measurements,undefined);
+ value={...complete,report:{...complete.report,standardMeasurements:[{...standardMeasurements[0],value:99}]}};
+ assert.equal((await api().loadWebResearchDetail(id)).report.standardMeasurements,undefined);
+});
+
 
 test('retry preserves the original request and funding even if a different option is selected',()=>{
  const first=nextResearchStart(null,'PLATFORM',()=>id);
