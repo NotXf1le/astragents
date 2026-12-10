@@ -173,22 +173,23 @@ export function ResearchJobDate({job,prefix=''}:{job:WebResearchJob;prefix?:stri
 }
 const ownPublication=(items:readonly Publication[]|undefined,object:string|undefined)=>object?items?.find(p=>p.object===object):undefined;
 export function ResearchFundingMethods({data,funding,locked,onChange,onOpenFundingSettings}:{data:WebResearchState|null;funding:WebResearchFunding;locked:boolean;onChange:(funding:WebResearchFunding)=>void;onOpenFundingSettings?:()=>void}){
-  const configured=data?.byokConfigured===true;
-  const available=data?data.byokAvailable&&data.personalReady!==false:null;
-  const personalState=!data?'Checking availability':!available?'Unavailable':configured?'Connected':'Not connected';
-  const platformState=!data?'Checking availability':data.platformReady===false?'Unavailable':data.balance<1?'No credits':data.temporaryModel?'Temporary model':'Available';
+  if(!data)return null;
+  const configured=data.byokConfigured===true;
+  const available=data.byokAvailable&&data.personalReady!==false;
+  const personalState=!available?'Unavailable':configured?'Connected':'Not connected';
+  const platformState=data.platformReady===false?'Unavailable':data.balance<1?'No credits':data.temporaryModel?'Temporary model':'Available';
   const platformUnavailable=platformState==='Unavailable';
   const personalUnavailable=personalState==='Unavailable';
-  const platformWhy=data?.platformUnavailableReason==='TEMPORARY_LIMIT'?'The shared model is busy or at its limit right now.':'Credit-funded research is not available right now.';
-  if(data&&funding==='BYOK'&&configured&&available)return <div className="web-funding-compact">
+  const platformWhy=data.platformUnavailableReason==='TEMPORARY_LIMIT'?'The shared model is busy or at its limit right now.':'Credit-funded research is not available right now.';
+  if(funding==='BYOK'&&configured&&available)return <div className="web-funding-compact">
     <p>Uses your OpenAI API key, with no fallback to credits.</p>
     {!platformUnavailable&&data.balance>0?<button type="button" className="web-research-text-action" disabled={locked} onClick={()=>onChange('PLATFORM')}>Use credits instead ({data.balance} left)</button>:onOpenFundingSettings&&<button type="button" className="web-research-text-action" onClick={onOpenFundingSettings}>Funding settings</button>}
   </div>;
-  if(data&&funding==='PLATFORM'&&configured&&available&&!platformUnavailable&&data.balance>0)return <div className="web-funding-compact">
+  if(funding==='PLATFORM'&&configured&&available&&!platformUnavailable&&data.balance>0)return <div className="web-funding-compact">
     <p>Uses 1 credit · {data.balance} left</p>
     <button type="button" className="web-research-text-action" disabled={locked} onClick={()=>onChange('BYOK')}>Use your API key instead</button>
   </div>;
-  if(data&&funding==='PLATFORM'&&!configured)return <div className="web-funding-compact">
+  if(funding==='PLATFORM'&&!configured)return <div className="web-funding-compact">
     <p>{platformUnavailable?platformWhy:data.balance<1?'You have no credits left.':`Uses 1 credit · ${data.balance} left`}</p>
     {onOpenFundingSettings&&!personalUnavailable&&(data.balance<1?<button type="button" className="secondary-button" onClick={onOpenFundingSettings}>Connect an API key</button>:<button type="button" className="web-research-text-action" onClick={onOpenFundingSettings}>Use your own API key</button>)}
   </div>;
@@ -198,11 +199,7 @@ export function ResearchFundingMethods({data,funding,locked,onChange,onOpenFundi
       <label className={'web-funding-option '+(funding==='PLATFORM'?'is-selected':'')}><input type="radio" name="research-funding" checked={funding==='PLATFORM'} onChange={()=>onChange('PLATFORM')} disabled={locked||platformUnavailable}/><span className="web-funding-copy"><strong>Credits</strong><small>{platformUnavailable?platformWhy:'1 credit per started investigation'}</small></span><span className="web-funding-state">{platformState}</span></label>
       <label className={'web-funding-option '+(funding==='BYOK'?'is-selected':'')}><input type="radio" name="research-funding" checked={funding==='BYOK'} onChange={()=>onChange('BYOK')} disabled={locked||personalUnavailable}/><span className="web-funding-copy"><strong>Personal OpenAI API</strong><small>{personalUnavailable?'Personal API research is not available right now.':'Pay OpenAI for usage; no credits used'}</small></span><span className="web-funding-state">{personalState}</span></label>
     </div>
-    {data&&funding==='PLATFORM'&&platformState==='No credits'&&!configured&&onOpenFundingSettings&&!personalUnavailable&&<div className="web-funding-settings-link">
-      <p>You have no credits left. Use your own OpenAI API key to keep researching.</p>
-      <button type="button" className="secondary-button" onClick={onOpenFundingSettings}>Connect an API key</button>
-    </div>}
-    {data&&funding==='BYOK'&&<div className="web-funding-settings-link">
+    {funding==='BYOK'&&<div className="web-funding-settings-link">
       {configured&&available&&<p>Requests use your key, with no fallback to credits.</p>}
       {onOpenFundingSettings&&<button type="button" className="web-research-text-action" onClick={onOpenFundingSettings}>{!configured&&available?'Connect API key':'Funding settings'}</button>}
     </div>}
@@ -368,13 +365,6 @@ export function WebResearchWorkspace({port,ownerScope,author,onOpenFundingSettin
   const [awaitingState,setAwaitingState]=useState(false);
   const fundingTouched=useRef(!!pendingStart);
   const chooseFunding=(next:WebResearchFunding)=>{fundingTouched.current=true;setFunding(next);};
-  useEffect(()=>{
-    if(!data||fundingTouched.current)return;
-    const personal=data.byokConfigured&&data.byokAvailable&&data.personalReady!==false;
-    const credits=data.platformReady!==false&&data.balance>0;
-    if(funding==='PLATFORM'&&!credits&&personal)setFunding('BYOK');
-    else if(funding==='BYOK'&&!personal&&credits)setFunding('PLATFORM');
-  },[data,funding]);
   const [cancelId,setCancelId]=useState<string|null>(null);
   const [forgetRetry,setForgetRetry]=useState(false);
   const lastFundingRevision=useRef(fundingRevision);
@@ -392,7 +382,17 @@ export function WebResearchWorkspace({port,ownerScope,author,onOpenFundingSettin
     const generation=++requestGeneration.current;
     try{
       const value=await port.load(signal);
-      if(mounted.current&&generation===requestGeneration.current&&!signal?.aborted){latestState.current=value;setData(value);setRefreshError('');setAwaitingState(false);onStateChangeRef.current?.(value);}
+      if(mounted.current&&generation===requestGeneration.current&&!signal?.aborted){
+        latestState.current=value;
+        if(!fundingTouched.current)setFunding(current=>{
+          const personal=value.byokConfigured&&value.byokAvailable&&value.personalReady!==false;
+          const credits=value.platformReady!==false&&value.balance>0;
+          if(current==='PLATFORM'&&!credits&&personal)return 'BYOK';
+          if(current==='BYOK'&&!personal&&credits)return 'PLATFORM';
+          return current;
+        });
+        setData(value);setRefreshError('');setAwaitingState(false);onStateChangeRef.current?.(value);
+      }
     }catch(reason){
       if(mounted.current&&generation===requestGeneration.current&&!signal?.aborted)setRefreshError(message(reason));
     }
@@ -487,7 +487,8 @@ export function WebResearchWorkspace({port,ownerScope,author,onOpenFundingSettin
     {error&&<p className="web-research-error" role="alert">{error}</p>}
     <div className="web-report-focus" ref={reportRef} tabIndex={-1}><ResearchReport detail={detail} onClose={closeReport} publishing={busy} publication={ownPublication(own.items,detail.objectLabel)} onPublish={port.publish?()=>{const id=detail.job.id;void mutate(async()=>{await port.publish!(id);await openReport(id);});}:undefined}/></div>
   </section></ResearchImageContext.Provider>;
-  const completedCount=data?.jobs.filter(job=>job.phase==='COMPLETE').length??0;
+  const hasPreviousInvestigation=!!data?.jobs.length;
+  const recoveringStart=!!pendingStart&&!busy;
   const showReveal=reveal&&reveal.job.id!==dismissed&&latest?.id===reveal.job.id;
   return <ResearchImageContext.Provider value={imageLoader}><section className="web-research-workspace" aria-label="Cloud research">
     <header className="web-research-header">
@@ -501,9 +502,10 @@ export function WebResearchWorkspace({port,ownerScope,author,onOpenFundingSettin
       <LiveCase job={activeJob} checks={liveChecks}/>
       {cancellation?<div role="group" aria-label="Confirm cancellation" className="web-current-cancel"><p><strong>Stop this investigation?</strong> {researchCancellationNotice(activeJob)}</p>{!fresh&&<p role="status">Refresh investigation status before stopping.</p>}<div className="web-research-actions"><button type="button" className="secondary-button" disabled={busy||!fresh} onClick={confirmedCancel}>Stop investigation</button><button type="button" className="secondary-button" onClick={()=>setCancelId(null)}>Keep running</button></div></div>:<div className="web-current-foot"><p className="web-current-note">You can close this tab. The result will be waiting here.</p><button className="web-research-text-action web-cancel-action" disabled={busy} type="button" onClick={()=>setCancelId(activeJob.id)}>Cancel</button></div>}
     </section>}
-    {!activeJob&&<section className="web-new-investigation" aria-labelledby="web-new-investigation-title">
-      <div className="web-new-investigation-heading"><h3 id="web-new-investigation-title">{completedCount>0?'Start a new investigation':'Start your first investigation'}</h3></div>
-      <ResearchFundingMethods data={data} funding={funding} locked={busy||!!pendingStart||!data} onChange={chooseFunding} onOpenFundingSettings={onOpenFundingSettings}/>
+    {!data&&!refreshError&&<div className="web-research-loading" aria-busy="true"><p role="status"><span className="web-research-loading-indicator" aria-hidden="true"/>Loading research…</p></div>}
+    {!activeJob&&(data||pendingStart)&&<section className="web-new-investigation" aria-labelledby="web-new-investigation-title">
+      <div className="web-new-investigation-heading"><h3 id="web-new-investigation-title">{recoveringStart?'Confirm previous start request':!data?'Updating investigation…':hasPreviousInvestigation?'Start a new investigation':'Start your first investigation'}</h3></div>
+      {data&&!activeJob&&!recoveringStart&&<ResearchFundingMethods data={data} funding={funding} locked={busy||!!pendingStart} onChange={chooseFunding} onOpenFundingSettings={onOpenFundingSettings}/>}
       <div className="web-research-start-row"><button className="primary-button" type="button" aria-describedby="web-research-start-status" disabled={launch.disabled} onClick={start}>{busy?'Working…':pendingStart?'Retry same start request':'Start investigation'}</button><p id="web-research-start-status" className="web-research-note" role="status">{launch.note||null}</p></div>
     </section>}
     {refreshError&&<div className="web-refresh-line"><p className="web-research-error" role="alert">{data?'Could not refresh live status. Showing the last successful check. New starts are disabled until status is refreshed. ':''}{refreshError}</p><button className="web-research-text-action" type="button" disabled={busy} onClick={()=>void refresh()}>Try again <span aria-hidden="true">↻</span></button></div>}
@@ -511,6 +513,6 @@ export function WebResearchWorkspace({port,ownerScope,author,onOpenFundingSettin
     {pendingStart&&!busy&&<div className="web-research-retry"><p>The previous start request has not been confirmed. Retrying uses the same request and funding method, so it cannot create a second charge for that request. If it was not accepted previously, the normal cost applies.</p>
       {forgetRetry?<><p>Forgetting this retry does not cancel any accepted investigation. A new start may incur a separate charge.</p><div className="web-research-actions"><button type="button" className="secondary-button" onClick={()=>{updatePending(null);setForgetRetry(false);setAwaitingState(true);void refresh();}}>Forget retry</button><button type="button" className="secondary-button" onClick={()=>setForgetRetry(false)}>Keep retry</button></div></>:<button type="button" className="secondary-button" onClick={()=>setForgetRetry(true)}>Use a new request instead</button>}
     </div>}
-    <ResearchHistory jobs={history} loaded={!!data} refreshError={refreshError} detailLoading={detailLoading} onOpenReport={id=>void openReport(id)} publications={own.items}/>
+    {data&&<ResearchHistory jobs={history} loaded refreshError={refreshError} detailLoading={detailLoading} onOpenReport={id=>void openReport(id)} publications={own.items}/>}
   </section></ResearchImageContext.Provider>
 }
