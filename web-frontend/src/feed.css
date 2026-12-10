@@ -168,3 +168,23 @@
 :root.astragents-cloud-theme .pub-dates{gap:4px 10px}
 :root.astragents-cloud-theme .pub-actions{margin-right:-8px}
 }
+
+/* An object may have several independent reports. Keep each verdict and
+   evidence set attached to its own author rather than implying consensus. */
+:root.astragents-cloud-theme .pub-permalink{color:inherit;text-decoration:none}
+:root.astragents-cloud-theme .pub-permalink:hover{color:#f4ca8b;text-decoration:underline;text-underline-offset:3px}
+:root.astragents-cloud-theme .pub-group-header{display:grid;grid-template-columns:96px minmax(0,1fr);gap:16px;align-items:center}
+:root.astragents-cloud-theme .pub-group-header .pub-thumb{width:96px}
+:root.astragents-cloud-theme .pub-group-count{margin:6px 0 0;color:#a7aab0;font-size:14px}
+:root.astragents-cloud-theme .pub-group-reports{margin-top:16px}
+:root.astragents-cloud-theme .pub-group-report{border-top:1px solid #262a32;padding-top:14px;margin-top:14px}
+:root.astragents-cloud-theme .pub-report-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+:root.astragents-cloud-theme .pub-report-head .pub-headline{font-size:15px;flex:1 1 200px}
+:root.astragents-cloud-theme .pub-pagination{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:18px 0}
+:root.astragents-cloud-theme .pub-pagination button{min-height:40px;padding:0 16px;border:1px solid #353b45;border-radius:8px;background:#111419;color:#e8b978;font:inherit;font-size:14px;cursor:pointer}
+:root.astragents-cloud-theme .pub-pagination button:hover{background:#1d2128}
+:root.astragents-cloud-theme .pub-pagination button:disabled{opacity:.7;cursor:wait}
+@media(max-width:600px){
+ :root.astragents-cloud-theme .pub-group-header{grid-template-columns:76px minmax(0,1fr);gap:12px}
+ :root.astragents-cloud-theme .pub-group-header .pub-thumb{width:76px;grid-area:auto}
+}
