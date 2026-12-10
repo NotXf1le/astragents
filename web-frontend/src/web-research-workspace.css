@@ -314,3 +314,4 @@
 .web-research-workspace .web-history-thumb-slot,.web-research-workspace .web-history-thumb{width:80px;height:80px}
 .web-research-workspace .web-history-row.has-thumb .web-history-action{grid-column:2}
 }
+.web-research-workspace .web-history-row.has-thumb:not(:has(.web-history-thumb-slot)){grid-template-columns:8px minmax(0,1fr) auto;gap:12px}

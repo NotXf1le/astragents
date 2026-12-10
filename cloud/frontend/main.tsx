@@ -81,6 +81,7 @@ function CloudApp({ bootstrap }: { bootstrap: CloudFrontendBootstrap }) {
       detail: (jobId:string)=>bootstrap.api.loadWebResearchDetail(jobId),
       publish: (jobId:string)=>bootstrap.api.publishWebResearch(jobId),
       cancel: (jobId:string)=>bootstrap.api.cancelWebResearch(jobId),
+      image: (jobId:string,plane:string,signal?:AbortSignal)=>bootstrap.api.loadWebResearchImage(jobId,plane,signal),
     }} : {}),
     navigation: { kind: 'browser-history' },
   }), [bootstrap.api]);
