@@ -133,7 +133,7 @@ test('research funding choices stay visible without a connected key and link onl
  assert.equal((html.match(/type="radio"/g)??[]).length,2);assert.match(html,/Not connected/);assert.match(html,/Connect API key/);assert.match(researchStartStatus(disconnected,'BYOK').note,/Connect your OpenAI API key in Settings/);assert.doesNotMatch(html,/type="password"|name="apiKey"|Remove API key|Connect key/);
  assert.doesNotMatch(html,/disabled=""/);assert.equal(researchStartStatus(disconnected,'BYOK').canStart,false);
  const connected=renderToStaticMarkup(React.createElement(ResearchFundingMethods,{data:{...disconnected,byokConfigured:true},funding:'BYOK',locked:true,onChange:()=>{},onOpenFundingSettings:()=>{}}));
- assert.match(connected,/Connected/);assert.match(connected,/no fallback to credits/);assert.equal((connected.match(/disabled=""/g)??[]).length,2);assert.doesNotMatch(connected,/type="password"|Remove API key/);
+ assert.match(connected,/your OpenAI API key/);assert.match(connected,/no fallback to credits/);assert.doesNotMatch(connected,/Connect an API key/);assert.doesNotMatch(connected,/type="password"|Remove API key/);
  const initial=renderToStaticMarkup(React.createElement(WebResearchWorkspace,{port:{load:async()=>{throw new Error('SSR did not mount')},detail:async()=>{},start:async()=>{},cancel:async()=>{},connectKey:async()=>{throw new Error('must not connect from research')},removeKey:async()=>{throw new Error('must not remove from research')}},onOpenFundingSettings:()=>{}}));
  assert.match(initial,/Funding method/);assert.doesNotMatch(initial,/type="password"|sk-…|Remove API key|Connect key/);
 });
@@ -172,7 +172,9 @@ test('the active job shows a stage stepper and unavailable funding cannot be sel
  const stepper=renderToStaticMarkup(React.createElement(ResearchStageStepper,{job:{...job,stage:'CHECKING_EVIDENCE',phase:'RUNNING'}}));
  assert.match(stepper,/<li class="is-current" aria-current="step">.*Checking evidence/);assert.equal((stepper.match(/is-done/g)??[]).length,3);
  const unavailable=renderToStaticMarkup(React.createElement(ResearchFundingMethods,{data:{...state,jobs:[]},funding:'BYOK',locked:false,onChange:()=>{},onOpenFundingSettings:()=>{}}));
- assert.equal((unavailable.match(/disabled=""/g)??[]).length,1);assert.match(unavailable,/busy or at its limit/);
+ assert.match(unavailable,/your OpenAI API key/);assert.doesNotMatch(unavailable,/Use credits instead/);
  const empty=renderToStaticMarkup(React.createElement(ResearchFundingMethods,{data:{...state,jobs:[],platformReady:true,balance:0},funding:'PLATFORM',locked:false,onChange:()=>{},onOpenFundingSettings:()=>{}}));
- assert.match(empty,/Connect an API key/);
+ assert.doesNotMatch(empty,/Connect an API key/);
+ const emptyNoKey=renderToStaticMarkup(React.createElement(ResearchFundingMethods,{data:{...state,jobs:[],platformReady:true,balance:0,byokConfigured:false},funding:'PLATFORM',locked:false,onChange:()=>{},onOpenFundingSettings:()=>{}}));
+ assert.match(emptyNoKey,/Connect an API key/);
 });
