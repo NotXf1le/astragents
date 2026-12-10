@@ -13,6 +13,7 @@ from astropy.io import fits
 
 from astragrid_ztf.packet import build_packet
 from astragrid_ztf.protocol import packet_content_sha256
+from astragrid_ztf.sanitize import HISTORY_NORMALIZATION_VERSION, LEGACY_HISTORY_NORMALIZATION
 from astragents_cloud_runner.source_snapshot import (
     PacketSourceRecorder,
     load_packet_source_snapshot,
@@ -60,7 +61,13 @@ def candidate(candid: int, jd: float) -> SimpleNamespace:
 
 
 class SourceSnapshotTests(unittest.TestCase):
-    def test_stored_snapshot_replays_the_same_packet_content_without_network(self) -> None:
+    def test_stored_legacy_snapshot_replays_exact_packet_content_without_network(self) -> None:
+        self._assert_replay_for_mode(LEGACY_HISTORY_NORMALIZATION)
+
+    def test_stored_native_snapshot_replays_exact_packet_content_without_network(self) -> None:
+        self._assert_replay_for_mode(HISTORY_NORMALIZATION_VERSION)
+
+    def _assert_replay_for_mode(self, mode: str) -> None:
         first = candidate(9007199254740992, 99.0)
         trigger = candidate(9007199254740993, 100.0)
         alerts = [
@@ -113,6 +120,8 @@ class SourceSnapshotTests(unittest.TestCase):
             "known_history_partial_reasons": [],
         }
 
+        if mode == HISTORY_NORMALIZATION_VERSION:
+            parameters["history_normalization"] = mode
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             recorder = PacketSourceRecorder(
@@ -129,7 +138,7 @@ class SourceSnapshotTests(unittest.TestCase):
                 fetched_at_utc="2026-07-23T10:00:00Z",
             )
             original = build_packet(
-                **parameters,
+                **{**parameters, "history_normalization": mode},
                 output_dir=root / "original-public",
                 private_output_dir=root / "original-private",
                 secret="reproducible-packet-secret",
@@ -173,6 +182,10 @@ class SourceSnapshotTests(unittest.TestCase):
                 registry = archive.read("SHA256SUMS").decode("utf-8")
                 self.assertEqual(source["packet_build"]["expected_packet_content_sha256"], original_content_hash)
                 self.assertEqual(source["packet_build"]["trigger_candid"], "9007199254740993")
+                if mode == HISTORY_NORMALIZATION_VERSION:
+                    self.assertEqual(source["packet_build"]["history_normalization"], mode)
+                else:
+                    self.assertNotIn("history_normalization", source["packet_build"])
                 self.assertNotIn("reproducible-packet-secret", json.dumps(source))
                 self.assertIn("cutouts/9007199254740993/difference.fits", registry)
 

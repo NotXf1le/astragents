@@ -48,6 +48,7 @@ from .runtime_provenance import (
     validate_runtime_provenance,
 )
 from .resources import resource_path
+from .sanitize import HISTORY_NORMALIZATION_VERSION, NATIVE_HISTORY_FIELDS
 from .timeline import CUTOUT_SELECTION_VERSION
 from .ztf_context import validate_field_availability_matrix
 
@@ -1028,6 +1029,22 @@ def verify_science_packet(packet_dir: Path, config: dict) -> dict:
     if not integrity["valid"]:
         discrepancies.append({"check": "packet_hashes", "error": "integrity_failed"})
     packet_schema_errors = _validate_artifact_schema("packet.schema.json", packet)
+    history_policy = packet.get("policy")
+    if isinstance(history_policy, dict):
+        current_history = history_policy.get("history_normalization") == HISTORY_NORMALIZATION_VERSION
+        if "history_normalization" in history_policy and not current_history:
+            packet_schema_errors.append("history_normalization: unsupported version")
+        for filename in ("nondetections.csv", "forced_photometry.csv"):
+            history_path = packet_dir / "timeline" / filename
+            if history_path.is_file():
+                try:
+                    with history_path.open(encoding="utf-8", newline="") as stream:
+                        fields = csv.DictReader(stream).fieldnames or []
+                    count = sum(field in fields for field in NATIVE_HISTORY_FIELDS)
+                    if count != (len(NATIVE_HISTORY_FIELDS) if current_history else 0) or current_history and len(fields) != len(set(fields)):
+                        packet_schema_errors.append("history_normalization: CSV layout mismatch")
+                except (OSError, UnicodeError, csv.Error):
+                    packet_schema_errors.append("history_normalization: CSV header unreadable")
     if packet_schema_errors:
         discrepancies.append({
             "check": "packet",

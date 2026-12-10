@@ -28,6 +28,7 @@ from astragrid_ztf.live.scan import _passes_post_filters
 from astragrid_ztf.live.sso.investigation import build_sso_investigation, verify_sso_investigation
 from astragrid_ztf.multiwavelength.investigation import verify_multiwavelength_investigation
 from astragrid_ztf.packet import build_packet
+from astragrid_ztf.sanitize import HISTORY_NORMALIZATION_VERSION
 from astragrid_ztf.protocol import (
     _safe_extract_packet,
     load_protocol_manifest,
@@ -606,6 +607,7 @@ class ScientificRunner:
                     "include_broker_scores": True,
                     "decision_started_at_utc": fetched_at,
                     "known_history_partial_reasons": [],
+                    "history_normalization": HISTORY_NORMALIZATION_VERSION,
                 }
                 source_recorder = PacketSourceRecorder(
                     provider_client=provider,

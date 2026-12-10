@@ -12,7 +12,7 @@ import type { createBabamulClient } from "../../runner-js/babamul-client.mjs";
 // @ts-ignore See the note above.
 import { PacketSourceRecorder, replayPacketSourceSnapshot } from "../../runner-js/source-snapshot.mjs";
 // @ts-ignore See the note above.
-import { buildPacket } from "../../runner-js/packet.mjs";
+import { buildPacket, HISTORY_NORMALIZATION_VERSION } from "../../runner-js/packet.mjs";
 // @ts-ignore See the note above.
 import { planSsoQueries } from "../../runner-js/sso-acquisition.mjs";
 // @ts-ignore See the note above.
@@ -191,6 +191,7 @@ export class ScientificRunnerService {
         include_broker_scores: true,
         decision_started_at_utc: fetchedAt,
         known_history_partial_reasons: [],
+        history_normalization: HISTORY_NORMALIZATION_VERSION,
       };
       const recorder = new PacketSourceRecorder({
         providerClient: tupleProvider(client),
@@ -216,6 +217,7 @@ export class ScientificRunnerService {
         includeBrokerScores: packetParameters.include_broker_scores,
         decisionStartedAtUtc: packetParameters.decision_started_at_utc,
         knownHistoryPartialReasons: packetParameters.known_history_partial_reasons,
+        historyNormalization: packetParameters.history_normalization,
         secret: config.packetSecret,
         providerClient: recorder.providerClient(),
         selectedTriggerAlert: alert,

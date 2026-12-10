@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from typing import Any
+import math
 
 from .ztf_context import normalize_sso_context
 
@@ -119,7 +120,34 @@ FORCED_PHOTOMETRY_CONTEXT_FIELDS = (
 )
 
 
-def photometry_row(point: Any) -> dict:
+HISTORY_NORMALIZATION_VERSION = "ztf-native-history-v1"
+LEGACY_HISTORY_NORMALIZATION = "legacy-history-v0"
+NATIVE_HISTORY_FIELDS = (
+    "fid", "rcid", "forcediffimflux_dn", "forcediffimfluxunc_dn",
+    "magzpsci", "magzpsciunc", "magzpscirms",
+)
+
+
+def _native_history_number(value: Any) -> float | int | None:
+    return value if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value) else None
+
+
+def _native_history_integer(value: Any) -> int | None:
+    number = _native_history_number(value)
+    return int(number) if number is not None and number == int(number) and abs(number) <= 2**53 - 1 else None
+
+
+def _normalize_history_band(band: Any, fid: int | None):
+    mapped = {1: "g", 2: "r", 3: "i"}.get(fid)
+    if band is None or isinstance(band, str) and band.strip().lower() in {"", "null", "none", "nan"}:
+        return mapped
+    normalized = band.strip().lower() if isinstance(band, str) else None
+    if normalized in {"g", "r", "i"}:
+        return None if mapped is not None and normalized != mapped else normalized
+    return band if mapped is None else None
+
+
+def photometry_row(point: Any, *, source: str = "history", history_normalization: str = HISTORY_NORMALIZATION_VERSION) -> dict:
     jd = float(attr(point, "jd"))
     row = {
         "time": jd,
@@ -138,6 +166,21 @@ def photometry_row(point: Any) -> dict:
             for name in FORCED_PHOTOMETRY_CONTEXT_FIELDS
         }
     )
+    if history_normalization == LEGACY_HISTORY_NORMALIZATION:
+        return row
+    if history_normalization != HISTORY_NORMALIZATION_VERSION:
+        raise ValueError("HISTORY_NORMALIZATION_INVALID")
+    fid = _native_history_integer(attr(point, "fid"))
+    rcid = _native_history_integer(attr(point, "rcid"))
+    row["fid"] = fid if fid is not None and 1 <= fid <= 3 else None
+    row["rcid"] = rcid if rcid is not None and 0 <= rcid <= 63 else None
+    row["band"] = _normalize_history_band(row["band"], row["fid"])
+    # Native fp_hists flux is in detector DN, not the unspecified legacy flux.
+    row["forcediffimflux_dn"] = _native_history_number(attr(point, "forcediffimflux")) if source == "forced" else None
+    uncertainty = _native_history_number(attr(point, "forcediffimfluxunc")) if source == "forced" else None
+    row["forcediffimfluxunc_dn"] = uncertainty if uncertainty is not None and uncertainty > 0 else None
+    for name in ("magzpsci", "magzpsciunc", "magzpscirms"):
+        row[name] = _native_history_number(attr(point, name))
     return row
 
 

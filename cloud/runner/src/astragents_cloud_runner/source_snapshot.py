@@ -8,6 +8,8 @@ import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any, Callable
 
+from astragrid_ztf.sanitize import HISTORY_NORMALIZATION_VERSION, LEGACY_HISTORY_NORMALIZATION
+
 
 SOURCE_SNAPSHOT_SCHEMA_VERSION = "babamul-packet-source-snapshot-v1"
 SOURCE_SNAPSHOT_FORMAT_VERSION = "astragents-source-snapshot-zip-v1"
@@ -282,6 +284,8 @@ class PacketSourceRecorder:
         packet_manifest: bytes,
         packet_counts: dict[str, Any],
     ) -> Path:
+        if "history_normalization" in packet_parameters and packet_parameters["history_normalization"] != HISTORY_NORMALIZATION_VERSION:
+            raise RuntimeError("SOURCE_SNAPSHOT_PACKET_BUILD_INVALID")
         if self._object_response is None or self._object_request is None:
             raise RuntimeError("SOURCE_SNAPSHOT_OBJECT_RESPONSE_MISSING")
         if self._alerts_response is None or self._alerts_request is None:
@@ -509,6 +513,10 @@ def load_packet_source_snapshot(path: Path) -> PacketSourceReplay:
         "expected_packet_manifest",
         "expected_counts",
     }
+    if "history_normalization" in build:
+        if build["history_normalization"] != HISTORY_NORMALIZATION_VERSION:
+            raise RuntimeError("SOURCE_SNAPSHOT_PACKET_BUILD_INVALID")
+        expected_build_fields.add("history_normalization")
     if set(build) != expected_build_fields:
         raise RuntimeError("SOURCE_SNAPSHOT_PACKET_BUILD_INVALID")
     if (
@@ -634,6 +642,7 @@ def replay_packet_source_snapshot(
         secret=secret,
         decision_started_at_utc=str(_value(build, "decision_started_at_utc")),
         known_history_partial_reasons=tuple(build.get("known_history_partial_reasons", [])),
+        history_normalization=build.get("history_normalization", LEGACY_HISTORY_NORMALIZATION),
         native_astrometry_fetch=None,
         provider_client=replay.provider_client(),
     )

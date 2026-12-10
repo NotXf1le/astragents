@@ -231,8 +231,8 @@
       "sha256": "ed0c9c09272af89c63346fed587bf3b9ef3acd245876ea2679046a68577bb003"
     },
     "src/astragrid_ztf/episode.py": {
-      "bytes": 20041,
-      "sha256": "2817edb3214853c4b470b9555d8206eb3af55f89f64a35ac1389bf9d282c50d8"
+      "bytes": 20283,
+      "sha256": "1fa22f63af2b959eea158d1ade8480071de3af0b2bca3f0f762fb15a73bc124b"
     },
     "src/astragrid_ztf/identifiers.py": {
       "bytes": 1189,
@@ -295,8 +295,8 @@
       "sha256": "e07a20414afe6c179450f595c895b1be7c6a893ac55e11d4c480517f2fa1813c"
     },
     "src/astragrid_ztf/packet.py": {
-      "bytes": 26412,
-      "sha256": "61d8d6bc8c3a9062c1f03c6b35f216bb3eabcd945e5dec9dc14c25c5bfac6b2d"
+      "bytes": 27103,
+      "sha256": "3ef8e16f45a442ced3e40f7259067ae4e5e07058caa6e05953d202f4f8632c2d"
     },
     "src/astragrid_ztf/protocol.py": {
       "bytes": 13544,
@@ -319,20 +319,20 @@
       "sha256": "5deec4c92c666c4b3d620927d637e025548735af153c4207c4a18018dab21ff7"
     },
     "src/astragrid_ztf/sanitize.py": {
-      "bytes": 3168,
-      "sha256": "977923ce572dcca4c39af14dfb17f022f5241e4fc1374c7f4df3c4531a074699"
+      "bytes": 5430,
+      "sha256": "c29fabe117011c9705b483c23eaabe54e2b7a97f3609fd966a0f1c60fc6b2968"
     },
     "src/astragrid_ztf/timeline.py": {
-      "bytes": 12125,
-      "sha256": "5f2ecf89e5459d00f3bb44c933b9a2035625617a35e17f80b60d401880abce58"
+      "bytes": 12286,
+      "sha256": "788952e7181ee41e4a265ecdd7982dab24fd528d06c632239793d84691afc954"
     },
     "src/astragrid_ztf/util.py": {
       "bytes": 3508,
       "sha256": "51abe601bf5350ce8fa4a28aa85efd4a591149d140e970cea7d0c7838fc7dd84"
     },
     "src/astragrid_ztf/verifier.py": {
-      "bytes": 70880,
-      "sha256": "2413eb921ce9487e29de0a23d139b8664319410902c828e7aeb3bdd0f946f9be"
+      "bytes": 72136,
+      "sha256": "42bb85463fb82be98438709991c6194d7945ddbd07176d6efd0951f0b1b450b0"
     },
     "src/astragrid_ztf/ztf_context.py": {
       "bytes": 9870,

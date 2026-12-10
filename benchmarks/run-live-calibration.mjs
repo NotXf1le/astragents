@@ -12,7 +12,7 @@ import {checkpoint,createResearch,restore,researchRejectionCounts} from '../clou
 import {runResearchTurn} from '../cloud/runner-js/web-research-turn.mjs';
 import {makeResponsesResearchModel} from '../cloud/runner-js/web-research-model.mjs';
 import {frozenEligibility,BASELINE_POLICY} from './score-web-research.mjs';
-import {createArchiveResearchFixture,replayAllArchiveTools} from './archive-research-fixture.mjs';
+import {ARCHIVE_HISTORY_NORMALIZATION,createArchiveResearchFixture,replayAllArchiveTools} from './archive-research-fixture.mjs';
 import {verifyCalibrationManifest,calibrationPath} from './prepare-calibration-manifest.mjs';
 import {makeBudgetedResponsesFetch,validateBudget} from './live-research-budget.mjs';
 
@@ -24,7 +24,8 @@ const read=async path=>JSON.parse(await readFile(path,'utf8'));
 async function dump(path,value){const pending=path+'.tmp';await writeFile(pending,JSON.stringify(value,null,2)+'\n',{mode:0o600});await rename(pending,path);}
 function databaseAdapter(db){return {prepare(sql){return {bind(...args){return {async first(){return db.prepare(sql).get(...args)??null},async run(){return {success:true,meta:{changes:db.prepare(sql).run(...args).changes}}}}}}}}}
 async function sourceBindings(){
- const paths=['archive-research-fixture.mjs','prepare-calibration-manifest.mjs','score-web-research.mjs','run-live-calibration.mjs','live-research-budget.mjs','../cloud/runner-js/web-scientific-controller.mjs','../cloud/runner-js/web-research-turn.mjs','../cloud/runner-js/web-research-model.mjs','../cloud/runner-js/web-verified-bundle-tools.mjs','../cloud/runner-js/web-research-applicability.mjs','../cloud/runner-js/scientific-resources.generated.mjs'];
+ const runtime=['web-scientific-controller.mjs','web-research-turn.mjs','web-research-model.mjs','web-verified-bundle-tools.mjs','web-research-applicability.mjs','research-time-context.mjs','protocol.mjs','packet.mjs','timeline.mjs','episode.mjs','verifier.mjs','scientific-resources.generated.mjs'];
+ const paths=['archive-research-fixture.mjs','prepare-calibration-manifest.mjs','score-web-research.mjs','run-live-calibration.mjs','live-research-budget.mjs',...runtime.map(path=>'../cloud/runner-js/'+path),'../resources/pipeline/PACKAGE_MANIFEST.json'];
  return Object.fromEntries(await Promise.all(paths.map(async path=>[path,await sha256Hex(await readFile(new URL(path,import.meta.url)))])));
 }
 
@@ -95,7 +96,7 @@ async function main(){
  await mkdir(outDir,{mode:0o700});await mkdir(join(outDir,'snapshots'),{mode:0o700});
  await dump(join(outDir,'manifest.json'),manifest);
  const sourceHashes=await sourceBindings(),startedAt=new Date().toISOString();
- await dump(join(outDir,'run.json'),{schemaVersion:'astragents-terra-calibration-run-v1',mode,startedAt,manifestSha256:manifest.manifestSha256,sourceHashes,model:'gpt-6.1-terra',reasoningEffort:'medium',maxModelCallsPerCase:modelCallsPerCase,maxScientificStepsPerCase:testStepsPerCase,selectedCaseIds:[...selected],...(config?{budget:validateBudget(config),projectIdSha256:await sha256Hex(new TextEncoder().encode(config.projectId))}:{})});
+ await dump(join(outDir,'run.json'),{schemaVersion:'astragents-terra-calibration-run-v1',mode,startedAt,manifestSha256:manifest.manifestSha256,sourceHashes,archiveHistoryNormalization:ARCHIVE_HISTORY_NORMALIZATION,model:'gpt-6.1-terra',reasoningEffort:'medium',maxModelCallsPerCase:modelCallsPerCase,maxScientificStepsPerCase:testStepsPerCase,selectedCaseIds:[...selected],...(config?{budget:validateBudget(config),projectIdSha256:await sha256Hex(new TextEncoder().encode(config.projectId))}:{})});
  const allBaselines=[],preparedCases=new Map();
  // Verify every selected packet and every immutable tool result before a
  // paid provider call; retained reports are used only by the offline scorer.

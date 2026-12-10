@@ -46,6 +46,9 @@ from .resources import resource_path
 from .runtime_provenance import RUNTIME_PROVENANCE_VERSION, build_runtime_provenance
 from .sanitize import (
     LIVE_SANITIZED_CANDIDATE_FIELDS,
+    HISTORY_NORMALIZATION_VERSION,
+    LEGACY_HISTORY_NORMALIZATION,
+    NATIVE_HISTORY_FIELDS,
     candidate_public,
     photometry_row,
     reduced_crossmatches,
@@ -149,7 +152,10 @@ def build_packet(
     native_astrometry_fetch=None,
     provider_client: tuple[Callable[..., Any], ...] | None = None,
     progress: PacketBuildProgressCallback | None = None,
+    history_normalization: str = HISTORY_NORMALIZATION_VERSION,
 ) -> dict[str, Any]:
+    if history_normalization not in (HISTORY_NORMALIZATION_VERSION, LEGACY_HISTORY_NORMALIZATION):
+        raise ValueError("HISTORY_NORMALIZATION_INVALID")
     if max_cutout_epochs <= 0:
         raise ValueError("max_cutout_epochs must be positive")
     if history_days <= 0:
@@ -429,12 +435,12 @@ def build_packet(
             row["candid"] = candid
             detection_rows.append(row)
         nondetection_rows = [
-            photometry_row(point)
+            photometry_row(point, history_normalization=history_normalization)
             for point in nondetection_points
             if eligible(point)
         ]
         forced_rows = [
-            photometry_row(point)
+            photometry_row(point, source="forced", history_normalization=history_normalization)
             for point in forced_points
             if eligible(point)
         ]
@@ -490,6 +496,8 @@ def build_packet(
             "zpdiff",
             "zpmaginpsci",
         ]
+        if history_normalization == HISTORY_NORMALIZATION_VERSION:
+            photometry_fieldnames.extend(NATIVE_HISTORY_FIELDS)
         write_csv(
             work / "timeline" / "detections.csv",
             detection_rows,
@@ -701,6 +709,7 @@ def build_packet(
                 "max_cutout_epochs": max_cutout_epochs,
                 "timeline_history_days": history_days,
                 "catalog_snapshot_is_historical": False,
+                **({"history_normalization": history_normalization} if history_normalization == HISTORY_NORMALIZATION_VERSION else {}),
             },
             "files": [],
         }
