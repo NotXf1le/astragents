@@ -1,5 +1,6 @@
 import type { WebResearchDetail, WebResearchFunding, WebResearchJob, WebResearchMeasurement, WebResearchPhase, WebResearchStandardMeasurement, WebResearchState } from '../../web-frontend/src/WebResearchWorkspace';
 import { researchStartRejection } from '../../web-frontend/src/lib/research-start';
+import { parseCatalogAssociation } from '../../web-frontend/src/lib/catalog-association';
 import { CloudResponseError } from './cloud-response';
 import { managedFetch } from './managed-auth';
 import { isRecord, requireCanonicalUuid, requireNonNegativeInteger, requireRecord, requireString } from './cloud-validation';
@@ -97,7 +98,10 @@ export class CloudResearchClient {
         return {...base,label:item.label,unit:item.unit};
       });
       const watchObservationPlan=projectWatchObservationPlan({phase:job.phase,cutoff:body.cutoff,report:r,evidence:evidence.map(item=>({id:item.id,status:'COMPLETE'}))});
-      return {action:field('action'),reason:field('reason'),rationale:field('rationale'),limitation:field('limitation'),revisitBy:field('revisitBy'),flipCondition:field('flipCondition'),evidenceIds:cited,...(measurements?.length?{measurements}:{}),...(standardMeasurements?.length?{standardMeasurements}:{}),...(watchObservationPlan?{watchObservationPlan}:{})};
+      const association=job.phase==='COMPLETE'&&r.action==='FOLLOW_UP_CANDIDATE'?parseCatalogAssociation(r.catalogAssociation):undefined;
+      const supportedNegative=Array.isArray(body.checks)&&body.checks.some(c=>isRecord(c)&&c.tool==='solar_system'&&c.purpose==='known_match'&&c.status==='COMPLETE'&&typeof c.evidenceId==='string'&&cited.includes(c.evidenceId)&&Array.isArray(c.facts)&&c.facts.includes('SSO_NO_ELIGIBLE_MATCH'));
+      const catalogAssociation=association?.assessment==='QUALIFIED_NO_MATCH'&&!supportedNegative?undefined:association;
+      return {action:field('action'),reason:field('reason'),rationale:field('rationale'),limitation:field('limitation'),revisitBy:field('revisitBy'),flipCondition:field('flipCondition'),evidenceIds:cited,...(catalogAssociation?{catalogAssociation}:{}),...(measurements?.length?{measurements}:{}),...(standardMeasurements?.length?{standardMeasurements}:{}),...(watchObservationPlan?{watchObservationPlan}:{})};
     })();
     const checks=body.checks===undefined?undefined:(()=>{
       if(!Array.isArray(body.checks)||body.checks.length>32)throw new Error('Research checks are invalid.');
@@ -110,7 +114,7 @@ export class CloudResearchClient {
       });
     })();
     const timeContext=validateProjectedResearchTimeContext(body.timeContext,body.cutoff);
-    return {job:{id:jobId,phase:job.phase as WebResearchPhase,modelCalls:requireNonNegativeInteger(job.modelCalls,'Model call count is invalid.'),funding:job.funding},report,evidence,...(typeof body.cutoff==='string'?{cutoff:body.cutoff}:{}),...(timeContext?{timeContext}:{}),...(typeof body.objectLabel==='string'?{objectLabel:body.objectLabel.slice(0,100)}:{}),...(checks?{checks}:{}),publication:body.publication==='PUBLIC'?'PUBLIC':'PRIVATE_DRAFT',publicationReason:body.publicationReason==='NO_CONSENT'||body.publicationReason==='VERIFICATION_FAILED'||body.publicationReason==='INCOMPLETE'?body.publicationReason:null};
+    return {job:{id:jobId,phase:job.phase as WebResearchPhase,modelCalls:requireNonNegativeInteger(job.modelCalls,'Model call count is invalid.'),funding:job.funding},report,evidence,...(typeof body.cutoff==='string'?{cutoff:body.cutoff}:{}),...(timeContext?{timeContext}:{}),...(typeof body.objectLabel==='string'?{objectLabel:body.objectLabel.slice(0,100)}:{}),...(checks?{checks}:{}),publication:body.publication==='PUBLIC'?'PUBLIC':'PRIVATE_DRAFT',...(body.publication==='PUBLIC'&&typeof body.publicationId==='string'&&/^[a-f0-9]{64}$/.test(body.publicationId)?{publicationId:body.publicationId}:{}),publicationReason:body.publicationReason==='NO_CONSENT'||body.publicationReason==='VERIFICATION_FAILED'||body.publicationReason==='INCOMPLETE'?body.publicationReason:null};
   }
 
   async publishWebResearch(jobId:string):Promise<void>{
