@@ -114,9 +114,10 @@ test('Feed groups canonical object IDs while preserving every author report, ver
  assert.equal(merged.length,3);const groups=groupPublications(merged);assert.equal(groups.length,2);
  assert.deepEqual(groups[0].reports,[newer,older]);
  const html=renderToStaticMarkup(React.createElement(WebPublications,{items:merged}));
- assert.equal((html.match(/<article/g)||[]).length,2);assert.match(html,/2 reports · 2 contributors/);
- for(const report of [newer,older]){assert.ok(html.includes('/@'+report.author));assert.ok(html.includes(publicPublicationPath(report.id)));assert.ok(html.includes('dateTime="'+report.publishedAt+'"'));}
- assert.match(html,/Likely artifact/);assert.match(html,/Watch/);
+ assert.equal((html.match(/<article/g)||[]).length,2);assert.match(html,/Verdicts differ/);assert.match(html,/2 independent analyses/);assert.match(html,/Likely artifact 1 · Watch 1/);
+ assert.match(html,/class="sp-by" aria-expanded="false"/);
+ assert.ok(html.includes(publicPublicationPath(newer.id)));assert.ok(html.includes('dateTime="'+newer.publishedAt+'"'));
+ assert.ok(html.includes('/@'+third.author));
  assert.match(html,/All <span>2<\/span>/);
  const direct=renderToStaticMarkup(React.createElement(WebPublications,{items:[older],selectedId:older.id}));
  assert.match(direct,/Photometry/);assert.doesNotMatch(direct,/Image morphology/);
@@ -145,8 +146,9 @@ test('follow-up catalog context remains report-specific in grouped Feed and exac
  const items=parseWebPublications({publications:[qualified,unresolved]});
  const list=renderToStaticMarkup(React.createElement(WebPublications,{items}));
  assert.equal((list.match(/verdict-follow-up/g)||[]).length,1);assert.doesNotMatch(list,/No eligible known catalog match|Catalog association unresolved/);
- assert.match(list,new RegExp('/feed\\?publication='+qualified.id));assert.match(list,new RegExp('/feed\\?publication='+unresolved.id));
+ assert.match(list,/2 independent analyses/);assert.match(list,new RegExp('/feed\\?publication='+qualified.id));
  const render=p=>renderToStaticMarkup(React.createElement(WebPublications,{items:[p],selectedId:p.id}));
+ for(const report of items)assert.ok(render(report).includes(publicPublicationPath(report.id)));
  assert.match(render(items[0]),/Other moving objects are not ruled out/);
  assert.match(render(items[1]),/available checks do not establish whether a known moving object/);assert.doesNotMatch(render(items[1]),/No eligible known catalog match/);
  const inconsistent=parseWebPublications({publications:[{...qualified,facts:[]}]})[0];assert.equal(inconsistent.catalogAssociation,undefined);assert.match(render(inconsistent),/available checks do not establish whether a known moving object/);
@@ -161,8 +163,11 @@ test('historical Watch eligibility displays a single current status while preser
  const items=parseWebPublications({publications:[eligible,other]});assert.equal(items[0].followUpEligible,true);assert.equal(items[0].outcome,'WATCH');assert.equal(items[1].followUpEligible,false);
  const html=renderToStaticMarkup(React.createElement(WebPublications,{items}));
  assert.equal((html.match(/<article/g)||[]).length,1);assert.doesNotMatch(html,/Eligible for follow-up review|pub-review-chip/);
- assert.equal((html.match(/verdict-watch/g)||[]).length,1);assert.equal((html.match(/verdict-follow-up/g)||[]).length,1);assert.doesNotMatch(html,/Catalog association unresolved/);
- assert.ok(html.includes(publicPublicationPath(eligible.id)));assert.ok(html.includes(publicPublicationPath(other.id)));
+ assert.match(html,/Verdicts differ/);assert.match(html,/Follow-up 1 · Watch 1/);assert.doesNotMatch(html,/Catalog association unresolved/);
+ assert.ok(html.includes(publicPublicationPath(eligible.id)));
+ const otherDirect=renderToStaticMarkup(React.createElement(WebPublications,{items:[items[1]],selectedId:other.id}));assert.ok(otherDirect.includes(publicPublicationPath(other.id)));assert.equal((otherDirect.match(/verdict-watch/g)||[]).length,1);
+ const allEligible=parseWebPublications({publications:[eligible,{...eligible,id:other.id,author:other.author}]});
+ const same=renderToStaticMarkup(React.createElement(WebPublications,{items:allEligible}));assert.equal((same.match(/verdict-follow-up/g)||[]).length,1);assert.doesNotMatch(same,/verdict-watch|Eligible for follow-up review|Verdicts differ/);assert.match(same,/2 independent analyses/);
  const direct=renderToStaticMarkup(React.createElement(WebPublications,{items:[items[0]],selectedId:eligible.id}));
  assert.match(direct,/original Watch report/);assert.match(direct,/no new observation was made/);assert.equal((direct.match(/verdict-follow-up/g)||[]).length,1);assert.doesNotMatch(direct,/verdict-watch|pub-review-chip/);
  for(const bad of [{...eligible,followUpEligible:'yes'},{...eligible,catalogAssociation:undefined},{...eligible,checks:[]},{...eligible,facts:[]},{...eligible,facts:[...eligible.facts,'TERMINAL_ARTIFACT']},{...eligible,catalogAssociation:{assessment:'QUALIFIED_NO_MATCH',checkStatus:'COMPLETE'}},{...eligible,catalogAssociation:{assessment:'UNRESOLVED',checkStatus:'INVALID'}}]){
