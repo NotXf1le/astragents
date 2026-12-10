@@ -277,3 +277,31 @@ The general scorer accepts `MANIFEST.json OUTPUT.json [DECISIONS.json]`. A manif
 A decisions array, recorded separately from the scorer-only labels, binds each entry to both `packetSha256` and `sourceHash`. An entry has `outcome` (`COMPLETE`, `PARTIAL`, or `INFRASTRUCTURE_FAILURE`); non-completed outcomes cannot carry an action. A completed decision supplies the actual `action`, `observedTools` and `citedTools` (arrays of tool-purpose keys such as `photometry:epochs`, resolved from the original trace), `rationale`, `limitation`, and the recorded `flipCondition` / `revisitBy` when applicable. Do not manufacture these fields from the expected result. Omitted model runs are counted as NOT_RUN. The scorer compares the actual action against the frozen factual gate on the observed and cited tool sets, and the full-evidence comparator separately. It cannot replace production report verification or check the semantic correctness of model-written free text.
 
 Before a future scored model pilot, freeze the code revision, candidate manifest, budget, model and parameters, historical catalog source/release cutoff, and independently adjudicated per-alert value labels. Supply models only the inputs and allowed pre-cutoff evidence, never the reference classes or source reports. Report eligibility, independent scientific precision/recall (with explicit denominators), accepted and rejected model actions, WATCH despite strict eligibility, skipped forced facts, partial results and provider/infrastructure failures separately. Conditional performance on accepted reports must accompany end-to-end performance including attempted-but-failed cases; unmatched cases are NOT_RUN. Report results for each class plus object-group counts; estimate uncertainty on independent physical groups, not individual alerts. Compare repeatable live model runs against the same frozen deterministic baseline with identical evidence availability and budget. An archival query made today against a catalog that was unavailable at the historical trigger cannot be silently presented as knowledge available then. Keep post-cutoff reports exclusively scorer-side, and freeze an independent artifact holdout before calibrating morphology thresholds.
+
+## Local Terra calibration pilot
+
+The archived-data runner reuses the production model adapter, scientific controller,
+verified tools and durable repository against a temporary SQLite database. The
+reconstruction and offline shadow checks never query a provider. Keep the
+calibration inputs separate from labels; the previously inspected holdout is a
+regression suite, not an untouched evaluation set for newly tuned policies.
+
+```sh
+node benchmarks/prepare-calibration-manifest.mjs ARCHIVE_ROOT MANIFEST.json
+node --experimental-sqlite benchmarks/run-live-calibration.mjs ARCHIVE_ROOT MANIFEST.json NEW_OUTPUT_DIR --prepare
+node benchmarks/score-early-triage.mjs ARCHIVE_ROOT/morphology-replay SHADOW.json
+node --experimental-sqlite --test benchmarks/run-live-calibration.test.mjs
+```
+
+The optional `--live BUDGET.json` mode requires a separately authorized
+project-specific OpenAI credential in the environment (`OPENAI_API_KEY` and
+`OPENAI_PROJECT_ID`). Specify the project ID, selected calibration case IDs,
+maximum requests, maximum estimated USD, and dated provider rates in the budget
+JSON. The runner reserves a conservative amount before each request and records
+observed token usage, provider identity, latency, and evidence hashes. Its local
+estimate is not a provider-enforced billing limit. Output directories are new
+per run; uncertain calls are not silently repeated. Run `score-preserved-research.mjs`
+with the resulting `decisions.json` to score policy consistency separately from
+scientific utility. Do not commit credentials, downloaded source data, or pilot
+outputs. A modern SkyBoT response for a historical epoch is not an as-of catalog
+snapshot; archival coordinate provenance must also be established independently.
