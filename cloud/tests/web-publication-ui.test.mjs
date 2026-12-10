@@ -114,9 +114,10 @@ test('Feed groups canonical object IDs while preserving every author report, ver
  assert.equal(merged.length,3);const groups=groupPublications(merged);assert.equal(groups.length,2);
  assert.deepEqual(groups[0].reports,[newer,older]);
  const html=renderToStaticMarkup(React.createElement(WebPublications,{items:merged}));
- assert.equal((html.match(/<article/g)||[]).length,2);assert.match(html,/2 reports · 2 contributors/);
- for(const report of [newer,older]){assert.ok(html.includes('/@'+report.author));assert.ok(html.includes(publicPublicationPath(report.id)));assert.ok(html.includes('dateTime="'+report.publishedAt+'"'));}
- assert.match(html,/Likely artifact/);assert.match(html,/Watch/);
+ assert.equal((html.match(/<article/g)||[]).length,2);assert.match(html,/Verdicts differ/);assert.match(html,/2 independent analyses/);assert.match(html,/Likely artifact 1 · Watch 1/);
+ assert.match(html,/class="sp-by" aria-expanded="false"/);
+ assert.ok(html.includes(publicPublicationPath(newer.id)));assert.ok(html.includes('dateTime="'+newer.publishedAt+'"'));
+ assert.ok(html.includes('/@'+third.author));
  assert.match(html,/All <span>2<\/span>/);
  const direct=renderToStaticMarkup(React.createElement(WebPublications,{items:[older],selectedId:older.id}));
  assert.match(direct,/Photometry/);assert.doesNotMatch(direct,/Image morphology/);
