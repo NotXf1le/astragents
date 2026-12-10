@@ -9,7 +9,7 @@ import {
   bestEffortWebResearchSignal,
   enqueueWebCandidateSignal,
 } from "../services/web-research-qstash-publisher.js";
-import {listWebPublications,findWebPublication,publicWebPublication,webPublicationImage,packetPlaneImage,type PublicationRow} from "../services/web-publications.js";
+import {listWebPublications,listWebPublicationsPage,findWebPublication,publicWebPublication,webPublicationImage,packetPlaneImage,type PublicationRow} from "../services/web-publications.js";
 import { WebResearchRepository } from "../db/web-research-repository.js";
 // @ts-ignore Portable Worker module, as in ScientificRunnerService.
 import { WebResearchAdmission } from "../../runner-js/web-research-admission.mjs";
@@ -93,9 +93,9 @@ function admissionError(error:unknown):never{
 }
 export function registerWebResearchRoutes(router:Router, guards:BrowserGuards):void{
  router.get("/api/v1/community/web-publications",async context=>{
-  const author=new URL(context.request.url).searchParams.get("author");
+  const query=new URL(context.request.url).searchParams,author=query.get("author");
   if(author!==null&&!/^[a-z0-9_]{3,24}$/u.test(author))throw new ApiError(400,"INVALID_AUTHOR","Invalid author");
-  return jsonResponse({publications:await listWebPublications(context.env.DB,author)});
+  return jsonResponse(await listWebPublicationsPage(context.env.DB,author,query.get("cursor")));
  });
  router.get("/api/v1/community/web-publications/:publicationId",async context=>{
   const publication=await findWebPublication(context.env.DB,context.params.publicationId??"");
