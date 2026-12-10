@@ -68,6 +68,24 @@ test('the adapter accepts only evidence-bound scientific check summaries',async 
  await assert.rejects(api().loadWebResearchDetail(id),/Research check is invalid/);
 });
 
+test('private measurement references render exact scalar values and omit inconsistent projections',async t=>{
+ const measurement=(pointer,value,jsonType)=>({evidenceId:evidence.id,pointer,value,jsonType,evidenceSha256:evidence.sha256});
+ const measurements=[measurement('/epochs/0/isdiffpos',false,'boolean'),measurement('/epochs/0/magpsf',null,'null'),measurement('/epochs/0/snr_psf',8,'number')];
+ const complete={...detail,job:{...detail.job,phase:'COMPLETE'},report:{...report,action:'WATCH',reason:null,rationale:'Monitor the observation.',limitation:'Limited history',revisitBy:'2026-12-04',flipCondition:'New data'}};
+ let value={...complete,report:{...complete.report,measurements}};
+ globalThis.window={location:{origin:'https://fixture.test'}};t.after(()=>{delete globalThis.window;});
+ t.mock.method(globalThis,'fetch',async()=>fixtureResponse(value));
+ const parsed=await api().loadWebResearchDetail(id);
+ assert.deepEqual(parsed.report.measurements,measurements);
+ const html=renderToStaticMarkup(React.createElement(ResearchReport,{detail:parsed,onClose:()=>{}}));
+ assert.match(html,/Referenced evidence values/);assert.match(html,/<code>false<\/code>/);assert.match(html,/<code>null<\/code>/);assert.match(html,/<code>8<\/code>/);
+ for(const invalid of [measurement('/epochs/0/isdiffpos',true,'boolean'),measurement('/epochs/0/snr_psf','8','string'),measurement('/absent',null,'null'),{...measurements[0],evidenceSha256:'b'.repeat(64)}]){
+  value={...complete,report:{...complete.report,measurements:[invalid]}};
+  const parsed=await api().loadWebResearchDetail(id);
+  assert.equal(parsed.report.action,'WATCH');assert.equal(parsed.report.measurements,undefined);
+ }
+});
+
 
 test('retry preserves the original request and funding even if a different option is selected',()=>{
  const first=nextResearchStart(null,'PLATFORM',()=>id);

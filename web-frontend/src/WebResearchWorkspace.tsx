@@ -44,7 +44,8 @@ export type PendingResearchStart={key:string;funding:WebResearchFunding};
 export type WebResearchState={balance:number;jobs:WebResearchJob[];byokAvailable:boolean;byokConfigured:boolean;platformReady?:boolean;personalReady?:boolean;recordedTestOnly?:boolean;temporaryModel?:boolean;platformUnavailableReason?:'NOT_CONFIGURED'|'TEMPORARY_LIMIT'};
 export type WebResearchCheck={tool:string;purpose:string;status:'COMPLETE'|'UNAVAILABLE'|'INVALID'|'OUTSIDE_COVERAGE'|'INDETERMINATE';evidenceId:string|null;facts?:string[]};
 export type WebResearchEvidence={id:string;sha256:string;availableAt:string;data:Record<string,unknown>};
-export type WebResearchDetail={job:WebResearchJob;report:{action:string|null;reason:string|null;rationale:string|null;limitation:string|null;revisitBy:string|null;flipCondition:string|null;evidenceIds:string[]}|null;evidence:WebResearchEvidence[];cutoff?:string;objectLabel?:string;checks?:WebResearchCheck[];publication?:'PUBLIC'|'PRIVATE_DRAFT';publicationReason?:'NO_CONSENT'|'VERIFICATION_FAILED'|'INCOMPLETE'|null};
+export type WebResearchMeasurement={evidenceId:string;pointer:string;value:string|number|boolean|null;jsonType:'string'|'number'|'boolean'|'null';evidenceSha256:string};
+export type WebResearchDetail={job:WebResearchJob;report:{action:string|null;reason:string|null;rationale:string|null;limitation:string|null;revisitBy:string|null;flipCondition:string|null;evidenceIds:string[];measurements?:WebResearchMeasurement[]}|null;evidence:WebResearchEvidence[];cutoff?:string;objectLabel?:string;checks?:WebResearchCheck[];publication?:'PUBLIC'|'PRIVATE_DRAFT';publicationReason?:'NO_CONSENT'|'VERIFICATION_FAILED'|'INCOMPLETE'|null};
 export interface WebResearchPort{
   detail(jobId:string):Promise<WebResearchDetail>;
   publish?(jobId:string):Promise<void>;
@@ -300,6 +301,9 @@ export function ResearchReport({detail,onClose,onPublish,publishing=false,public
     {openChecks>0&&<p className="web-report-note">{openChecks} {openChecks===1?'check':'checks'} without a result. They don't rule anything out.</p>}</div>}
     <details className="web-report-technical"><summary>Technical details <small>{detail.evidence.length} verified evidence {detail.evidence.length===1?'summary':'summaries'}</small></summary>
     {detail.cutoff&&<p className="web-report-meta">Assessment started {cutoffText(detail.cutoff)} · {spendLabel(detail.job)}</p>}
+    {!!report.measurements?.length&&<details className="web-evidence-provenance"><summary>Referenced evidence values <small>{report.measurements.length}</small></summary>
+      <dl className="web-report-fields">{report.measurements.map(m=><div key={JSON.stringify([m.evidenceId,m.pointer])}><dt><code>{m.pointer||'/'}</code></dt><dd><code>{JSON.stringify(m.value)}</code><small> · {m.evidenceId}</small></dd></div>)}</dl>
+    </details>}
     {detail.evidence.length===0&&<p>No verified evidence summary is available.</p>}
     {detail.evidence.map((e,i)=><article id={'research-evidence-'+i} key={e.id} tabIndex={-1} className="web-evidence-card">
       <div className="web-evidence-heading"><h4>{evidenceTitle(e)}</h4><span>{report.evidenceIds.includes(e.id)?'Cited in report':'Collected evidence'}</span></div>
