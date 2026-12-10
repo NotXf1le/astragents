@@ -4,6 +4,7 @@
 import { sha256Hex, stableJson } from './json.mjs';
 import { isPermanentModelRequestCode } from './web-model-error.mjs';
 import { validatedMeasurementReferences } from './measurement-reference.mjs';
+import { validateToolApplicability, unavailableResearchTests } from './web-research-applicability.mjs';
 const statuses = new Set(['COMPLETE','UNAVAILABLE','INVALID','OUTSIDE_COVERAGE','INDETERMINATE']);
 const verifiedFactCodes=new Set(['OTHER','PACKET_POLICY_CHECKED','TERMINAL_ARTIFACT','EXPLANATORY_ASSOCIATION','POSITIVE_SIGNAL','TRIGGER_TRIPLET_PRESENT','MOTION_STATIONARY_RELIABLE','SSO_NO_ELIGIBLE_MATCH']);
 const actions = new Set(['LIKELY_ARTIFACT','KNOWN_OBJECT','WATCH','FOLLOW_UP_CANDIDATE']);
@@ -33,6 +34,29 @@ export function createResearch({id,objectId,cutoff,packetHash,maxSteps=8}){
 }
 function live(state,rev){check(state.revision===rev,'STALE_REVISION');check(!terminal.has(state.phase),'TERMINAL');}
 
+// Read-only planning metadata is deliberately separate from attempted checks,
+// evidence IDs and verified facts. It grants no right to finish a report.
+export function recordToolApplicability(state,rev,applicability){
+  live(state,rev);check(state.phase==='RUNNING'&&!state.pending,'PENDING_TOOL');
+  check(!Object.hasOwn(state,'toolApplicability'),'TOOL_APPLICABILITY_ALREADY_SET');
+  const s=clone(state);
+  s.toolApplicability=validateToolApplicability(s,applicability);
+  delete s.toolApplicabilityRetries;
+  return append(s,{kind:'TOOL_APPLICABILITY_VERIFIED'});
+}
+export function retryToolApplicability(state,rev){
+  live(state,rev);check(state.phase==='RUNNING'&&!state.pending&&!Object.hasOwn(state,'toolApplicability'),'TOOL_APPLICABILITY_ALREADY_SET');
+  check((state.toolApplicabilityRetries??0)<1,'TOOL_APPLICABILITY_RETRY_EXHAUSTED');
+  const s=clone(state);s.toolApplicabilityRetries=(s.toolApplicabilityRetries??0)+1;
+  return append(s,{kind:'TOOL_APPLICABILITY_RETRY'});
+}
+export function failToolApplicability(state,rev,reason){
+  live(state,rev);check(state.phase==='RUNNING'&&!state.pending,'PENDING_TOOL');
+  check(['TOOL_APPLICABILITY_INVALID','TOOL_APPLICABILITY_UNAVAILABLE'].includes(reason),'INVALID_APPLICABILITY_FAILURE');
+  const s=clone(state);s.phase='FAILED';s.report={reason};
+  return append(s,{kind:reason});
+}
+
 // A scientific option is eligible if the recorded facts support it. This is
 // not a recommendation: the researcher still decides which action to justify
 // and must cite the supporting evidence and supply the required report fields.
@@ -48,8 +72,9 @@ export function assessResearchEligibility(state,evidenceIds){
   const hasAssociation=hasFact('EXPLANATORY_ASSOCIATION',available);
   const precedence=hasTerminal?'LIKELY_ARTIFACT':hasAssociation?'KNOWN_OBJECT':null;
   const citedChecks=new Set(cited.map(testKey));
+  const unavailable=new Set(unavailableResearchTests(state).map(t=>t.tool+':'+t.purpose));
   const missingChecks=followUpChecks.filter(test=>!citedChecks.has(test)).map(test=>({
-    test,status:available.some(e=>testKey(e)===test)?'NOT_CITED':state.evidence.find(e=>testKey(e)===test)?.status??'UNATTEMPTED',
+    test,status:available.some(e=>testKey(e)===test)?'NOT_CITED':state.evidence.find(e=>testKey(e)===test)?.status??(unavailable.has(test)?'NOT_APPLICABLE':'UNATTEMPTED'),
   }));
   const missingFacts=followUpFacts.filter(f=>!hasFact(f,cited));
   const blockedActions={};
@@ -70,7 +95,7 @@ export function assessResearchEligibility(state,evidenceIds){
     blockedActions,precedence,
     precedenceEvidenceIds:precedence?available.filter(e=>e.verifiedFacts?.includes(hasTerminal?'TERMINAL_ARTIFACT':'EXPLANATORY_ASSOCIATION')).map(e=>e.id):[],
     followUp:{requiredChecks:[...followUpChecks],requiredFacts:[...followUpFacts],missingChecks,missingFacts},
-    knownMatchStatus:state.evidence.find(e=>testKey(e)==='solar_system:known_match')?.status??'UNATTEMPTED',
+    knownMatchStatus:state.evidence.find(e=>testKey(e)==='solar_system:known_match')?.status??(unavailable.has('solar_system:known_match')?'NOT_APPLICABLE':'UNATTEMPTED'),
     insufficientAllowed:state.attempted.length>0,
   };
 }
@@ -109,6 +134,7 @@ export function propose(state, rev, decision){
   check(nonempty(decision.question)&&nonempty(decision.hypothesis)&&nonempty(decision.expectedEvidence),'MISSING_SCIENTIFIC_RATIONALE');
   const key=decision.tool+':'+decision.purpose;
   check(!s.attempted.includes(key),'DUPLICATE_TEST');
+  check(!unavailableResearchTests(s).some(t=>t.tool+':'+t.purpose===key),'MODEL_TOOL_UNAVAILABLE');
   if(s.stepsUsed>=s.maxSteps){s.phase='PARTIAL';s.report={reason:'BUDGET_EXHAUSTED',limitation:'Scientific test budget exhausted before a verified final decision.',evidenceIds:s.evidence.filter(x=>x.status==='COMPLETE').map(x=>x.id)};return append(s,{kind:'BUDGET_EXHAUSTED'});}
   s.stepsUsed++;s.attempted.push(key);s.phase='WAITING_TOOL';
   s.pending={id:s.id+':'+s.stepsUsed,tool:decision.tool,purpose:decision.purpose,question:decision.question,hypothesis:decision.hypothesis,expectedEvidence:decision.expectedEvidence};

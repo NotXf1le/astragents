@@ -24,7 +24,7 @@ const read=async path=>JSON.parse(await readFile(path,'utf8'));
 async function dump(path,value){const pending=path+'.tmp';await writeFile(pending,JSON.stringify(value,null,2)+'\n',{mode:0o600});await rename(pending,path);}
 function databaseAdapter(db){return {prepare(sql){return {bind(...args){return {async first(){return db.prepare(sql).get(...args)??null},async run(){return {success:true,meta:{changes:db.prepare(sql).run(...args).changes}}}}}}}}}
 async function sourceBindings(){
- const paths=['archive-research-fixture.mjs','prepare-calibration-manifest.mjs','score-web-research.mjs','run-live-calibration.mjs','live-research-budget.mjs','../cloud/runner-js/web-scientific-controller.mjs','../cloud/runner-js/web-research-turn.mjs','../cloud/runner-js/web-research-model.mjs','../cloud/runner-js/web-verified-bundle-tools.mjs','../cloud/runner-js/scientific-resources.generated.mjs'];
+ const paths=['archive-research-fixture.mjs','prepare-calibration-manifest.mjs','score-web-research.mjs','run-live-calibration.mjs','live-research-budget.mjs','../cloud/runner-js/web-scientific-controller.mjs','../cloud/runner-js/web-research-turn.mjs','../cloud/runner-js/web-research-model.mjs','../cloud/runner-js/web-verified-bundle-tools.mjs','../cloud/runner-js/web-research-applicability.mjs','../cloud/runner-js/scientific-resources.generated.mjs'];
  return Object.fromEntries(await Promise.all(paths.map(async path=>[path,await sha256Hex(await readFile(new URL(path,import.meta.url)))])));
 }
 
@@ -57,7 +57,7 @@ export async function runPreparedCase({record,prepared,db,repository,model,meter
  const readRow=()=>db.prepare('SELECT * FROM web_research_jobs WHERE id=?').get(record.id);
  let row=readRow(),state=await restore(JSON.parse(row.snapshot)),drift=false,fatal=null;
  const diagnostics=[],started=Date.now(),baselineByKey=new Map(baseline.evidence.map(e=>[toolKey(e),e]));
- const tools={async execute(args){
+ const tools={...(typeof fixture.tools.inspectApplicability==='function'?{inspectApplicability:args=>fixture.tools.inspectApplicability(args)}:{}),async execute(args){
   const result=await fixture.tools.execute(args),key=`${args.pending.tool}:${args.pending.purpose}`,expected=baselineByKey.get(key);
   if(!expected||result.status!==expected.status||result.artifact?.sha256!==expected.sha256||stableJson(result.artifact?.verifiedFacts??[])!==stableJson(expected.facts??[])){
    drift=true;throw Error('BENCHMARK_EVIDENCE_DRIFT');

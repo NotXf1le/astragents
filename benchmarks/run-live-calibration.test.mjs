@@ -59,17 +59,23 @@ async function setupCase(t,{drift=false}={}){
 }
 
 test('full production runner path with stub provider is scored against fixed evidence and logs usage',async t=>{
- const setup=await setupCase(t),events=[];let requests=0;
+ const setup=await setupCase(t),events=[];let requests=0,preflights=0;
+ setup.prepared.fixture.tools.inspectApplicability=async({state})=>{
+  preflights++;
+  return {schemaVersion:'web-research-tool-applicability-v1',objectId:state.objectId,availableAt:state.cutoff,
+   artifactHashes:{PACKET_ARCHIVE:state.packetHash,PACKET_MANIFEST:'b'.repeat(64),SSO_EVIDENCE:'c'.repeat(64),SSO_SUMMARY:'d'.repeat(64),PROTOCOL_MANIFEST:'e'.repeat(64)},eligibleAstrometricEpochs:1,plannedSsoQueries:0};
+ };
  const append=async e=>events.push(e);
  const meter=makeBudgetedResponsesFetch(config,{append,caseId:()=>setup.record.id,fetchImpl:async(_url,request)=>{
   requests++;const input=JSON.parse(JSON.parse(request.body).input[1].content);
   assert(!('scientificLabel' in input));assert(!('followUpAssessment' in input));
+  assert.deepEqual(input.unavailableTests.map(x=>x.purpose),['motion','known_match']);assert(!input.availableTests.some(x=>x.tool==='solar_system'));
   const decision=requests===1?{kind:'tool',tool:'photometry',purpose:'epochs',question:'Measure?',hypothesis:'Transient?',expectedEvidence:'Brightness change'}:{kind:'finish',action:'WATCH',evidenceIds:['evidence-1'],rationale:'A signal merits further review.',limitation:'Only one epoch; association unverified.',revisitBy:'2026-01-02T00:00:00.000Z',flipCondition:'A new clean detection.'};
   return response(decision);
  }});
  const model=makeResponsesResearchModel({apiKey:'sk-fixture',fetcher:meter.fetcher});
  const {decision,state}=await runPreparedCase({...setup,meter,model,append});
- assert.equal(decision.outcome,'COMPLETE');assert.equal(decision.action,'WATCH');assert.deepEqual(decision.citedTools,['photometry:epochs']);assert.equal(decision.modelCalls,2);assert.equal(decision.toolCalls,1);assert.equal(meter.summary().measuredRequests,2);assert.equal(state.evidence.length,1);assert(events.some(e=>e.event==='TOOL_VERIFIED'));
+ assert.equal(decision.outcome,'COMPLETE');assert.equal(decision.action,'WATCH');assert.deepEqual(decision.citedTools,['photometry:epochs']);assert.equal(decision.modelCalls,2);assert.equal(decision.toolCalls,1);assert.equal(meter.summary().measuredRequests,2);assert.equal(state.evidence.length,1);assert.equal(preflights,1);assert(events.some(e=>e.event==='TOOL_VERIFIED'));
 });
 
 test('evidence drift is infrastructure failure, does not send another model request',async t=>{
