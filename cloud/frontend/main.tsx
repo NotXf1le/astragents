@@ -16,7 +16,6 @@ import App, {
 } from '../../web-frontend/src/App';
 import '../../web-frontend/src/styles.css';
 import './contract-ui.css';
-document.documentElement.classList.add('astragents-cloud-theme');
 import {
   bootstrapCloudFrontend,
   type CloudFrontendBootstrap,
