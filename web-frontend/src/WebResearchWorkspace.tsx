@@ -1,9 +1,36 @@
-import {useEffect,useRef,useState} from 'react';
+import {createContext,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import './web-research-workspace.css';
 import {ResearchStartRejected} from './lib/research-start';
-import {EvidenceTriplet,LightCurve,VerdictChip,factLabels,navigateInApp,publicPublicationPath,summaryLabels,useWebPublications,type Publication} from './WebPublications';
+import {LightCurve,VerdictChip,factLabels,navigateInApp,publicPublicationPath,summaryLabels,useWebPublications,type Publication} from './WebPublications';
 export const researchImageUrl=(jobId:string,plane:string)=>'/api/v1/me/web-research/'+encodeURIComponent(jobId)+'/images/'+plane;
-function ResearchThumb({jobId,className}:{jobId:string;className:string}){const [failed,setFailed]=useState(false);return failed?null:<img className={className} src={researchImageUrl(jobId,'difference')} alt="" loading="lazy" decoding="async" onError={()=>setFailed(true)}/>;}
+/** Owner-only images need the signed-in request headers, so they are fetched and shown as blob URLs when the port can load them. */
+type ResearchImageLoader=(jobId:string,plane:string,signal?:AbortSignal)=>Promise<Blob>;
+const ResearchImageContext=createContext<ResearchImageLoader|undefined>(undefined);
+const imageCache=new Map<string,Promise<string|null>>();
+function useResearchImage(jobId:string,plane:string):string|null|false{
+  const loader=useContext(ResearchImageContext);
+  const [src,setSrc]=useState<string|null|false>(loader?null:researchImageUrl(jobId,plane));
+  useEffect(()=>{
+    if(!loader){setSrc(researchImageUrl(jobId,plane));return;}
+    let live=true;const key=jobId+':'+plane;
+    let pending=imageCache.get(key);
+    if(!pending){pending=loader(jobId,plane).then(blob=>blob.size&&blob.type.startsWith('image/')?URL.createObjectURL(blob):null,()=>null);imageCache.set(key,pending);void pending.then(url=>{if(!url)imageCache.delete(key);});}
+    setSrc(null);
+    void pending.then(url=>{if(live)setSrc(url??false);});
+    return()=>{live=false;};
+  },[loader,jobId,plane]);
+  return src;
+}
+function ResearchImage({jobId,plane,className,alt='',onFail}:{jobId:string;plane:string;className?:string;alt?:string;onFail:()=>void}){
+  const src=useResearchImage(jobId,plane);
+  useEffect(()=>{if(src===false)onFail();},[src]);
+  return src?<img className={className} src={src} alt={alt} decoding="async" onError={onFail}/>:null;
+}
+function HistoryThumb({jobId}:{jobId:string}){const [failed,setFailed]=useState(false);return failed?<span aria-hidden="true" className="web-history-status-dot is-complete"/>:<span className="web-history-thumb-slot"><ResearchImage className="web-history-thumb" jobId={jobId} plane="difference" onFail={()=>setFailed(true)}/><span className="object-reticle" aria-hidden="true"/></span>;}
+function ResearchThumb({jobId,className}:{jobId:string;className:string}){const [failed,setFailed]=useState(false);return failed?null:<ResearchImage className={className} jobId={jobId} plane="difference" onFail={()=>setFailed(true)}/>;}
+const planeNames:Record<string,string>={science:'Science',template:'Reference',difference:'Difference'};
+function ResearchTripletImage({jobId,plane}:{jobId:string;plane:string}){const [failed,setFailed]=useState(false);return <figure>{failed?<span className="feed-science-unavailable">Unavailable</span>:<span className="object-cutout"><ResearchImage jobId={jobId} plane={plane} alt={planeNames[plane]+' cutout'} onFail={()=>setFailed(true)}/><span className="object-reticle" aria-hidden="true"/></span>}<figcaption>{planeNames[plane]}</figcaption></figure>;}
+function ResearchTriplet({jobId}:{jobId:string}){return <div className="object-triplet">{['science','template','difference'].map(plane=><ResearchTripletImage key={plane} jobId={jobId} plane={plane}/>)}</div>;}
 function reportEpochs(evidence:WebResearchEvidence[]){
   const rows=evidence.find(e=>e.id.startsWith('epochs-')&&Array.isArray(e.data.epochs))?.data.epochs as Record<string,unknown>[]|undefined;
   return (rows??[]).filter(r=>typeof r.jd==='number'&&typeof r.magpsf==='number'&&typeof r.band==='string'&&['g','r','i'].includes(r.band)&&[true,'t','1',1].includes(r.isdiffpos as never)).map(r=>({jd:r.jd as number,band:r.band as string,mag:r.magpsf as number,error:typeof r.sigmapsf==='number'?r.sigmapsf:null}));
@@ -26,6 +53,7 @@ export interface WebResearchPort{
   connectKey(apiKey:string):Promise<void>;
   removeKey():Promise<void>;
   cancel(jobId:string):Promise<void>;
+  image?(jobId:string,plane:string,signal?:AbortSignal):Promise<Blob>;
 }
 const labels:Record<WebResearchPhase,string>={
   QUEUED:'Queued',RUNNING:'Investigating',COMPLETE:'Completed',PARTIAL:'Partial result',FAILED:'Failed',CANCELLED:'Cancelled',
@@ -152,6 +180,14 @@ export function ResearchFundingMethods({data,funding,locked,onChange,onOpenFundi
   const platformUnavailable=platformState==='Unavailable';
   const personalUnavailable=personalState==='Unavailable';
   const platformWhy=data?.platformUnavailableReason==='TEMPORARY_LIMIT'?'The shared model is busy or at its limit right now.':'Credit-funded research is not available right now.';
+  if(data&&funding==='BYOK'&&configured&&available)return <div className="web-funding-compact">
+    <p>Uses your OpenAI API key, with no fallback to credits.</p>
+    {!platformUnavailable&&data.balance>0?<button type="button" className="web-research-text-action" disabled={locked} onClick={()=>onChange('PLATFORM')}>Use credits instead ({data.balance} left)</button>:onOpenFundingSettings&&<button type="button" className="web-research-text-action" onClick={onOpenFundingSettings}>Funding settings</button>}
+  </div>;
+  if(data&&funding==='PLATFORM'&&configured&&available&&!platformUnavailable&&data.balance>0)return <div className="web-funding-compact">
+    <p>Uses 1 credit · {data.balance} left</p>
+    <button type="button" className="web-research-text-action" disabled={locked} onClick={()=>onChange('BYOK')}>Use your API key instead</button>
+  </div>;
   if(data&&funding==='PLATFORM'&&!configured)return <div className="web-funding-compact">
     <p>{platformUnavailable?platformWhy:data.balance<1?'You have no credits left.':`Uses 1 credit · ${data.balance} left`}</p>
     {onOpenFundingSettings&&!personalUnavailable&&(data.balance<1?<button type="button" className="secondary-button" onClick={onOpenFundingSettings}>Connect an API key</button>:<button type="button" className="web-research-text-action" onClick={onOpenFundingSettings}>Use your own API key</button>)}
@@ -162,7 +198,7 @@ export function ResearchFundingMethods({data,funding,locked,onChange,onOpenFundi
       <label className={'web-funding-option '+(funding==='PLATFORM'?'is-selected':'')}><input type="radio" name="research-funding" checked={funding==='PLATFORM'} onChange={()=>onChange('PLATFORM')} disabled={locked||platformUnavailable}/><span className="web-funding-copy"><strong>Credits</strong><small>{platformUnavailable?platformWhy:'1 credit per started investigation'}</small></span><span className="web-funding-state">{platformState}</span></label>
       <label className={'web-funding-option '+(funding==='BYOK'?'is-selected':'')}><input type="radio" name="research-funding" checked={funding==='BYOK'} onChange={()=>onChange('BYOK')} disabled={locked||personalUnavailable}/><span className="web-funding-copy"><strong>Personal OpenAI API</strong><small>{personalUnavailable?'Personal API research is not available right now.':'Pay OpenAI for usage; no credits used'}</small></span><span className="web-funding-state">{personalState}</span></label>
     </div>
-    {data&&funding==='PLATFORM'&&platformState==='No credits'&&onOpenFundingSettings&&!personalUnavailable&&<div className="web-funding-settings-link">
+    {data&&funding==='PLATFORM'&&platformState==='No credits'&&!configured&&onOpenFundingSettings&&!personalUnavailable&&<div className="web-funding-settings-link">
       <p>You have no credits left. Use your own OpenAI API key to keep researching.</p>
       <button type="button" className="secondary-button" onClick={onOpenFundingSettings}>Connect an API key</button>
     </div>}
@@ -178,8 +214,8 @@ export function ResearchHistory({jobs,loaded,refreshError,detailLoading,onOpenRe
     const outcome=job.outcome??ownPublication(publications,job.objectLabel)?.outcome;
     const hasReport=job.phase==='COMPLETE'||job.phase==='PARTIAL';
     return <li key={job.id} className={'web-history-row'+(hasReport&&job.objectLabel?' has-thumb':'')}>
-      {hasReport&&job.objectLabel?<span className="web-history-thumb-slot"><ResearchThumb jobId={job.id} className="web-history-thumb"/><span className="object-reticle" aria-hidden="true"/></span>:<span aria-hidden="true" className={'web-history-status-dot is-'+job.phase.toLowerCase()}/>}
-      <div className="web-job-info"><div className="web-history-title"><strong>{job.objectLabel??labels[job.phase]}</strong>{outcome&&outcomes[outcome]&&<VerdictChip outcome={outcome}/>}</div><div className="web-history-meta">{(!outcome||job.phase!=='COMPLETE')&&<span className={'web-history-status is-'+job.phase.toLowerCase()}>{labels[job.phase]}</span>}<ResearchJobDate job={job}/>{job.phase!=='COMPLETE'&&<span>{fundingLabel(job)}</span>}</div>{(job.funding==='BYOK'||job.phase==='PARTIAL')&&researchTerminalNotice(job)&&<span className="web-job-terminal-note">{researchTerminalNotice(job)}</span>}</div>
+      {hasReport&&job.objectLabel?<HistoryThumb jobId={job.id}/>:<span aria-hidden="true" className={'web-history-status-dot is-'+job.phase.toLowerCase()}/>}
+      <div className="web-job-info"><div className="web-history-title"><strong>{job.objectLabel??labels[job.phase]}</strong>{outcome&&outcomes[outcome]&&<VerdictChip outcome={outcome}/>}</div><div className="web-history-meta">{!outcome&&<span className={'web-history-status is-'+job.phase.toLowerCase()}>{labels[job.phase]}</span>}<ResearchJobDate job={job}/>{job.phase!=='COMPLETE'&&<span>{fundingLabel(job)}</span>}</div>{job.funding==='BYOK'&&job.phase!=='PARTIAL'&&researchTerminalNotice(job)&&<span className="web-job-terminal-note">{researchTerminalNotice(job)}</span>}</div>
       <div className="web-history-action">{(job.phase==='COMPLETE'||job.phase==='PARTIAL')&&<button className="web-research-text-action" type="button" data-report-job={job.id} disabled={detailLoading===job.id} onClick={()=>onOpenReport(job.id)}>{detailLoading===job.id?'Loading report…':'View report'} <span aria-hidden="true">→</span></button>}</div>
     </li>;})}</ul>;
   return <section className="web-research-history" aria-label="Past investigations">
@@ -246,7 +282,7 @@ export function ResearchReport({detail,onClose,onPublish,publishing=false,public
     <p className="web-report-status">{partial?'Private. The investigation ended before a final conclusion.':detail.publication==='PUBLIC'?'Published to the Feed under your profile.':'Private. Not on the Feed.'} AI assessment, not a confirmed discovery.{feedPath&&<> <a href={feedPath} onClick={event=>navigateInApp(feedPath,event)}>View on Feed →</a></>}</p>
     {!partial&&detail.publication==='PRIVATE_DRAFT'&&detail.publicationReason==='NO_CONSENT'&&<div className="web-research-retry"><p>This report was created before automatic publishing. You can publish its scientific summary to the Feed under your public profile, at no additional cost.</p>{onPublish&&<button type="button" className="primary-button" disabled={publishing} onClick={onPublish}>{publishing?'Publishing…':'Publish report'}</button>}</div>}
     {!partial&&detail.publication==='PRIVATE_DRAFT'&&detail.publicationReason==='VERIFICATION_FAILED'&&<p className="web-research-error" role="status">This report did not pass the automatic checks required for publishing, so it stays private. The report itself is kept.</p>}
-    <div className="web-report-visuals"><EvidenceTriplet url={plane=>researchImageUrl(detail.job.id,plane)}/><LightCurve epochs={Array.isArray(publication?.epochs)&&publication.epochs.length?publication.epochs:reportEpochs(detail.evidence)}/></div>
+    <div className="web-report-visuals"><ResearchTriplet jobId={detail.job.id}/><LightCurve epochs={Array.isArray(publication?.epochs)&&publication.epochs.length?publication.epochs:reportEpochs(detail.evidence)}/></div>
     <div className="web-report-result">
       {!result&&!partial&&<p className="web-report-summary">Result unavailable.</p>}
       {!partial&&result&&summaryLabels[result]&&<p className="web-report-summary">{summaryLabels[result]}</p>}
@@ -311,10 +347,11 @@ function LiveCase({job,checks}:{job:WebResearchJob;checks:WebResearchCheck[]}){
 function LiveImage({jobId,plane}:{jobId:string;plane:string}){
   const [failed,setFailed]=useState(false);
   if(failed)return null;
-  return <figure><img src={researchImageUrl(jobId,plane)} alt={plane+' image'} decoding="async" onError={()=>setFailed(true)}/><figcaption>{plane==='template'?'Reference':plane==='science'?'Science':'Difference'}</figcaption></figure>;
+  return <figure><ResearchImage jobId={jobId} plane={plane} alt={plane+' image'} onFail={()=>setFailed(true)}/><figcaption>{plane==='template'?'Reference':plane==='science'?'Science':'Difference'}</figcaption></figure>;
 }
 export function WebResearchWorkspace({port,ownerScope,author,onOpenFundingSettings,fundingRevision,onStateChange}:{port:WebResearchPort;ownerScope?:string;author?:string;onOpenFundingSettings?:()=>void;fundingRevision?:number;onStateChange?:(state:WebResearchState)=>void}){
   const own=useWebPublications(author,{active:!!author,poll:false});
+  const imageLoader=useMemo<ResearchImageLoader|undefined>(()=>port.image?(jobId,plane,signal)=>port.image!(jobId,plane,signal):undefined,[port]);
   const [reveal,setReveal]=useState<{job:WebResearchJob;fresh:boolean}|null>(null);
   const [liveChecks,setLiveChecks]=useState<WebResearchCheck[]>([]);
   const seenActive=useRef(new Set<string>());
@@ -329,6 +366,15 @@ export function WebResearchWorkspace({port,ownerScope,author,onOpenFundingSettin
   const pendingKey=useRef<PendingResearchStart|null>(pendingStart);
   const [funding,setFunding]=useState<WebResearchFunding>(pendingStart?.funding??'PLATFORM');
   const [awaitingState,setAwaitingState]=useState(false);
+  const fundingTouched=useRef(!!pendingStart);
+  const chooseFunding=(next:WebResearchFunding)=>{fundingTouched.current=true;setFunding(next);};
+  useEffect(()=>{
+    if(!data||fundingTouched.current)return;
+    const personal=data.byokConfigured&&data.byokAvailable&&data.personalReady!==false;
+    const credits=data.platformReady!==false&&data.balance>0;
+    if(funding==='PLATFORM'&&!credits&&personal)setFunding('BYOK');
+    else if(funding==='BYOK'&&!personal&&credits)setFunding('PLATFORM');
+  },[data,funding]);
   const [cancelId,setCancelId]=useState<string|null>(null);
   const [forgetRetry,setForgetRetry]=useState(false);
   const lastFundingRevision=useRef(fundingRevision);
@@ -437,13 +483,13 @@ export function WebResearchWorkspace({port,ownerScope,author,onOpenFundingSettin
   const history=data?.jobs.filter(job=>!active(job))??[];
   const cancellation=activeJob&&cancelId===activeJob.id;
   const confirmedCancel=()=>{if(!activeJob||!cancellation||!fresh)return;const id=activeJob.id;setCancelId(null);void mutate(()=>port.cancel(id));};
-  if(detail)return <section className="web-research-workspace" aria-label="Cloud research">
+  if(detail)return <ResearchImageContext.Provider value={imageLoader}><section className="web-research-workspace" aria-label="Cloud research">
     {error&&<p className="web-research-error" role="alert">{error}</p>}
     <div className="web-report-focus" ref={reportRef} tabIndex={-1}><ResearchReport detail={detail} onClose={closeReport} publishing={busy} publication={ownPublication(own.items,detail.objectLabel)} onPublish={port.publish?()=>{const id=detail.job.id;void mutate(async()=>{await port.publish!(id);await openReport(id);});}:undefined}/></div>
-  </section>;
+  </section></ResearchImageContext.Provider>;
   const completedCount=data?.jobs.filter(job=>job.phase==='COMPLETE').length??0;
   const showReveal=reveal&&reveal.job.id!==dismissed&&latest?.id===reveal.job.id;
-  return <section className="web-research-workspace" aria-label="Cloud research">
+  return <ResearchImageContext.Provider value={imageLoader}><section className="web-research-workspace" aria-label="Cloud research">
     <header className="web-research-header">
       <div><h2>Research</h2><p>{data?.recordedTestOnly?'Recorded test candidate.':'Your agent picks a fresh sky alert, checks it and posts what it finds to the Feed.'}</p></div>
     </header>
@@ -457,7 +503,7 @@ export function WebResearchWorkspace({port,ownerScope,author,onOpenFundingSettin
     </section>}
     {!activeJob&&<section className="web-new-investigation" aria-labelledby="web-new-investigation-title">
       <div className="web-new-investigation-heading"><h3 id="web-new-investigation-title">{completedCount>0?'Start a new investigation':'Start your first investigation'}</h3></div>
-      <ResearchFundingMethods data={data} funding={funding} locked={busy||!!pendingStart||!data} onChange={setFunding} onOpenFundingSettings={onOpenFundingSettings}/>
+      <ResearchFundingMethods data={data} funding={funding} locked={busy||!!pendingStart||!data} onChange={chooseFunding} onOpenFundingSettings={onOpenFundingSettings}/>
       <div className="web-research-start-row"><button className="primary-button" type="button" aria-describedby="web-research-start-status" disabled={launch.disabled} onClick={start}>{busy?'Working…':pendingStart?'Retry same start request':'Start investigation'}</button><p id="web-research-start-status" className="web-research-note" role="status">{launch.note||null}</p></div>
     </section>}
     {refreshError&&<div className="web-refresh-line"><p className="web-research-error" role="alert">{data?'Could not refresh live status. Showing the last successful check. New starts are disabled until status is refreshed. ':''}{refreshError}</p><button className="web-research-text-action" type="button" disabled={busy} onClick={()=>void refresh()}>Try again <span aria-hidden="true">↻</span></button></div>}
@@ -466,5 +512,5 @@ export function WebResearchWorkspace({port,ownerScope,author,onOpenFundingSettin
       {forgetRetry?<><p>Forgetting this retry does not cancel any accepted investigation. A new start may incur a separate charge.</p><div className="web-research-actions"><button type="button" className="secondary-button" onClick={()=>{updatePending(null);setForgetRetry(false);setAwaitingState(true);void refresh();}}>Forget retry</button><button type="button" className="secondary-button" onClick={()=>setForgetRetry(false)}>Keep retry</button></div></>:<button type="button" className="secondary-button" onClick={()=>setForgetRetry(true)}>Use a new request instead</button>}
     </div>}
     <ResearchHistory jobs={history} loaded={!!data} refreshError={refreshError} detailLoading={detailLoading} onOpenReport={id=>void openReport(id)} publications={own.items}/>
-  </section>
+  </section></ResearchImageContext.Provider>
 }

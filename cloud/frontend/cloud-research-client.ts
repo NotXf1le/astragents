@@ -1,6 +1,7 @@
 import type { WebResearchDetail, WebResearchFunding, WebResearchJob, WebResearchPhase, WebResearchState } from '../../web-frontend/src/WebResearchWorkspace';
 import { researchStartRejection } from '../../web-frontend/src/lib/research-start';
 import { CloudResponseError } from './cloud-response';
+import { managedFetch } from './managed-auth';
 import { isRecord, requireCanonicalUuid, requireNonNegativeInteger, requireRecord, requireString } from './cloud-validation';
 import type { CloudTransport } from './cloud-transport';
 
@@ -98,6 +99,18 @@ export class CloudResearchClient {
   async cancelWebResearch(jobId:string):Promise<void>{
     requireCanonicalUuid(jobId,'Research identifier is invalid.');
     await this.transport.mutate('/api/v1/me/web-research/'+jobId+'/cancel','POST',{});
+  }
+
+  /** Owner-only cutout; fetched with the signed-in headers because an <img> request cannot carry them. */
+  async loadWebResearchImage(jobId: string, plane: string, signal?: AbortSignal): Promise<Blob> {
+    if (!['science', 'template', 'difference'].includes(plane)) throw new Error('Research image is unavailable.');
+    const response = await managedFetch('/api/v1/me/web-research/' + requireCanonicalUuid(jobId, 'Research identifier is invalid.') + '/images/' + plane, {
+      credentials: 'same-origin',
+      headers: { accept: 'image/png' },
+      signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw new Error('Research image is unavailable.');
+    return response.blob();
   }
 
 }
