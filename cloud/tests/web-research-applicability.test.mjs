@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-import {buildRecordedBundleFixture,FIXTURE_TRIGGER_CANDID,FIXTURE_CREATED_AT} from './support/runner-fixture.mjs';
+import {buildRecordedBundleFixture,FIXTURE_TRIGGER_CANDID,FIXTURE_CREATED_AT,FIXTURE_SNAPSHOT_JD} from './support/runner-fixture.mjs';
 import {deriveToolApplicability,unavailableResearchTests} from '../runner-js/web-research-applicability.mjs';
 import {buildVerifiedBundleTools} from '../runner-js/web-verified-bundle-tools.mjs';
 import {assessResearchEligibility,checkpoint,createResearch,propose,recordTool,recordToolApplicability,restore} from '../runner-js/web-scientific-controller.mjs';
@@ -86,6 +86,8 @@ test('real immutable bundle preflight retains limited two-epoch motion and rejec
  let {bundle,artifacts,state}=await actualFixture();
  const tools=await buildVerifiedBundleTools(async()=>({bundle,artifacts}));
  const applicability=await tools.inspectApplicability({state});assert.equal(applicability.eligibleAstrometricEpochs,2);assert.equal(applicability.plannedSsoQueries,0);
+ assert.equal(applicability.schemaVersion,'web-research-tool-applicability-v2');
+ assert.deepEqual(applicability.observationBoundary,{observationCutoffJd:FIXTURE_SNAPSHOT_JD,triggerObservationJd:FIXTURE_SNAPSHOT_JD});
  assert.deepEqual(excluded(recordToolApplicability(state,state.revision,applicability)),['known_match']);
  // Rehashing a forged summary is insufficient: verifier recomputes the packet.
  artifacts=new Map(artifacts);const altered=parseJsonBytes(artifacts.get('SSO_SUMMARY'),'summary');

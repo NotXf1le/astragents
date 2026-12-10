@@ -47,7 +47,9 @@ export type WebResearchEvidence={id:string;sha256:string;availableAt:string;data
 export type WebResearchMeasurement={evidenceId:string;pointer:string;value:string|number|boolean|null;jsonType:'string'|'number'|'boolean'|'null';evidenceSha256:string};
 export type WebResearchStandardMeasurement=WebResearchMeasurement&{label:string;unit:string|null};
 export type WebResearchWatchObservationPlan={policyVersion:string;maxRevisitDays:number;revisitBy:string;observationType:string;observation:string;evidenceIds:string[];alternatives:Array<{hypothesis:string;expectedOutcome:string}>};
-export type WebResearchDetail={job:WebResearchJob;report:{action:string|null;reason:string|null;rationale:string|null;limitation:string|null;revisitBy:string|null;flipCondition:string|null;evidenceIds:string[];measurements?:WebResearchMeasurement[];standardMeasurements?:WebResearchStandardMeasurement[];watchObservationPlan?:WebResearchWatchObservationPlan}|null;evidence:WebResearchEvidence[];cutoff?:string;objectLabel?:string;checks?:WebResearchCheck[];publication?:'PUBLIC'|'PRIVATE_DRAFT';publicationReason?:'NO_CONSENT'|'VERIFICATION_FAILED'|'INCOMPLETE'|null};
+type WebResearchObservationTime={julianDate:number;calendarUtcFromJulianDate:string};
+export type WebResearchTimeContext={frozenEvidenceAvailabilityCutoffUtc:string;observationCutoff:WebResearchObservationTime|null;triggerObservation:WebResearchObservationTime|null;observationSource:'VERIFIED_PACKET_PREFLIGHT'|'VERIFIED_PACKET_EVIDENCE'|'UNAVAILABLE'};
+export type WebResearchDetail={job:WebResearchJob;report:{action:string|null;reason:string|null;rationale:string|null;limitation:string|null;revisitBy:string|null;flipCondition:string|null;evidenceIds:string[];measurements?:WebResearchMeasurement[];standardMeasurements?:WebResearchStandardMeasurement[];watchObservationPlan?:WebResearchWatchObservationPlan}|null;evidence:WebResearchEvidence[];cutoff?:string;timeContext?:WebResearchTimeContext;objectLabel?:string;checks?:WebResearchCheck[];publication?:'PUBLIC'|'PRIVATE_DRAFT';publicationReason?:'NO_CONSENT'|'VERIFICATION_FAILED'|'INCOMPLETE'|null};
 export interface WebResearchPort{
   detail(jobId:string):Promise<WebResearchDetail>;
   publish?(jobId:string):Promise<void>;
@@ -279,6 +281,7 @@ export function ResearchReport({detail,onClose,onPublish,publishing=false,public
   return <section className="web-private-report" aria-label="Research report">
     {back}
     <div className="web-report-heading"><h3>{detail.objectLabel??'Astronomical investigation'}</h3>{partial?<span className="verdict-chip verdict-muted">Partial result</span>:result&&outcomes[result]?<VerdictChip outcome={result}/>:null}</div>
+    {detail.timeContext?.triggerObservation&&<p className="web-report-meta">Trigger observation (JD calendar): <time dateTime={detail.timeContext.triggerObservation.calendarUtcFromJulianDate}>{detail.timeContext.triggerObservation.calendarUtcFromJulianDate.slice(0,10)}</time></p>}
     <p className="web-report-status">{partial?'Private. The investigation ended before a final conclusion.':detail.publication==='PUBLIC'?'Published to the Feed under your profile.':'Private. Not on the Feed.'} AI assessment, not a confirmed discovery.{feedPath&&<> <a href={feedPath} onClick={event=>navigateInApp(feedPath,event)}>View on Feed →</a></>}</p>
     {!partial&&detail.publication==='PRIVATE_DRAFT'&&detail.publicationReason==='NO_CONSENT'&&<div className="web-research-retry"><p>This report was created before automatic publishing. You can publish its scientific summary to the Feed under your public profile, at no additional cost.</p>{onPublish&&<button type="button" className="primary-button" disabled={publishing} onClick={onPublish}>{publishing?'Publishing…':'Publish report'}</button>}</div>}
     {!partial&&detail.publication==='PRIVATE_DRAFT'&&detail.publicationReason==='VERIFICATION_FAILED'&&<p className="web-research-error" role="status">This report did not pass the automatic checks required for publishing, so it stays private. The report itself is kept.</p>}
@@ -307,7 +310,12 @@ export function ResearchReport({detail,onClose,onPublish,publishing=false,public
     })}</ul>}
     {openChecks>0&&<p className="web-report-note">{openChecks} {openChecks===1?'check':'checks'} without a result. They don't rule anything out.</p>}</div>}
     <details className="web-report-technical"><summary>Technical details <small>{detail.evidence.length} verified evidence {detail.evidence.length===1?'summary':'summaries'}</small></summary>
-    {detail.cutoff&&<p className="web-report-meta">Assessment started {cutoffText(detail.cutoff)} · {spendLabel(detail.job)}</p>}
+    {detail.timeContext?<dl className="web-report-fields">
+      {detail.timeContext.triggerObservation&&<div><dt>Trigger observation JD</dt><dd>{detail.timeContext.triggerObservation.julianDate}</dd></div>}
+      <div><dt>Observation cutoff (JD calendar)</dt><dd>{detail.timeContext.observationCutoff?<>{detail.timeContext.observationCutoff.julianDate} · {detail.timeContext.observationCutoff.calendarUtcFromJulianDate}</>:'Unavailable'}</dd></div>
+      <div><dt>Frozen evidence availability cutoff (UTC)</dt><dd>{detail.timeContext.frozenEvidenceAvailabilityCutoffUtc}</dd></div>
+      <div><dt>Research usage</dt><dd>{spendLabel(detail.job)}</dd></div>
+    </dl>:detail.cutoff&&<p className="web-report-meta">Assessment started {cutoffText(detail.cutoff)} · {spendLabel(detail.job)}</p>}
     {!!report.standardMeasurements?.length&&<details className="web-evidence-provenance"><summary>Standard measurements <small>{report.standardMeasurements.length}</small></summary>
       <dl className="web-report-fields">{report.standardMeasurements.map(m=><div key={JSON.stringify([m.evidenceId,m.pointer])}><dt title={m.evidenceId+': '+m.pointer}>{m.label}</dt><dd>{String(m.value)}{m.unit?' '+m.unit:''}</dd></div>)}</dl>
     </details>}

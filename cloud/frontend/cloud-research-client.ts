@@ -10,6 +10,8 @@ import { MEASUREMENT_REFERENCE_LIMIT, MEASUREMENT_POINTER_LIMIT, resolveMeasurem
 import { STANDARD_MEASUREMENT_LIMIT } from '../runner-js/standard-measurements.mjs';
 // @ts-ignore Runtime-neutral experimental WATCH observation plan validation.
 import { projectWatchObservationPlan } from '../runner-js/watch-observation-plan.mjs';
+// @ts-ignore Runtime-neutral calendar conversion and temporal projection.
+import { validateProjectedResearchTimeContext } from '../runner-js/research-time-context.mjs';
 
 const OUTCOMES=['LIKELY_ARTIFACT','KNOWN_OBJECT','WATCH','FOLLOW_UP_CANDIDATE','INSUFFICIENT_EVIDENCE','BUDGET_EXHAUSTED','MODEL_BUDGET_EXHAUSTED'];
 const LIVE_FACTS=['TERMINAL_ARTIFACT','EXPLANATORY_ASSOCIATION','POSITIVE_SIGNAL','TRIGGER_TRIPLET_PRESENT','MOTION_STATIONARY_RELIABLE','SSO_NO_ELIGIBLE_MATCH'];
@@ -107,7 +109,8 @@ export class CloudResearchClient {
         return {tool:check.tool.slice(0,50),purpose:check.purpose.slice(0,50),status:check.status as NonNullable<WebResearchDetail['checks']>[number]['status'],evidenceId:check.evidenceId as string|null,...(facts.length?{facts}:{})};
       });
     })();
-    return {job:{id:jobId,phase:job.phase as WebResearchPhase,modelCalls:requireNonNegativeInteger(job.modelCalls,'Model call count is invalid.'),funding:job.funding},report,evidence,...(typeof body.cutoff==='string'?{cutoff:body.cutoff}:{}),...(typeof body.objectLabel==='string'?{objectLabel:body.objectLabel.slice(0,100)}:{}),...(checks?{checks}:{}),publication:body.publication==='PUBLIC'?'PUBLIC':'PRIVATE_DRAFT',publicationReason:body.publicationReason==='NO_CONSENT'||body.publicationReason==='VERIFICATION_FAILED'||body.publicationReason==='INCOMPLETE'?body.publicationReason:null};
+    const timeContext=validateProjectedResearchTimeContext(body.timeContext,body.cutoff);
+    return {job:{id:jobId,phase:job.phase as WebResearchPhase,modelCalls:requireNonNegativeInteger(job.modelCalls,'Model call count is invalid.'),funding:job.funding},report,evidence,...(typeof body.cutoff==='string'?{cutoff:body.cutoff}:{}),...(timeContext?{timeContext}:{}),...(typeof body.objectLabel==='string'?{objectLabel:body.objectLabel.slice(0,100)}:{}),...(checks?{checks}:{}),publication:body.publication==='PUBLIC'?'PUBLIC':'PRIVATE_DRAFT',publicationReason:body.publicationReason==='NO_CONSENT'||body.publicationReason==='VERIFICATION_FAILED'||body.publicationReason==='INCOMPLETE'?body.publicationReason:null};
   }
 
   async publishWebResearch(jobId:string):Promise<void>{

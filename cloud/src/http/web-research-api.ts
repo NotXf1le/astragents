@@ -23,6 +23,8 @@ import { projectMeasurementReferences } from "../../runner-js/measurement-refere
 import { projectStandardMeasurements } from "../../runner-js/standard-measurements.mjs";
 // @ts-ignore Runtime-neutral experimental WATCH observation plan.
 import { projectWatchObservationPlan } from "../../runner-js/watch-observation-plan.mjs";
+// @ts-ignore Runtime-neutral time boundary projection.
+import { researchTimeContext } from "../../runner-js/research-time-context.mjs";
 // @ts-ignore Runtime-neutral encrypted credential vault.
 import { WebResearchVault, validVaultMaster } from "../../runner-js/web-research-vault.mjs";
 
@@ -295,7 +297,7 @@ export function registerWebResearchRoutes(router:Router, guards:BrowserGuards):v
   const publicationReason=publication==="PUBLIC"?null:row.phase==="PARTIAL"?"INCOMPLETE":intent?"VERIFICATION_FAILED":"NO_CONSENT";
   if(publicationReason)console.info("Research publication withheld",{reason:publicationReason,phase:row.phase,verifiedChecks:evidence.length,modelCalls:row.model_calls,rejectionCounts:researchRejectionCounts(state)});
 
-  return jsonResponse({job:project(row),objectLabel:row.object_label,report:{...report,...(measurements?.length?{measurements}:{}),...(standardMeasurements?.length?{standardMeasurements}:{}),...(watchObservationPlan?{watchObservationPlan}:{})},evidence,checks,cutoff:state.cutoff,publication,publicationReason});
+  return jsonResponse({job:project(row),objectLabel:row.object_label,report:{...report,...(measurements?.length?{measurements}:{}),...(standardMeasurements?.length?{standardMeasurements}:{}),...(watchObservationPlan?{watchObservationPlan}:{})},evidence,checks,cutoff:state.cutoff,timeContext:researchTimeContext(state),publication,publicationReason});
  });
  router.get("/api/v1/me/web-research/:jobId/images/:plane",async context=>{
   await requireWebResearchStaging(context);const p=await guards.principal(context);
