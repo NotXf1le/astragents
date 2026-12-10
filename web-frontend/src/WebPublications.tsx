@@ -26,11 +26,22 @@ export function parseWebPublications(body:unknown):Publication[]{
 export function publicationUpdate(previous:WebPublicationState,items:Publication[]|null):WebPublicationState{
  return items===null?{items:previous.items,status:previous.status==='ready'||previous.status==='stale'?'stale':'error'}:{items,status:'ready'};
 }
-export async function fetchWebPublications(author:string|undefined,signal:AbortSignal,request:typeof fetch=fetch):Promise<Publication[]>{
- const endpoint='/api/v1/community/web-publications'+(author?'?author='+encodeURIComponent(author):'');
+export type PublicationPage={items:Publication[];nextCursor:string|null};
+export async function fetchWebPublicationPage(author:string|undefined,signal:AbortSignal,cursor?:string,request:typeof fetch=fetch):Promise<PublicationPage>{
+ const query=new URLSearchParams();
+ if(author)query.set('author',author);
+ if(cursor)query.set('cursor',cursor);
+ const endpoint='/api/v1/community/web-publications'+(query.size?'?'+query.toString():'');
  const response=await request(endpoint,{credentials:'omit',headers:{accept:'application/json'},signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
  if(!response.ok)throw new Error('Public results unavailable');
- return parseWebPublications(await response.json());
+ const body=await response.json();
+ const items=parseWebPublications(body),nextCursor=body.nextCursor??null;
+ if(nextCursor!==null&&(typeof nextCursor!=='string'||!/^(0|[1-9][0-9]{0,14})\.[a-f0-9]{64}$/.test(nextCursor)||nextCursor===cursor))throw new Error('Public results unavailable');
+ if(author&&items.some(item=>item.author!==author))throw new Error('Public results unavailable');
+ return {items,nextCursor};
+}
+export async function fetchWebPublications(author:string|undefined,signal:AbortSignal,request:typeof fetch=fetch):Promise<Publication[]>{
+ return (await fetchWebPublicationPage(author,signal,undefined,request)).items;
 }
 export async function fetchWebPublication(id:string,signal:AbortSignal,request:typeof fetch=fetch):Promise<Publication[]>{
  const response=await request('/api/v1/community/web-publications/'+encodeURIComponent(id),{credentials:'omit',headers:{accept:'application/json'},signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});
@@ -40,31 +51,62 @@ export async function fetchWebPublication(id:string,signal:AbortSignal,request:t
  if(items.length!==1||items[0]?.id!==id)throw new Error('Public result unavailable');
  return items;
 }
-export function useWebPublications(author?:string,options:{active?:boolean;poll?:boolean;selectedId?:string|null}={}):WebPublicationState{
+type PagedPublicationState=WebPublicationState&{nextCursor:string|null;loadingMore:boolean;paused:boolean};
+const initialPublicationState=():PagedPublicationState=>({items:[],status:'loading',nextCursor:null,loadingMore:false,paused:false});
+export type PublicationListState=PagedPublicationState&{loadMore:()=>void;refresh:()=>void};
+export function mergePublicationPages(previous:Publication[],next:Publication[]):Publication[]{
+ return [...new Map([...previous,...next].map(item=>[item.id,item])).values()];
+}
+export function useWebPublications(author?:string,options:{active?:boolean;poll?:boolean;selectedId?:string|null}={}):PublicationListState{
  const active=options.active!==false,poll=options.poll!==false,selectedId=options.selectedId??null;
  const enabled=active&&typeof document!=='undefined'&&document.documentElement.classList.contains('astragents-cloud-theme');
- const [state,setState]=useState<{author?:string;selectedId:string|null;value:WebPublicationState}>({author,selectedId,value:{items:[],status:'loading'}});
+ const [state,setState]=useState<{author?:string;selectedId:string|null;value:PagedPublicationState}>({author,selectedId,value:initialPublicationState()});
+ const actions=useRef<{loadMore:()=>void;refresh:()=>void}|null>(null);
  useEffect(()=>{
   if(!enabled)return;
   const controller=new AbortController();let timer:number|undefined,loading=false;
+  let current=initialPublicationState();
+  const update=(value:PagedPublicationState)=>{current=value;if(!controller.signal.aborted)setState({author,selectedId,value});};
   const clearTimer=()=>{if(timer!==undefined){window.clearTimeout(timer);timer=undefined;}};
-  const load=async()=>{
-   clearTimer();
-   if(loading||controller.signal.aborted||(poll&&document.hidden))return;
-   loading=true;
-   let items:Publication[]|null=null;
-   try{items=selectedId?await fetchWebPublication(selectedId,controller.signal):await fetchWebPublications(author,controller.signal);}catch{/* retain the last successful response for the same author */}
-   finally{loading=false;}
-   if(controller.signal.aborted)return;
-   setState(previous=>({author,selectedId,value:publicationUpdate(previous.author===author&&previous.selectedId===selectedId?previous.value:{items:[],status:'loading'},items)}));
-   if(poll&&!document.hidden)timer=window.setTimeout(load,30000);
+  const schedule=()=>{if(poll&&!current.paused&&!document.hidden&&!controller.signal.aborted)timer=window.setTimeout(()=>void loadFirst(),30000);};
+  const loadFirst=async(manual=false)=>{
+   if(loading||controller.signal.aborted||(!manual&&poll&&(document.hidden||current.paused)))return;
+   clearTimer();loading=true;
+   if(manual)update({...current,loadingMore:true});
+   try{
+    const page=selectedId?{items:await fetchWebPublication(selectedId,controller.signal),nextCursor:null}:await fetchWebPublicationPage(author,controller.signal);
+    update({...page,status:'ready',loadingMore:false,paused:false});
+   }catch{update({...current,...publicationUpdate(current,null),loadingMore:false});}
+   finally{loading=false;schedule();}
   };
-  const visible=()=>{if(document.hidden)clearTimer();else void load();};
+  const loadMore=async()=>{
+   if(selectedId||loading||controller.signal.aborted||!current.nextCursor)return;
+   clearTimer();loading=true;
+   const cursor=current.nextCursor;
+   update({...current,loadingMore:true,paused:true});
+   try{
+    const page=await fetchWebPublicationPage(author,controller.signal,cursor);
+    update({...page,items:mergePublicationPages(current.items,page.items),status:'ready',loadingMore:false,paused:true});
+   }catch{update({...current,...publicationUpdate(current,null),loadingMore:false});}
+   finally{loading=false;}
+  };
+  // Pause the first-page poll while browsing older pages. Refresh explicitly
+  // restarts the feed from the latest page, rather than fetching every past page.
+  actions.current={loadMore:()=>void loadMore(),refresh:()=>void loadFirst(true)};
+  const visible=()=>{if(document.hidden)clearTimer();else void loadFirst();};
   if(poll){document.addEventListener('visibilitychange',visible);window.addEventListener('online',visible);}
-  void load();
-  return()=>{controller.abort();clearTimer();if(poll){document.removeEventListener('visibilitychange',visible);window.removeEventListener('online',visible);}};
+  void loadFirst();
+  return()=>{controller.abort();actions.current=null;clearTimer();if(poll){document.removeEventListener('visibilitychange',visible);window.removeEventListener('online',visible);}};
  },[author,enabled,poll,selectedId]);
- return !enabled?{items:[],status:'ready'}:state.author===author&&state.selectedId===selectedId?state.value:{items:[],status:'loading'};
+ const value=!enabled?{...initialPublicationState(),status:'ready' as const}:state.author===author&&state.selectedId===selectedId?state.value:initialPublicationState();
+ return {...value,loadMore:()=>actions.current?.loadMore(),refresh:()=>actions.current?.refresh()};
+}
+export function WebPublicationPagination({state}:{state:PublicationListState}){
+ if(!state.nextCursor&&!state.paused)return null;
+ return <div className="pub-pagination" aria-label="Publication pages">
+  {state.nextCursor&&<button type="button" disabled={state.loadingMore} onClick={state.loadMore}>{state.loadingMore?'Loading…':'Load more reports'}</button>}
+  {state.paused&&<button type="button" disabled={state.loadingMore} onClick={state.refresh}>Refresh latest</button>}
+ </div>;
 }
 export function WebPublicationStatus({status}:{status:WebPublicationState['status']}){
  if(status==='ready')return null;
@@ -196,57 +238,96 @@ function ImageViewer({p,url,onClose}:{p:Publication;url:(plane:string)=>string;o
   <p>The circle marks the candidate. Difference shows what changed against the reference image.</p>
  </dialog>;
 }
-function PublicationPost({p,renderAvatar,initiallyOpen=false}:{p:Publication;renderAvatar?:(palette:string[],author:string,authorId?:string)=>ReactNode;initiallyOpen?:boolean}){
- const [expanded,setExpanded]=useState(initiallyOpen),[imageError,setImageError]=useState(false),[viewer,setViewer]=useState(false);
- const anchor=useRef<HTMLElement>(null);
- useEffect(()=>{if(initiallyOpen){window.scrollTo({top:0});anchor.current?.focus({preventScroll:true});}},[initiallyOpen]);
+type AvatarRenderer=(palette:string[],author:string,authorId?:string)=>ReactNode;
+function PublicationEvidence({p}:{p:Publication}){
+ const facts=knownFacts(p.facts),checks=orderedChecks(p.checks),epochs=p.epochs??[];
+ return <div className="pub-evidence" id={'publication-evidence-'+p.id}>
+  {curveSummary(epochs)&&<p className="pub-summary">{summaryLabels[p.outcome]}</p>}
+  {facts.length>0&&<ul className="pub-findings">{facts.map(f=><li key={f}>{factLabels[f]}</li>)}</ul>}
+  {checks.length>0&&<ul className="object-check-chips" aria-label="Scientific checks">{checks.map((c,i)=><li key={i} className={`object-check-chip check-${c.status.toLowerCase().replaceAll('_','-')}`} title={statusLabels[c.status]}><span aria-hidden="true">{statusIcons[c.status]}</span>{testLabels[c.test]}<span className="sr-only">: {statusLabels[c.status]}</span></li>)}</ul>}
+  <EvidenceTriplet url={plane=>publicationImageUrl(p,plane)}/>
+  <LightCurve epochs={epochs}/>
+  <footer className="object-expanded-foot"><span>AI assessment, not independently confirmed. Unavailable checks don't rule anything out.</span><a className="object-source-link" href={'https://alerce.online/object/'+encodeURIComponent(p.object)} target="_blank" rel="noreferrer">Explore source in ALeRCE ↗</a></footer>
+ </div>;
+}
+function PublicationThumbnail({p,group=false}:{p:Publication;group?:boolean}){
+ const [imageError,setImageError]=useState(false),[viewer,setViewer]=useState(false);
  const url=(plane:string)=>publicationImageUrl(p,plane);
+ return <><button type="button" className="pub-thumb" onClick={()=>setViewer(true)} aria-label={group?'View images from the latest report of '+p.object:'View images of '+p.object}>
+  {!imageError?<><img src={url('difference')} alt={'Difference cutout for '+p.object} loading="lazy" decoding="async" onError={()=>setImageError(true)}/><span className="object-reticle" aria-hidden="true"/></>:<span className="feed-science-unavailable">No image</span>}
+ </button>{viewer&&<ImageViewer p={p} url={url} onClose={()=>setViewer(false)}/>}</>;
+}
+function PublicationMeta({p,renderAvatar,expanded,onToggle}:{p:Publication;renderAvatar?:AvatarRenderer;expanded:boolean;onToggle:()=>void}){
  const age=Math.max(0,Math.floor((Date.now()-Date.parse(p.publishedAt))/60000));
  const ageLabel=age<60?Math.max(1,age)+'m ago':age<1440?Math.floor(age/60)+'h ago':Math.floor(age/1440)+'d ago';
- const facts=knownFacts(p.facts);
- const checks=orderedChecks(p.checks);
- const epochs=Array.isArray(p.epochs)?p.epochs:[];
- const trend=curveSummary(epochs);
- const evidenceId='publication-evidence-'+p.id;
- const profilePath='/@'+encodeURIComponent(p.author);
- return <article ref={anchor} tabIndex={initiallyOpen?-1:undefined} id={'publication-'+p.id} className={`pub-card${expanded?' is-open':''}`} key={p.id}>
+ const profilePath='/@'+encodeURIComponent(p.author),path=publicPublicationPath(p.id);
+ return <div className="pub-meta">
+  <a className="pub-author" href={profilePath} onClick={event=>navigateInApp(profilePath,event)}><span className="web-publication-author-avatar">{renderAvatar?.(p.palette,p.author,p.authorId)}</span>@{p.author}</a>
+  <span className="pub-dates">{p.observationJd?<span title={observationDate(p.observationJd)+' UTC'}>Observed {shortObservationDate(p.observationJd)}</span>:null}<a className="pub-permalink" href={path} onClick={event=>navigateInApp(path,event)} aria-label={'Open published report by '+p.author}><time dateTime={p.publishedAt} title={new Date(p.publishedAt).toLocaleString()}>Posted {ageLabel}</time></a></span>
+  <span className="pub-actions"><ShareButton p={p}/><button type="button" className="pub-evidence-toggle" aria-expanded={expanded} aria-controls={'publication-evidence-'+p.id} onClick={onToggle}>{expanded?'Hide evidence':'Evidence'}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></span>
+ </div>;
+}
+function PublicationPost({p,renderAvatar,initiallyOpen=false}:{p:Publication;renderAvatar?:AvatarRenderer;initiallyOpen?:boolean}){
+ const [expanded,setExpanded]=useState(initiallyOpen);
+ const anchor=useRef<HTMLElement>(null);
+ useEffect(()=>{if(initiallyOpen){window.scrollTo({top:0});anchor.current?.focus({preventScroll:true});}},[initiallyOpen]);
+ const trend=curveSummary(p.epochs);
+ return <article ref={anchor} tabIndex={initiallyOpen?-1:undefined} id={'publication-'+p.id} className={`pub-card${expanded?' is-open':''}`}>
   <div className="pub-top">
-   {!expanded&&<button type="button" className="pub-thumb" onClick={()=>setViewer(true)} aria-label={'View images of '+p.object}>
-    {!imageError?<><img src={url('difference')} alt={'Difference cutout for '+p.object} loading="lazy" decoding="async" onError={()=>setImageError(true)}/><span className="object-reticle" aria-hidden="true"/></>:<span className="feed-science-unavailable">No image</span>}
-   </button>}
+   {!expanded&&<PublicationThumbnail key={p.id} p={p}/>}
    <div className="pub-main">
     <header className="pub-head"><h2 className="pub-object">{p.object}</h2><VerdictChip outcome={p.outcome}/></header>
     <p className="pub-headline">{trend?.text??summaryLabels[p.outcome]??label[p.outcome]}</p>
-    <div className="pub-meta">
-     <a className="pub-author" href={profilePath} onClick={event=>navigateInApp(profilePath,event)}><span className="web-publication-author-avatar">{renderAvatar?.(p.palette,p.author,p.authorId)}</span>@{p.author}</a>
-     <span className="pub-dates">{p.observationJd?<span title={observationDate(p.observationJd)+' UTC'}>Observed {shortObservationDate(p.observationJd)}</span>:null}<time dateTime={p.publishedAt} title={new Date(p.publishedAt).toLocaleString()}>Posted {ageLabel}</time></span>
-     <span className="pub-actions"><ShareButton p={p}/><button type="button" className="pub-evidence-toggle" aria-expanded={expanded} aria-controls={evidenceId} onClick={()=>setExpanded(v=>!v)}>{expanded?'Hide evidence':'Evidence'}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></span>
-    </div>
+    <PublicationMeta p={p} renderAvatar={renderAvatar} expanded={expanded} onToggle={()=>setExpanded(v=>!v)}/>
    </div>
   </div>
-  {expanded&&<div className="pub-evidence" id={evidenceId}>
-   {trend&&<p className="pub-summary">{summaryLabels[p.outcome]}</p>}
-   {facts.length>0&&<ul className="pub-findings">{facts.map(f=><li key={f}>{factLabels[f]}</li>)}</ul>}
-   {checks.length>0&&<ul className="object-check-chips" aria-label="Scientific checks">{checks.map((c,i)=><li key={i} className={`object-check-chip check-${c.status.toLowerCase().replaceAll('_','-')}`} title={statusLabels[c.status]}><span aria-hidden="true">{statusIcons[c.status]}</span>{testLabels[c.test]}<span className="sr-only">: {statusLabels[c.status]}</span></li>)}</ul>}
-   <EvidenceTriplet url={url}/>
-   <LightCurve epochs={epochs}/>
-   <footer className="object-expanded-foot"><span>AI assessment, not independently confirmed. Unavailable checks don't rule anything out.</span><a className="object-source-link" href={'https://alerce.online/object/'+encodeURIComponent(p.object)} target="_blank" rel="noreferrer">Explore source in ALeRCE ↗</a></footer>
-  </div>}
-  {viewer&&<ImageViewer p={p} url={url} onClose={()=>setViewer(false)}/>}
+  {expanded&&<PublicationEvidence p={p}/>}
+ </article>;
+}
+export type PublicationGroup={key:string;object:string;reports:Publication[]};
+export function groupPublications(items:Publication[]):PublicationGroup[]{
+ const groups=new Map<string,PublicationGroup>();
+ const sorted=mergePublicationPages([],items).sort((a,b)=>Date.parse(b.publishedAt)-Date.parse(a.publishedAt)||a.id.localeCompare(b.id));
+ for(const p of sorted){
+  const key=p.object.toLowerCase();
+  const group=groups.get(key);
+  if(group)group.reports.push(p);else groups.set(key,{key,object:p.object,reports:[p]});
+ }
+ return [...groups.values()];
+}
+function GroupReport({p,renderAvatar}:{p:Publication;renderAvatar?:AvatarRenderer}){
+ const [expanded,setExpanded]=useState(false);
+ return <section className="pub-group-report" id={'publication-'+p.id} aria-label={'Report by '+p.author}>
+  <div className="pub-report-head"><VerdictChip outcome={p.outcome}/><p className="pub-headline">{curveSummary(p.epochs)?.text??summaryLabels[p.outcome]??label[p.outcome]}</p></div>
+  <PublicationMeta p={p} renderAvatar={renderAvatar} expanded={expanded} onToggle={()=>setExpanded(v=>!v)}/>
+  {expanded&&<PublicationEvidence p={p}/>}
+ </section>;
+}
+function ObjectPublicationCard({group,renderAvatar,hasMore}:{group:PublicationGroup;renderAvatar?:AvatarRenderer;hasMore:boolean}){
+ const latest=group.reports[0]!;
+ if(group.reports.length===1)return <PublicationPost p={latest} renderAvatar={renderAvatar}/>;
+ const contributors=new Set(group.reports.map(p=>p.authorId??p.author)).size;
+ return <article className="pub-card pub-object-group" aria-label={group.object+' reports'}>
+  <div className="pub-group-header">
+   <PublicationThumbnail key={latest.id} p={latest} group/>
+   <header><h2 className="pub-object">{group.object}</h2><p className="pub-group-count">{group.reports.length} {hasMore?'loaded reports':'reports'} · {contributors} {contributors===1?'contributor':'contributors'}</p></header>
+  </div>
+  <div className="pub-group-reports">{group.reports.map(p=><GroupReport key={p.id} p={p} renderAvatar={renderAvatar}/>)}</div>
  </article>;
 }
 const filterOrder=['FOLLOW_UP_CANDIDATE','WATCH','KNOWN_OBJECT','LIKELY_ARTIFACT','INSUFFICIENT_EVIDENCE','BUDGET_EXHAUSTED','MODEL_BUDGET_EXHAUSTED'];
-export function WebPublications({items,renderAvatar,selectedId=null}:{items:Publication[];renderAvatar?:(palette:string[],author:string,authorId?:string)=>ReactNode;selectedId?:string|null}){
+export function WebPublications({items,renderAvatar,selectedId=null,hasMore=false}:{items:Publication[];renderAvatar?:AvatarRenderer;selectedId?:string|null;hasMore?:boolean}){
  const [filter,setFilter]=useState<string|null>(null);
  if(!items.length)return null;
- const counts=filterOrder.map(o=>[o,items.filter(p=>p.outcome===o).length] as const).filter(([,n])=>n>0);
+ const groups=groupPublications(items);
+ const counts=filterOrder.map(o=>[o,groups.filter(g=>g.reports.some(p=>p.outcome===o)).length] as const).filter(([,n])=>n>0);
  const active=filter&&counts.some(([o])=>o===filter)?filter:null;
- const shown=active?items.filter(p=>p.outcome===active):items;
+ const shown=active?groups.filter(g=>g.reports.some(p=>p.outcome===active)):groups;
  return <section className="feed-stream web-publication-list" aria-label="Browser research publications">
-  {!selectedId&&counts.length>1&&<div className="pub-filter" role="group" aria-label="Filter by verdict">
-   <button type="button" aria-pressed={!active} onClick={()=>setFilter(null)}>All <span>{items.length}</span></button>
+  {!selectedId&&counts.length>1&&<div className="pub-filter" role="group" aria-label="Filter objects by report verdict">
+   <button type="button" aria-pressed={!active} onClick={()=>setFilter(null)}>All <span>{groups.length}</span></button>
    {counts.map(([o,n])=><button type="button" key={o} aria-pressed={active===o} onClick={()=>setFilter(o)}>{label[o]} <span>{n}</span></button>)}
   </div>}
-  {shown.map(p=><PublicationPost p={p} key={p.id} renderAvatar={renderAvatar} initiallyOpen={p.id===selectedId}/>)}
+  {selectedId?items.map(p=><PublicationPost p={p} key={p.id} renderAvatar={renderAvatar} initiallyOpen={p.id===selectedId}/>):shown.map(group=><ObjectPublicationCard key={group.key} group={group} renderAvatar={renderAvatar} hasMore={hasMore}/>)}
  </section>;
 }

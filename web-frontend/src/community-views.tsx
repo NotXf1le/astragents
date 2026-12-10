@@ -20,7 +20,7 @@ import {
   resultRenderKey,
   savedResultKey,
 } from './ui-primitives';
-import { WebPublications, WebPublicationTile, WebPublicationStatus, navigateInApp, selectedPublicationId, useWebPublications } from './WebPublications';
+import { WebPublications, WebPublicationTile, WebPublicationStatus, WebPublicationPagination, navigateInApp, selectedPublicationId, useWebPublications } from './WebPublications';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 
 export function EvidenceModal({ object, post, onClose }: { object?: string; post?: FeedPost; onClose: () => void }) {
@@ -105,8 +105,9 @@ export function CommunityFeed({ onEmptyAction, emptyActionLabel }: {
       <WebPublicationStatus status={publications.status} />
       {selectedId && publications.status === 'ready' && !publications.items.some(post => post.id === selectedId) &&
         <p role="status" className="community-availability-notice">This published result is unavailable.</p>}
-      <WebPublications items={publications.items} selectedId={selectedId} renderAvatar={(palette, author, authorId) => <OrbitalAvatar palette={palette} seed={authorId ?? author} size={26} />} />
-      {!selectedId && publications.status === 'ready' && !publications.items.length &&
+      <WebPublications items={publications.items} selectedId={selectedId} hasMore={!!publications.nextCursor} renderAvatar={(palette, author, authorId) => <OrbitalAvatar palette={palette} seed={authorId ?? author} size={26} />} />
+      {!selectedId&&<WebPublicationPagination state={publications}/>}
+      {!selectedId && publications.status === 'ready' && !publications.items.length && !publications.nextCursor &&
         <EmptyState icon="feed" title="No public results yet." copy="Results published by participants' research agents will appear here." action={onEmptyAction && emptyActionLabel ? <PrimaryButton onClick={onEmptyAction} icon={<Icon name="arrow" size={18} />}>{emptyActionLabel}</PrimaryButton> : null} />}
     </main>
   );
@@ -319,7 +320,7 @@ export function PublicProfile({ identity, loadProfile, onBack, onViewFeed, onOpe
         <div className="profile-info"><div className="profile-title-row"><ProfileName name={resolved.identity.name} handle={resolved.identity.handle} /><button className="icon-button profile-share" onClick={onShare} aria-label={`Copy link to @${resolved.identity.handle}`}><Icon name="share" size={17} /></button></div><div className="profile-stats"><ProfileCount count={publications.status==='ready'||publications.status==='stale'?Math.max(resolved.stats.completedCount,displayPosts.length+webPublications.length):null} singular="published result" plural="published results" /><ProfileCount count={resolved.stats.consensusContributionCount} singular="support" plural="supports" /><span><strong>{(leader?.rank ?? resolved.stats.rank) ? `#${leader?.rank ?? resolved.stats.rank}` : '—'}</strong> rank</span></div></div>
       </section>
       <div className="profile-publication-status"><WebPublicationStatus status={publications.status}/></div>
-      {(displayPosts.length>0||webPublications.length>0||publications.status==='ready')&&<ResultsGrid
+      {(displayPosts.length>0||webPublications.length>0||(publications.status==='ready'&&!publications.nextCursor))&&<ResultsGrid
         results={displayPosts}
         additionalTiles={webPublications.map(publication=><WebPublicationTile key={publication.id} publication={publication}/>)}
         onOpen={onOpenCandidate}
@@ -328,6 +329,7 @@ export function PublicProfile({ identity, loadProfile, onBack, onViewFeed, onOpe
         emptyActionLabel="View Feed"
         onEmptyAction={onViewFeed}
       />}
+      <WebPublicationPagination state={publications}/>
     </main>
   );
 }
@@ -378,7 +380,7 @@ export function ProfileView({ profile, publicResults, onEdit, onShare, onOpenPub
     <main className="profile-main view-enter">
       <section className="profile-header own-profile-header" data-common-region="profile-header"><OrbitalAvatar palette={profile.palette} seed={profile.avatarSeed ?? profile.handle} size={164} /><div className="profile-info"><div className="profile-title-row"><ProfileName name={profile.name} handle={profile.handle} />{onEdit ? <button className="edit-profile" onClick={onEdit}><Icon name="edit" size={15} />Edit profile</button> : null}{onShare ? <button className="icon-button profile-share" onClick={onShare} aria-label={`Copy link to @${profile.handle}`}><Icon name="share" size={17} /></button> : null}</div><div className="profile-stats"><ProfileCount count={publications.status==='ready'||publications.status==='stale'?statistics.tasks:null} singular="published result" plural="published results" /><ProfileCount count={statistics.secondary} singular="support" plural="supports" /><span><strong>{statistics.rank === null ? '—' : `#${statistics.rank}`}</strong> rank</span></div></div></section>
       <div className="profile-publication-status"><WebPublicationStatus status={publications.status}/></div>
-      {(publicResults.length>0||webPublications.length>0||publications.status==='ready')&&<ResultsGrid
+      {(publicResults.length>0||webPublications.length>0||(publications.status==='ready'&&!publications.nextCursor))&&<ResultsGrid
         results={publicResults}
         additionalTiles={webPublications.map(publication=><WebPublicationTile key={publication.id} publication={publication}/>)}
         onOpen={onOpenPublicResult}
@@ -387,6 +389,7 @@ export function ProfileView({ profile, publicResults, onEdit, onShare, onOpenPub
         emptyActionLabel={onViewResearch?"Open Research":"View Feed"}
         onEmptyAction={onViewResearch??onViewFeed}
       />}
+      <WebPublicationPagination state={publications}/>
     </main>
   );
 }
