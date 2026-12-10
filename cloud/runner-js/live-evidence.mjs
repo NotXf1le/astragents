@@ -499,6 +499,7 @@ function scientistEpisodeMeasurements(episodeSummary) {
                 ? comparison.selection_policy : null,
             forced_measurement_count: integer(forced.same_band_measurement_count),
             forced_signed_flux_count: integer(forced.signed_flux_measurement_count),
+            ...(integer(forced.native_dn_flux_pair_count) > 0 ? {forced_native_dn_flux_pair_count: integer(forced.native_dn_flux_pair_count)} : {}),
             forced_reference_group_state: typeof forced.reference_group_state === 'string'
                 ? forced.reference_group_state : null,
             forced_quality_state: typeof forced.quality_state === 'string' ? forced.quality_state : null,

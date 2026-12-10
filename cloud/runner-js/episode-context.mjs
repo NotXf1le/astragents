@@ -22,6 +22,7 @@ export function forcedContext(rows, { band, triggerJd }) {
   const selected = rows.filter(row => { const jd = jdOf(row); return jd !== null && jd <= triggerJd && bandOf(row) === band; });
   const signs = [];
   let signed = 0;
+  const nativePairs = selected.filter(row => finite(row.forcediffimflux_dn) !== null && (finite(row.forcediffimfluxunc_dn) ?? 0) > 0);
   for (const row of selected) {
     const flux = finite(row.psfFlux);
     if (flux !== null) { signed++; signs.push(flux >= 0); continue; }
@@ -45,6 +46,7 @@ export function forcedContext(rows, { band, triggerJd }) {
     positive_difference_count: signs.length ? signs.filter(Boolean).length : null,
     negative_difference_count: signs.length ? signs.filter(x => !x).length : null,
     signed_flux_measurement_count: signed,
+    ...(nativePairs.length ? {native_dn_flux_pair_count:nativePairs.length} : {}),
     sign_state: signs.length ? 'DERIVED_FROM_SIGNED_FLUX_OR_EXPLICIT_SIGN' : 'UNAVAILABLE',
     reference_group_state: selected.length && complete.length === selected.length ? 'COMPLETE' : partial ? 'PARTIAL' : 'UNAVAILABLE',
     reference_group_count: groups.size || null,

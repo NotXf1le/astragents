@@ -169,8 +169,9 @@ export function serializableRunnerFixture(fixture = makeRunnerFixture()) {
   };
 }
 
-export async function buildRecordedRunnerFixture({ secret = FIXTURE_SECRET,fixtureObjectId=FIXTURE_OBJECT_ID } = {}) {
+export async function buildRecordedRunnerFixture({ secret = FIXTURE_SECRET,fixtureObjectId=FIXTURE_OBJECT_ID,historyNormalization='ztf-native-history-v1' } = {}) {
   const fixture = makeRunnerFixture(fixtureObjectId);
+  const packetParameters={...fixture.packetParameters,...(historyNormalization==='legacy-history-v0'?{}:{history_normalization:historyNormalization})};
   const recorder = new PacketSourceRecorder({
     providerClient: fixture.provider,
     selectedTriggerAlert: fixture.alerts[1],
@@ -199,16 +200,17 @@ export async function buildRecordedRunnerFixture({ secret = FIXTURE_SECRET,fixtu
     providerClient: recorder.providerClient(),
     selectedTriggerAlert: fixture.alerts[1],
     scanWindows: fixture.scanWindows,
+    historyNormalization,
   });
   const snapshot = await recorder.write({
-    packetParameters: fixture.packetParameters,
+    packetParameters,
     packetId: packetResult.packetId,
     packetContentSha256: packetResult.contentSha256,
     packetManifest: packetResult.manifestBytes,
     packetCounts: packetResult.counts,
   });
   const replayResult = await replayPacketSourceSnapshot(snapshot.zipBytes, { secret });
-  return { ...fixture, packetResult, snapshot, replayResult, secret };
+  return { ...fixture, packetParameters,packetResult, snapshot, replayResult, secret };
 }
 
 export async function buildRecordedBundleFixture(options={}) {

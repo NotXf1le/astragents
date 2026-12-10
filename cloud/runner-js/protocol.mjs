@@ -160,7 +160,14 @@ export async function verifyCloudBundle({ bundle, artifacts, protocolManifest = 
   });
   const embeddedSummary = parseJsonBytes(ssoFiles.get('summary.json'), 'SSO summary');
   if (stableJson(embeddedSummary) !== stableJson(ssoVerification.summary) || stableJson(declaredSummary.sso_verification) !== stableJson(ssoVerification)) throw new Error('CLOUD_BUNDLE_SSO_REPLAY_MISMATCH');
-  return { ...bundle, deterministic_verification: deterministic, sso_verification: ssoVerification };
+  // The packet was already replay-verified. Keep the frozen observation
+  // boundary distinct from the bundle's created_at_utc (availability), without
+  // changing the sealed packet, deterministic report, or SSO summary schema.
+  const epochDocument=parseJsonBytes(requiredBytes(packetFiles,'timeline/epoch_metrics.json'),'epoch metrics');
+  const cutoffJd=packet.snapshot?.cutoff_jd,triggerRows=Array.isArray(epochDocument.epochs)?epochDocument.epochs.filter(row=>String(row?.candid)===String(packet.snapshot?.trigger_candid)):[];
+  const triggerJd=triggerRows.length===1&&Number.isFinite(triggerRows[0].jd)&&triggerRows[0].jd<=cutoffJd?triggerRows[0].jd:null;
+  return { ...bundle, deterministic_verification: deterministic, sso_verification: ssoVerification,
+    observation_boundary:{observationCutoffJd:cutoffJd,triggerObservationJd:triggerJd} };
 }
 
 export { resources };

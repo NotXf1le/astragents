@@ -27,7 +27,7 @@ export function dedupePhotometryRows(rows){
   const normalized=rows.map(normalize).sort((a,b)=>compare([time(a)??Infinity,text(a.band)],[time(b)??Infinity,text(b.band)]));
   const seen=new Set(),output=[];
   for(const row of normalized){
-    const key=[roundedTime(time(row)),text(row.band),clean(row.magpsf),clean(row.sigmapsf),positiveDifference(clean(row.isdiffpos)),...['psfFlux','psfFluxErr','diffmaglim','field','ccdid','qid','pid','rfid'].map(k=>clean(row[k]))];
+    const key=[roundedTime(time(row)),text(row.band),clean(row.magpsf),clean(row.sigmapsf),positiveDifference(clean(row.isdiffpos)),...['psfFlux','psfFluxErr','diffmaglim','field','ccdid','qid','pid','rfid','fid','rcid','forcediffimflux_dn','forcediffimfluxunc_dn','magzpsci','magzpsciunc','magzpscirms'].map(k=>clean(row[k]))];
     // Python tuple keys consider bool numerically equal to 0/1, but not strings.
     const serialized=JSON.stringify(key.map(value=>{
       if(typeof value==='boolean')value=Number(value);

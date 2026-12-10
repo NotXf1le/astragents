@@ -1,6 +1,7 @@
 import {createContext,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import './web-research-workspace.css';
 import {ResearchStartRejected} from './lib/research-start';
+import {catalogAssociationDescription,catalogAssociationLabel,type CatalogAssociation} from './lib/catalog-association';
 import {LightCurve,VerdictChip,factLabels,navigateInApp,publicPublicationPath,summaryLabels,useWebPublications,type Publication} from './WebPublications';
 export const researchImageUrl=(jobId:string,plane:string)=>'/api/v1/me/web-research/'+encodeURIComponent(jobId)+'/images/'+plane;
 /** Owner-only images need the signed-in request headers, so they are fetched and shown as blob URLs when the port can load them. */
@@ -44,7 +45,12 @@ export type PendingResearchStart={key:string;funding:WebResearchFunding};
 export type WebResearchState={balance:number;jobs:WebResearchJob[];byokAvailable:boolean;byokConfigured:boolean;platformReady?:boolean;personalReady?:boolean;recordedTestOnly?:boolean;temporaryModel?:boolean;platformUnavailableReason?:'NOT_CONFIGURED'|'TEMPORARY_LIMIT'};
 export type WebResearchCheck={tool:string;purpose:string;status:'COMPLETE'|'UNAVAILABLE'|'INVALID'|'OUTSIDE_COVERAGE'|'INDETERMINATE';evidenceId:string|null;facts?:string[]};
 export type WebResearchEvidence={id:string;sha256:string;availableAt:string;data:Record<string,unknown>};
-export type WebResearchDetail={job:WebResearchJob;report:{action:string|null;reason:string|null;rationale:string|null;limitation:string|null;revisitBy:string|null;flipCondition:string|null;evidenceIds:string[]}|null;evidence:WebResearchEvidence[];cutoff?:string;objectLabel?:string;checks?:WebResearchCheck[];publication?:'PUBLIC'|'PRIVATE_DRAFT';publicationReason?:'NO_CONSENT'|'VERIFICATION_FAILED'|'INCOMPLETE'|null};
+export type WebResearchMeasurement={evidenceId:string;pointer:string;value:string|number|boolean|null;jsonType:'string'|'number'|'boolean'|'null';evidenceSha256:string};
+export type WebResearchStandardMeasurement=WebResearchMeasurement&{label:string;unit:string|null};
+export type WebResearchWatchObservationPlan={policyVersion:string;maxRevisitDays:number;revisitBy:string;observationType:string;observation:string;evidenceIds:string[];alternatives:Array<{hypothesis:string;expectedOutcome:string}>};
+type WebResearchObservationTime={julianDate:number;calendarUtcFromJulianDate:string};
+export type WebResearchTimeContext={frozenEvidenceAvailabilityCutoffUtc:string;observationCutoff:WebResearchObservationTime|null;triggerObservation:WebResearchObservationTime|null;observationSource:'VERIFIED_PACKET_PREFLIGHT'|'VERIFIED_PACKET_EVIDENCE'|'UNAVAILABLE'};
+export type WebResearchDetail={job:WebResearchJob;report:{action:string|null;reason:string|null;rationale:string|null;limitation:string|null;revisitBy:string|null;flipCondition:string|null;evidenceIds:string[];measurements?:WebResearchMeasurement[];standardMeasurements?:WebResearchStandardMeasurement[];watchObservationPlan?:WebResearchWatchObservationPlan;catalogAssociation?:CatalogAssociation}|null;evidence:WebResearchEvidence[];cutoff?:string;timeContext?:WebResearchTimeContext;objectLabel?:string;checks?:WebResearchCheck[];publication?:'PUBLIC'|'PRIVATE_DRAFT';publicationId?:string;publicationReason?:'NO_CONSENT'|'VERIFICATION_FAILED'|'INCOMPLETE'|null};
 export interface WebResearchPort{
   detail(jobId:string):Promise<WebResearchDetail>;
   publish?(jobId:string):Promise<void>;
@@ -271,18 +277,22 @@ export function ResearchReport({detail,onClose,onPublish,publishing=false,public
   if(!report)return <section className="web-private-report" aria-label="Research report">{back}<div className="web-report-heading"><h3>{detail.objectLabel??'Research report'}</h3></div><p>A verified report is not available for this investigation.</p></section>;
   const result=report.action??report.reason;
   const partial=detail.job.phase==='PARTIAL';
-  const feedPath=publication&&detail.publication==='PUBLIC'?publicPublicationPath(publication.id):null;
+  const matchingPublication=detail.publicationId&&publication?.id!==detail.publicationId?undefined:publication;
+  const feedId=detail.publicationId??matchingPublication?.id;
+  const feedPath=feedId&&detail.publication==='PUBLIC'?publicPublicationPath(feedId):null;
   const openChecks=(detail.checks??[]).filter(c=>c.status!=='COMPLETE'||!c.evidenceId).length;
   return <section className="web-private-report" aria-label="Research report">
     {back}
     <div className="web-report-heading"><h3>{detail.objectLabel??'Astronomical investigation'}</h3>{partial?<span className="verdict-chip verdict-muted">Partial result</span>:result&&outcomes[result]?<VerdictChip outcome={result}/>:null}</div>
+    {detail.timeContext?.triggerObservation&&<p className="web-report-meta">Trigger observation (JD calendar): <time dateTime={detail.timeContext.triggerObservation.calendarUtcFromJulianDate}>{detail.timeContext.triggerObservation.calendarUtcFromJulianDate.slice(0,10)}</time></p>}
     <p className="web-report-status">{partial?'Private. The investigation ended before a final conclusion.':detail.publication==='PUBLIC'?'Published to the Feed under your profile.':'Private. Not on the Feed.'} AI assessment, not a confirmed discovery.{feedPath&&<> <a href={feedPath} onClick={event=>navigateInApp(feedPath,event)}>View on Feed →</a></>}</p>
     {!partial&&detail.publication==='PRIVATE_DRAFT'&&detail.publicationReason==='NO_CONSENT'&&<div className="web-research-retry"><p>This report was created before automatic publishing. You can publish its scientific summary to the Feed under your public profile, at no additional cost.</p>{onPublish&&<button type="button" className="primary-button" disabled={publishing} onClick={onPublish}>{publishing?'Publishing…':'Publish report'}</button>}</div>}
     {!partial&&detail.publication==='PRIVATE_DRAFT'&&detail.publicationReason==='VERIFICATION_FAILED'&&<p className="web-research-error" role="status">This report did not pass the automatic checks required for publishing, so it stays private. The report itself is kept.</p>}
-    <div className="web-report-visuals"><ResearchTriplet jobId={detail.job.id}/><LightCurve epochs={Array.isArray(publication?.epochs)&&publication.epochs.length?publication.epochs:reportEpochs(detail.evidence)}/></div>
+    <div className="web-report-visuals"><ResearchTriplet jobId={detail.job.id}/><LightCurve epochs={Array.isArray(matchingPublication?.epochs)&&matchingPublication.epochs.length?matchingPublication.epochs:reportEpochs(detail.evidence)}/></div>
     <div className="web-report-result">
       {!result&&!partial&&<p className="web-report-summary">Result unavailable.</p>}
       {!partial&&result&&summaryLabels[result]&&<p className="web-report-summary">{summaryLabels[result]}</p>}
+      {!partial&&result==='FOLLOW_UP_CANDIDATE'&&<div className="web-report-explanation"><h4>{catalogAssociationLabel(report.catalogAssociation)}</h4><p>{catalogAssociationDescription(report.catalogAssociation)}</p></div>}
       {partial&&<p>The investigation ended without a verified classification or follow-up recommendation.{result&&outcomes[result]?<> Reason: {outcomes[result]}.</>:null}</p>}
       {report.rationale&&<div className="web-report-explanation"><h4>Why the agent thinks so</h4><p>{report.rationale}</p></div>}
       {!report.rationale&&partial&&<p>No model interpretation was recorded. See the checks below.</p>}
@@ -291,6 +301,11 @@ export function ResearchReport({detail,onClose,onPublish,publishing=false,public
         {report.limitation&&<div><h4>Limitations</h4><p>{report.limitation}</p></div>}
       </div>}
       {report.revisitBy&&<p className="web-report-revisit">Look again by {cutoffText(report.revisitBy)}</p>}
+      {report.watchObservationPlan&&<details className="web-evidence-provenance"><summary>Suggested next observation (experimental)</summary>
+        <p>{report.watchObservationPlan.observation}</p>
+        <dl className="web-report-fields">{report.watchObservationPlan.alternatives.map(alt=><div key={alt.hypothesis}><dt>{alt.hypothesis}</dt><dd>{alt.expectedOutcome}</dd></div>)}</dl>
+        <p className="web-report-note">Suggestion only. No observation is scheduled.</p>
+      </details>}
     </div>
     {detail.checks&&<div className="web-report-checks">{detail.checks.length===0?<p>No completed scientific check was recorded.</p>:<ul className="object-check-chips" aria-label="Scientific checks">{detail.checks.map((check,i)=>{
       const done=check.status==='COMPLETE'&&!!check.evidenceId;
@@ -299,7 +314,18 @@ export function ResearchReport({detail,onClose,onPublish,publishing=false,public
     })}</ul>}
     {openChecks>0&&<p className="web-report-note">{openChecks} {openChecks===1?'check':'checks'} without a result. They don't rule anything out.</p>}</div>}
     <details className="web-report-technical"><summary>Technical details <small>{detail.evidence.length} verified evidence {detail.evidence.length===1?'summary':'summaries'}</small></summary>
-    {detail.cutoff&&<p className="web-report-meta">Assessment started {cutoffText(detail.cutoff)} · {spendLabel(detail.job)}</p>}
+    {detail.timeContext?<dl className="web-report-fields">
+      {detail.timeContext.triggerObservation&&<div><dt>Trigger observation JD</dt><dd>{detail.timeContext.triggerObservation.julianDate}</dd></div>}
+      <div><dt>Observation cutoff (JD calendar)</dt><dd>{detail.timeContext.observationCutoff?<>{detail.timeContext.observationCutoff.julianDate} · {detail.timeContext.observationCutoff.calendarUtcFromJulianDate}</>:'Unavailable'}</dd></div>
+      <div><dt>Frozen evidence availability cutoff (UTC)</dt><dd>{detail.timeContext.frozenEvidenceAvailabilityCutoffUtc}</dd></div>
+      <div><dt>Research usage</dt><dd>{spendLabel(detail.job)}</dd></div>
+    </dl>:detail.cutoff&&<p className="web-report-meta">Assessment started {cutoffText(detail.cutoff)} · {spendLabel(detail.job)}</p>}
+    {!!report.standardMeasurements?.length&&<details className="web-evidence-provenance"><summary>Standard measurements <small>{report.standardMeasurements.length}</small></summary>
+      <dl className="web-report-fields">{report.standardMeasurements.map(m=><div key={JSON.stringify([m.evidenceId,m.pointer])}><dt title={m.evidenceId+': '+m.pointer}>{m.label}</dt><dd>{String(m.value)}{m.unit?' '+m.unit:''}</dd></div>)}</dl>
+    </details>}
+    {!!report.measurements?.length&&<details className="web-evidence-provenance"><summary>Referenced evidence values (agent-selected) <small>{report.measurements.length}</small></summary>
+      <dl className="web-report-fields">{report.measurements.map(m=><div key={JSON.stringify([m.evidenceId,m.pointer])}><dt><code>{m.pointer||'/'}</code></dt><dd><code>{JSON.stringify(m.value)}</code><small> · {m.evidenceId}</small></dd></div>)}</dl>
+    </details>}
     {detail.evidence.length===0&&<p>No verified evidence summary is available.</p>}
     {detail.evidence.map((e,i)=><article id={'research-evidence-'+i} key={e.id} tabIndex={-1} className="web-evidence-card">
       <div className="web-evidence-heading"><h4>{evidenceTitle(e)}</h4><span>{report.evidenceIds.includes(e.id)?'Cited in report':'Collected evidence'}</span></div>
@@ -485,7 +511,7 @@ export function WebResearchWorkspace({port,ownerScope,author,onOpenFundingSettin
   const confirmedCancel=()=>{if(!activeJob||!cancellation||!fresh)return;const id=activeJob.id;setCancelId(null);void mutate(()=>port.cancel(id));};
   if(detail)return <ResearchImageContext.Provider value={imageLoader}><section className="web-research-workspace" aria-label="Cloud research">
     {error&&<p className="web-research-error" role="alert">{error}</p>}
-    <div className="web-report-focus" ref={reportRef} tabIndex={-1}><ResearchReport detail={detail} onClose={closeReport} publishing={busy} publication={ownPublication(own.items,detail.objectLabel)} onPublish={port.publish?()=>{const id=detail.job.id;void mutate(async()=>{await port.publish!(id);await openReport(id);});}:undefined}/></div>
+    <div className="web-report-focus" ref={reportRef} tabIndex={-1}><ResearchReport detail={detail} onClose={closeReport} publishing={busy} publication={detail.publicationId?own.items.find(p=>p.id===detail.publicationId):ownPublication(own.items,detail.objectLabel)} onPublish={port.publish?()=>{const id=detail.job.id;void mutate(async()=>{await port.publish!(id);await openReport(id);});}:undefined}/></div>
   </section></ResearchImageContext.Provider>;
   const hasPreviousInvestigation=!!data?.jobs.length;
   const recoveringStart=!!pendingStart&&!busy;

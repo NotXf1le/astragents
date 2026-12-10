@@ -62,6 +62,21 @@ const PHOTOMETRY_FIELDS = [
   'time', 'band', 'magpsf', 'sigmapsf', 'diffmaglim', 'isdiffpos', 'psfFlux', 'psfFluxErr', 'snr', 'field', 'ccdid',
   'qid', 'pid', 'rfid', 'programid', 'procstatus', 'infobitssci', 'sciinpseeing', 'scisigpix', 'zpdiff', 'zpmaginpsci',
 ];
+export const HISTORY_NORMALIZATION_VERSION = 'ztf-native-history-v1';
+export const LEGACY_HISTORY_NORMALIZATION = 'legacy-history-v0';
+export const NATIVE_HISTORY_FIELDS = Object.freeze([
+  'fid', 'rcid', 'forcediffimflux_dn', 'forcediffimfluxunc_dn',
+  'magzpsci', 'magzpsciunc', 'magzpscirms',
+]);
+const nativeHistoryNumber = value => typeof value === 'number' && Number.isFinite(value) ? value : null;
+const nativeHistoryInteger = value => typeof value === 'number' && Number.isSafeInteger(value) ? value : null;
+const normalizeHistoryBand = (band, fid) => {
+  const mapped = ({1:'g',2:'r',3:'i'})[fid] ?? null;
+  if (band == null || typeof band === 'string' && ['', 'null', 'none', 'nan'].includes(band.trim().toLowerCase())) return mapped;
+  const normalized = typeof band === 'string' ? band.trim().toLowerCase() : null;
+  if (['g','r','i'].includes(normalized)) return mapped !== null && normalized !== mapped ? null : normalized;
+  return mapped === null ? band : null;
+};
 const DETECTION_FIELDS = [
   'canonical_event_id', 'time', 'jd', 'band', 'candid', 'pid', 'field', 'rcid', 'magpsf', 'sigmapsf', 'diffmaglim',
   'isdiffpos', 'psfFlux', 'psfFluxErr', 'snr_psf', 'nbad', 'nneg', 'mindtoedge_px', 'drb', 'drb_version',
@@ -91,13 +106,25 @@ export function candidatePublic(candidate, { includeBrokerScores = true } = {}) 
   return Object.fromEntries(Object.entries(data).filter(([, value]) => value !== null && value !== undefined));
 }
 
-export function photometryRow(point) {
+export function photometryRow(point, { source = "history", historyNormalization = HISTORY_NORMALIZATION_VERSION } = {}) {
   const result = {
     time: finite(raw(point, 'jd')), band: raw(point, 'band'),
     magpsf: raw(point, 'magpsf'), sigmapsf: raw(point, 'sigmapsf'), diffmaglim: raw(point, 'diffmaglim'),
     isdiffpos: raw(point, 'isdiffpos'), psfFlux: raw(point, 'psfFlux'), psfFluxErr: raw(point, 'psfFluxErr'), snr: raw(point, 'snr'),
   };
   for (const name of PHOTOMETRY_FIELDS.slice(9)) result[name] = raw(point, name);
+  if (historyNormalization === LEGACY_HISTORY_NORMALIZATION) return result;
+  if (historyNormalization !== HISTORY_NORMALIZATION_VERSION) throw new Error('HISTORY_NORMALIZATION_INVALID');
+  const fid = nativeHistoryInteger(raw(point,'fid')), rcid = nativeHistoryInteger(raw(point,'rcid'));
+  result.fid = fid !== null && fid >= 1 && fid <= 3 ? fid : null;
+  result.rcid = rcid !== null && rcid >= 0 && rcid <= 63 ? rcid : null;
+  result.band = normalizeHistoryBand(result.band, result.fid);
+  // Native fp_hists are difference-image PSF flux in DN, never substitute for
+  // legacy psfFlux/psfFluxErr whose representation/units are not pinned here.
+  result.forcediffimflux_dn = source === 'forced' ? nativeHistoryNumber(raw(point,'forcediffimflux')) : null;
+  const uncertainty = source === 'forced' ? nativeHistoryNumber(raw(point,'forcediffimfluxunc')) : null;
+  result.forcediffimfluxunc_dn = uncertainty !== null && uncertainty > 0 ? uncertainty : null;
+  for (const name of ['magzpsci','magzpsciunc','magzpscirms']) result[name] = nativeHistoryNumber(raw(point,name));
   return result;
 }
 
@@ -235,7 +262,7 @@ export function buildAssociationEpochIndex(alerts, { requestedObjectId, cutoffJd
   return { schema_version: ASSOCIATION_EPOCH_INDEX_VERSION, source: { api: archiveSource ? 'offline_alerce_avro_preselected_alerts' : 'babamul_get_alerts_by_object_id', client_version: archiveSource ? null : fieldContract.client_version, returned_record_count: sourceSummary.returned_record_count, deduplicated_full_alert_count: sourceSummary.deduplicated_full_alert_count, fallback_source: sourceSummary.fallback_source, duplicate_candid_conflicts: sourceSummary.duplicate_candid_conflicts, duplicate_conflicts: sourceSummary.duplicate_conflicts, epoch_universe_completeness: partialReasons.length ? 'partial' : 'unverified', completeness_basis: partialReasons.length ? partialReasons.join(';') : 'Pinned Babamul get_alerts() returns a data list without an authoritative total, pagination, or completeness assertion.', limitation_codes: partialReasons }, selection_universe: 'returned_full_alerts_before_cutoff', cutout_selection_independent: true, observation_evidence_cutoff_jd: cutoffJd, counts: { indexed_epoch_count: epochs.length, eligible_epoch_count: epochs.filter((epoch) => epoch.association_epoch_eligible).length, cutout_selected_count: epochs.filter((epoch) => epoch.cutout_selected).length }, epochs };
 }
 
-export function buildFieldAvailabilityMatrix(alerts, { sanitizedCandidateFields = LIVE_SANITIZED_CANDIDATE_FIELDS, archiveSource = false } = {}) {
+export function buildFieldAvailabilityMatrix(alerts, { sanitizedCandidateFields = LIVE_SANITIZED_CANDIDATE_FIELDS, archiveSource = false, historyNormalization = HISTORY_NORMALIZATION_VERSION } = {}) {
   const retained = new Set([...sanitizedCandidateFields, 'candid']), required = new Set(fieldContract.required_packet_candidate_fields);
   for (const field of required) if (!retained.has(field)) throw new Error(`Live candidate retention policy is incomplete: ${field}`);
   const fields = fieldContract.client_exposed_candidate_fields.map((name) => ({ field: `candidate.${name}`, availability: alerts.some((alert) => raw(candidateOf(alert), name) !== null && raw(candidateOf(alert), name) !== undefined) ? (retained.has(name) ? 'PRESENT_AND_POPULATED' : 'NOT_RETAINED_BY_PACKET_POLICY') : 'PRESENT_BUT_NULL' }));
@@ -279,8 +306,9 @@ async function addSanitizedCutout(files, folder, plane, blob, epoch) {
 }
 function eligiblePoint(point, lowerJd, snapshotJd) { const jd = finite(raw(point, 'jd')); return jd !== null && lowerJd <= jd && jd <= snapshotJd + 1e-9; }
 
-export async function buildPacket({ objectId, outputDir = null, privateOutputDir = null, snapshotJd = null, triggerCandid = null, triggerJdToleranceDays = 1e-7, maxCutoutEpochs = 12, historyDays = 365, includeBrokerScores = true, secret, decisionStartedAtUtc = new Date().toISOString(), knownHistoryPartialReasons = [], nativeAstrometryFetch = null, providerClient, scanWindows = null, selectedTriggerAlert = null, progress = null, signal = null, archiveSource = false } = {}) {
+export async function buildPacket({ objectId, outputDir = null, privateOutputDir = null, snapshotJd = null, triggerCandid = null, triggerJdToleranceDays = 1e-7, maxCutoutEpochs = 12, historyDays = 365, includeBrokerScores = true, secret, decisionStartedAtUtc = new Date().toISOString(), knownHistoryPartialReasons = [], nativeAstrometryFetch = null, providerClient, scanWindows = null, selectedTriggerAlert = null, progress = null, signal = null, archiveSource = false, historyNormalization = HISTORY_NORMALIZATION_VERSION } = {}) {
   if (typeof objectId !== 'string' || !objectId || maxCutoutEpochs <= 0 || historyDays <= 0 || triggerJdToleranceDays < 0) throw new Error('PACKET_BUILD_ARGUMENT_INVALID');
+  if (![HISTORY_NORMALIZATION_VERSION, LEGACY_HISTORY_NORMALIZATION].includes(historyNormalization)) throw new Error('HISTORY_NORMALIZATION_INVALID');
   if (nativeAstrometryFetch !== null && nativeAstrometryFetch !== undefined) throw new Error('NATIVE_ASTROMETRY_FETCH_MUST_BE_DISABLED');
   signal?.throwIfAborted();
   const provider = providerClient;
@@ -322,8 +350,9 @@ export async function buildPacket({ objectId, outputDir = null, privateOutputDir
   if (eligiblePoint(currentCandidate, lowerJd, snapshotJd)) sourceRecords.push(['get_object_current', currentCandidate, raw(full, 'candid', raw(currentCandidate, 'candid'))]);
   for (const point of candidatePoints) if (eligiblePoint(point, lowerJd, snapshotJd)) sourceRecords.push(['prv_candidate', point, raw(point, 'candid')]);
   const [canonicalDetectionRecords, detectionLedger] = reconcileDetectionSources(sourceRecords), detectionRows = canonicalDetectionRecords.map(([point, candid, eventId]) => ({ ...detectionRow(point, { candid, rule: quorum.detection_rule }), canonical_event_id: eventId, candid }));
-  const nondetectionRows = dedupePhotometryRows(nondetectionPoints.filter((point) => eligiblePoint(point, lowerJd, snapshotJd)).map(photometryRow)), forcedRows = dedupePhotometryRows(forcedPoints.filter((point) => eligiblePoint(point, lowerJd, snapshotJd)).map(photometryRow));
-  files.set('timeline/detections.csv', csvBytes(detectionRows, DETECTION_FIELDS)); files.set('timeline/nondetections.csv', csvBytes(nondetectionRows, PHOTOMETRY_FIELDS)); files.set('timeline/forced_photometry.csv', csvBytes(forcedRows, PHOTOMETRY_FIELDS)); files.set('verification/detection_source_ledger.json', jsonBytes(detectionLedger));
+  const nondetectionRows = dedupePhotometryRows(nondetectionPoints.filter((point) => eligiblePoint(point, lowerJd, snapshotJd)).map(point => photometryRow(point, { historyNormalization }))), forcedRows = dedupePhotometryRows(forcedPoints.filter((point) => eligiblePoint(point, lowerJd, snapshotJd)).map(point => photometryRow(point, { source:'forced', historyNormalization })));
+  const historyFields = historyNormalization === LEGACY_HISTORY_NORMALIZATION ? PHOTOMETRY_FIELDS : [...PHOTOMETRY_FIELDS, ...NATIVE_HISTORY_FIELDS];
+  files.set('timeline/detections.csv', csvBytes(detectionRows, DETECTION_FIELDS)); files.set('timeline/nondetections.csv', csvBytes(nondetectionRows, historyFields)); files.set('timeline/forced_photometry.csv', csvBytes(forcedRows, historyFields)); files.set('verification/detection_source_ledger.json', jsonBytes(detectionLedger));
    files.set('timeline/cutout_selection.json', jsonBytes({ schema_version: 'role-based-cutout-selection-v2', policy: 'EVENLY_SPACED_WITH_TRIGGER_PINNED', roles_by_candid: roles, selected_candids: chosen.map(candidOf) }));
   files.set('timeline/episode_summary.json', jsonBytes(buildEpisodeSummary(detectionRows, nondetectionRows, forcedRows, { triggerCandid, triggerJd: snapshotJd })));
   const motion = fitAstrometricMotion(epochMetrics, { defaultUncertaintyArcsec: quorum.motion_policy.default_position_uncertainty_arcsec, minimumMotionArcsecPerDay: quorum.motion_policy.minimum_motion_arcsec_per_day, minimumDeltaBic: quorum.motion_policy.minimum_delta_bic, enforceEpochEligibility: true });
@@ -334,7 +363,7 @@ export async function buildPacket({ objectId, outputDir = null, privateOutputDir
   const catalogKnowledge = buildCatalogKnowledge({ observationEvidenceCutoffJd: snapshotJd, decisionStartedAtUtc });
   const validPositive = detectionRows.filter((row) => row.valid_alert_positive_detection), negative = detectionRows.filter((row) => positiveDifference(row.isdiffpos) === false), snapshotCandidate = candidateOf(trigger), ndethist = integer(raw(snapshotCandidate, 'ndethist')) ?? 0;
   const association = parseJsonBytes(files.get('timeline/association_epoch_index.json')), fieldMatrix = parseJsonBytes(files.get('context/embedded_field_availability.json'));
-  const packet = { schema_version: '2.2', packet_id: packetId, survey: 'ZTF', mode: 'live', created_at_utc: decisionStartedAtUtc, snapshot: { time_basis: 'absolute_jd', cutoff: Number(snapshotJd), cutoff_jd: Number(snapshotJd), trigger_candid: triggerCandid, trigger_jd_tolerance_days: triggerJdToleranceDays }, coordinates: { ra_deg: firstRa, dec_deg: firstDec }, catalog_knowledge: catalogKnowledge, counts: { alert_positive_detections: validPositive.length, alert_negative_detections: negative.length, upper_limits: nondetectionRows.length, forced_photometry_measurements: forcedRows.length, ndethist: Math.max(0, ndethist), cutout_epochs: chosen.length, distinct_nights: new Set(validPositive.filter((row) => row.jd !== null).map((row) => Math.trunc(row.jd + 0.5))).size }, policy: { quality_rule_version: 'ztf-alert-positive-v1', detection_event_reconciliation_version: DETECTION_EVENT_RECONCILIATION_VERSION, motion_model_version: motion.model_version, motion_eligibility_rule_version: motion.eligibility_rule_version, position_uncertainty_policy_version: motion.uncertainty_policy_version, native_astrometry_algorithm_version: NATIVE_ASTROMETRY_ALGORITHM_VERSION, native_astrometry_policy_version: NATIVE_ASTROMETRY_POLICY_VERSION, native_astrometry_policy_sha256: await nativePolicyHash(), native_astrometry_provider_version: NATIVE_PRODUCT_PROVIDER_VERSION, association_epoch_index_version: association.schema_version, embedded_field_matrix_version: fieldMatrix.schema_version, episode_summary_version: 'live-episode-model-comparison-v4', runtime_provenance_version: RUNTIME_PROVENANCE_VERSION, cutout_selection_policy: 'EVENLY_SPACED_WITH_TRIGGER_PINNED', scientist_evidence_contract_version: 'live-scientist-evidence-v1', broker_scores_included: includeBrokerScores, internet_allowed: true, max_cutout_epochs: maxCutoutEpochs, timeline_history_days: historyDays, catalog_snapshot_is_historical: false }, files: [] };
+  const packet = { schema_version: '2.2', packet_id: packetId, survey: 'ZTF', mode: 'live', created_at_utc: decisionStartedAtUtc, snapshot: { time_basis: 'absolute_jd', cutoff: Number(snapshotJd), cutoff_jd: Number(snapshotJd), trigger_candid: triggerCandid, trigger_jd_tolerance_days: triggerJdToleranceDays }, coordinates: { ra_deg: firstRa, dec_deg: firstDec }, catalog_knowledge: catalogKnowledge, counts: { alert_positive_detections: validPositive.length, alert_negative_detections: negative.length, upper_limits: nondetectionRows.length, forced_photometry_measurements: forcedRows.length, ndethist: Math.max(0, ndethist), cutout_epochs: chosen.length, distinct_nights: new Set(validPositive.filter((row) => row.jd !== null).map((row) => Math.trunc(row.jd + 0.5))).size }, policy: { quality_rule_version: 'ztf-alert-positive-v1', detection_event_reconciliation_version: DETECTION_EVENT_RECONCILIATION_VERSION, motion_model_version: motion.model_version, motion_eligibility_rule_version: motion.eligibility_rule_version, position_uncertainty_policy_version: motion.uncertainty_policy_version, native_astrometry_algorithm_version: NATIVE_ASTROMETRY_ALGORITHM_VERSION, native_astrometry_policy_version: NATIVE_ASTROMETRY_POLICY_VERSION, native_astrometry_policy_sha256: await nativePolicyHash(), native_astrometry_provider_version: NATIVE_PRODUCT_PROVIDER_VERSION, association_epoch_index_version: association.schema_version, embedded_field_matrix_version: fieldMatrix.schema_version, episode_summary_version: 'live-episode-model-comparison-v4', runtime_provenance_version: RUNTIME_PROVENANCE_VERSION, cutout_selection_policy: 'EVENLY_SPACED_WITH_TRIGGER_PINNED', scientist_evidence_contract_version: 'live-scientist-evidence-v1', broker_scores_included: includeBrokerScores, internet_allowed: true, max_cutout_epochs: maxCutoutEpochs, timeline_history_days: historyDays, catalog_snapshot_is_historical: false, ...(historyNormalization === HISTORY_NORMALIZATION_VERSION ? {history_normalization:historyNormalization} : {}) }, files: [] };
   files.set('integrity/runtime_provenance.json', jsonBytes(runtimeProvenance())); packet.files = [...files.keys()].filter((name) => !['packet.json', 'SHA256SUMS'].includes(name)).sort(compareText); files.set('packet.json', jsonBytes(packet)); const manifestText = await buildSha256Sums(files); files.set('SHA256SUMS', utf8(manifestText)); const contentSha256 = await packetContentHash(files); const zipBytes = (await import('./zip.mjs')).writeStoredZip(files);
   const privateMapping = { schema_version: '1.1', packet_id: packetId, ztf_object_id: objectId, snapshot_jd: Number(snapshotJd), trigger_candid: triggerCandid, secret_was_generated: secret === undefined || secret === null, source_epochs: epochPrivate, public_zip_sha256: await sha256Hex(zipBytes) };
   return { packetId, packet, files, manifestBytes: utf8(manifestText), manifestText, contentSha256, zipBytes, counts: packet.counts, snapshotJd: Number(snapshotJd), triggerCandid, privateMapping, privateMappingBytes: jsonBytes(privateMapping), source: { selectedTriggerAlert: trigger, alerts, returnedAlerts: returned, scanWindows: scanWindows ?? [{ start_jd: Math.min(...alerts.map(jdOf)), end_jd: Math.max(...alerts.map(jdOf)), alerts: returned, provider_alert_count: returned.length, capture_scope: 'complete' }] } };

@@ -6,7 +6,7 @@ import {authoritativeTriggerEpoch,isPng} from './scientific-public-projection.js
 import {readBoundedZipEntry} from './zip-entry.js';
 import {ApiError} from '../http/errors.js';
 // @ts-ignore Runtime-neutral controller.
-import {restore} from '../../runner-js/web-scientific-controller.mjs';
+import {restore,assessFollowUpCatalog,assessResearchEligibility} from '../../runner-js/web-scientific-controller.mjs';
 // @ts-ignore Runtime-neutral hashing.
 import {sha256Hex,stableJson} from '../../runner-js/json.mjs';
 export type PublicationRow={id:string;phase:string;snapshot:string;packet_id:string;packet_hash:string;source_object_id:string;user_id:string;username:string;palette_json:string;updated_at:number};
@@ -14,6 +14,24 @@ const statuses=new Set(['COMPLETE','UNAVAILABLE','INVALID','OUTSIDE_COVERAGE','I
 const actions=new Set(['LIKELY_ARTIFACT','KNOWN_OBJECT','WATCH','FOLLOW_UP_CANDIDATE']);
 const reasons=new Set(['INSUFFICIENT_EVIDENCE','BUDGET_EXHAUSTED','MODEL_BUDGET_EXHAUSTED']);
 const tests=new Set(['photometry:epochs','photometry:onset','photometry:color','stamps:subtraction','stamps:morphology','catalog:position','catalog:association','solar_system:motion','solar_system:known_match','multiwavelength:xray','multiwavelength:infrared','multiwavelength:ultraviolet','multiwavelength:radio']);
+// Publish only deterministic catalog context for follow-up decisions. The
+// optional projection must never hide an otherwise readable historical report.
+export function projectFollowUpCatalog(state:any){
+ if(state?.phase!=='COMPLETE'||state.report?.action!=='FOLLOW_UP_CANDIDATE')return undefined;
+ try{const {assessment,checkStatus}=assessFollowUpCatalog(state,state.report.evidenceIds);return {assessment,checkStatus};}
+ catch{return undefined;}
+}
+// Reassess only the cited evidence under the current policy. Eligibility is
+// read-only metadata, not a new research decision or an amendment to a report.
+function projectWatchFollowUpReview(state:any){
+ if(state?.phase!=='COMPLETE'||state.report?.action!=='WATCH')return undefined;
+ try{
+  const eligibility=assessResearchEligibility(state,state.report.evidenceIds);
+  if(!eligibility.eligibleActions.includes('FOLLOW_UP_CANDIDATE'))return {followUpEligible:false};
+  const {assessment,checkStatus}=eligibility.followUp.catalog;
+  return {followUpEligible:true,catalogAssociation:{assessment,checkStatus}};
+ }catch{return undefined;}
+}
 export async function publicWebPublication(db:D1Database,row:PublicationRow){
  try{
   const state=await restore(JSON.parse(row.snapshot));
@@ -50,7 +68,9 @@ export async function publicWebPublication(db:D1Database,row:PublicationRow){
   // Public projection is allowlisted: no model free text, raw evidence,
   // internal job identifiers, source archive URLs, financial or account data.
   // authorId is the same public user id the profile endpoint already returns; it seeds the avatar.
-  return {id:await sha256Hex('public-web-research:'+row.id),object:row.source_object_id,author:row.username,authorId:row.user_id,palette,phase:row.phase,outcome,publishedAt:new Date(row.updated_at*1000).toISOString(),observationJd,facts:[...facts],epochs,checks};
+  const catalogAssociation=projectFollowUpCatalog(state);
+  const watchReview=projectWatchFollowUpReview(state);
+  return {id:await sha256Hex('public-web-research:'+row.id),...(catalogAssociation?{catalogAssociation}:{}),...watchReview,object:row.source_object_id,author:row.username,authorId:row.user_id,palette,phase:row.phase,outcome,publishedAt:new Date(row.updated_at*1000).toISOString(),observationJd,facts:[...facts],epochs,checks};
  }catch{return null;}
 }
 type PublicationCursor={updatedAt:number;jobId:string};
