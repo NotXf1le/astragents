@@ -119,6 +119,22 @@ test('optional experimental WATCH observation plan is private, labeled unschedul
  assert.equal(invalid.report.action,'WATCH');assert.equal(invalid.report.watchObservationPlan,undefined);
 });
 
+test('private report displays observation and availability times separately, without changing retained wording',async t=>{
+ const cutoff='2000-01-02T00:00:00.000Z',observation={julianDate:2451545,calendarUtcFromJulianDate:'2000-01-01T12:00:00.000Z'};
+ const timeContext={frozenEvidenceAvailabilityCutoffUtc:cutoff,observationCutoff:observation,triggerObservation:observation,observationSource:'VERIFIED_PACKET_EVIDENCE'};
+ const complete={...detail,cutoff,timeContext,job:{...detail.job,phase:'COMPLETE'},report:{...report,action:'WATCH',reason:null,rationale:'Monitor the observation.',limitation:'Limited observations',revisitBy:'2000-01-03',flipCondition:'New data'}};
+ let value=complete;
+ globalThis.window={location:{origin:'https://fixture.test'}};t.after(()=>{delete globalThis.window;});
+ t.mock.method(globalThis,'fetch',async()=>fixtureResponse(value));
+ const parsed=await api().loadWebResearchDetail(id);
+ assert.deepEqual(parsed.timeContext,timeContext);
+ const html=renderToStaticMarkup(React.createElement(ResearchReport,{detail:parsed,onClose:()=>{}}));
+ assert.match(html,/Trigger observation \(JD calendar\)/);assert.match(html,/2000-01-01/);assert.match(html,/Frozen evidence availability cutoff \(UTC\)/);assert.match(html,/2000-01-02T00:00:00\.000Z/);assert.match(html,/model calls used/);
+ value={...complete,timeContext:{...timeContext,triggerObservation:{...observation,calendarUtcFromJulianDate:cutoff}}};
+ const invalid=await api().loadWebResearchDetail(id);
+ assert.equal(invalid.report.action,'WATCH');assert.equal(invalid.timeContext,undefined);
+});
+
 
 test('retry preserves the original request and funding even if a different option is selected',()=>{
  const first=nextResearchStart(null,'PLATFORM',()=>id);
