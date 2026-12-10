@@ -104,6 +104,21 @@ test('standard private measurements display without model-selected references an
  assert.equal((await api().loadWebResearchDetail(id)).report.standardMeasurements,undefined);
 });
 
+test('optional experimental WATCH observation plan is private, labeled unscheduled and citation-bound',async t=>{
+ const watchObservationPlan={policyVersion:'watch-observation-plan-v1',maxRevisitDays:30,revisitBy:'2026-12-04T00:00:00.000Z',observationType:'REPEAT_PHOTOMETRY',observation:'Obtain an independent same-band observation.',evidenceIds:[evidence.id],alternatives:[{hypothesis:'Coherent signal',expectedOutcome:'Repeat measurement supports the signal.'},{hypothesis:'Subtraction residual',expectedOutcome:'Independent image does not reproduce the residual.'}]};
+ const complete={...detail,job:{...detail.job,phase:'COMPLETE'},report:{...report,action:'WATCH',reason:null,rationale:'Monitor.',limitation:'Limited observations',revisitBy:'2026-12-04',flipCondition:'New data',watchObservationPlan}};
+ let value=complete;
+ globalThis.window={location:{origin:'https://fixture.test'}};t.after(()=>{delete globalThis.window;});
+ t.mock.method(globalThis,'fetch',async()=>fixtureResponse(value));
+ const parsed=await api().loadWebResearchDetail(id);
+ assert.deepEqual(parsed.report.watchObservationPlan,watchObservationPlan);
+ const html=renderToStaticMarkup(React.createElement(ResearchReport,{detail:parsed,onClose:()=>{}}));
+ assert.match(html,/Suggested next observation \(experimental\)/);assert.match(html,/Coherent signal/);assert.match(html,/No observation is scheduled/);
+ value={...complete,report:{...complete.report,watchObservationPlan:{...watchObservationPlan,evidenceIds:['absent']}}};
+ const invalid=await api().loadWebResearchDetail(id);
+ assert.equal(invalid.report.action,'WATCH');assert.equal(invalid.report.watchObservationPlan,undefined);
+});
+
 
 test('retry preserves the original request and funding even if a different option is selected',()=>{
  const first=nextResearchStart(null,'PLATFORM',()=>id);

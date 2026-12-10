@@ -8,6 +8,8 @@ import type { CloudTransport } from './cloud-transport';
 import { MEASUREMENT_REFERENCE_LIMIT, MEASUREMENT_POINTER_LIMIT, resolveMeasurementPointer } from '../runner-js/measurement-reference.mjs';
 // @ts-ignore Runtime-neutral standard measurement projection bound.
 import { STANDARD_MEASUREMENT_LIMIT } from '../runner-js/standard-measurements.mjs';
+// @ts-ignore Runtime-neutral experimental WATCH observation plan validation.
+import { projectWatchObservationPlan } from '../runner-js/watch-observation-plan.mjs';
 
 const OUTCOMES=['LIKELY_ARTIFACT','KNOWN_OBJECT','WATCH','FOLLOW_UP_CANDIDATE','INSUFFICIENT_EVIDENCE','BUDGET_EXHAUSTED','MODEL_BUDGET_EXHAUSTED'];
 const LIVE_FACTS=['TERMINAL_ARTIFACT','EXPLANATORY_ASSOCIATION','POSITIVE_SIGNAL','TRIGGER_TRIPLET_PRESENT','MOTION_STATIONARY_RELIABLE','SSO_NO_ELIGIBLE_MATCH'];
@@ -92,7 +94,8 @@ export class CloudResearchClient {
         if(typeof item.label!=='string'||!item.label.trim()||item.label.length>100||!(item.unit===null||typeof item.unit==='string'&&item.unit.length<=32)||base.value===null)throw new Error('Research measurement is invalid.');
         return {...base,label:item.label,unit:item.unit};
       });
-      return {action:field('action'),reason:field('reason'),rationale:field('rationale'),limitation:field('limitation'),revisitBy:field('revisitBy'),flipCondition:field('flipCondition'),evidenceIds:cited,...(measurements?.length?{measurements}:{}),...(standardMeasurements?.length?{standardMeasurements}:{})};
+      const watchObservationPlan=projectWatchObservationPlan({phase:job.phase,cutoff:body.cutoff,report:r,evidence:evidence.map(item=>({id:item.id,status:'COMPLETE'}))});
+      return {action:field('action'),reason:field('reason'),rationale:field('rationale'),limitation:field('limitation'),revisitBy:field('revisitBy'),flipCondition:field('flipCondition'),evidenceIds:cited,...(measurements?.length?{measurements}:{}),...(standardMeasurements?.length?{standardMeasurements}:{}),...(watchObservationPlan?{watchObservationPlan}:{})};
     })();
     const checks=body.checks===undefined?undefined:(()=>{
       if(!Array.isArray(body.checks)||body.checks.length>32)throw new Error('Research checks are invalid.');

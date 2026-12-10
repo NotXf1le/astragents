@@ -4,6 +4,7 @@
 import { sha256Hex, stableJson } from './json.mjs';
 import { isPermanentModelRequestCode } from './web-model-error.mjs';
 import { validatedMeasurementReferences } from './measurement-reference.mjs';
+import { validatedWatchObservationPlan } from './watch-observation-plan.mjs';
 import { validateToolApplicability, unavailableResearchTests } from './web-research-applicability.mjs';
 const statuses = new Set(['COMPLETE','UNAVAILABLE','INVALID','OUTSIDE_COVERAGE','INDETERMINATE']);
 const verifiedFactCodes=new Set(['OTHER','PACKET_POLICY_CHECKED','TERMINAL_ARTIFACT','EXPLANATORY_ASSOCIATION','POSITIVE_SIGNAL','TRIGGER_TRIPLET_PRESENT','MOTION_STATIONARY_RELIABLE','SSO_NO_ELIGIBLE_MATCH']);
@@ -126,6 +127,12 @@ export function propose(state, rev, decision){
     else if(Object.hasOwn(s.report,'measurementReferences')){
       delete s.report.measurementReferences;
       append(s,{kind:'MEASUREMENT_REFERENCES_OMITTED',code:'INVALID_MEASUREMENT_REFERENCES'});
+    }
+    const watchPlan=validatedWatchObservationPlan(s,decision,decision.watchObservationPlan);
+    if(watchPlan!==undefined)s.report.watchObservationPlan=watchPlan;
+    else if(Object.hasOwn(s.report,'watchObservationPlan')){
+      delete s.report.watchObservationPlan;
+      append(s,{kind:'WATCH_OBSERVATION_PLAN_OMITTED',code:'INVALID_WATCH_OBSERVATION_PLAN'});
     }
     return append(s,{kind:'COMPLETED'});
   }
