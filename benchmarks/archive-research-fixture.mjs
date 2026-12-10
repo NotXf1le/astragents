@@ -8,6 +8,8 @@ import {assembleSsoArtifact,verifySsoZip} from '../cloud/runner-js/sso-artifact.
 import {buildVerifiedBundleTools,WEB_RESEARCH_TESTS} from '../cloud/runner-js/web-verified-bundle-tools.mjs';
 import {createResearch,propose,recordTool} from '../cloud/runner-js/web-scientific-controller.mjs';
 
+export const ARCHIVE_HISTORY_NORMALIZATION='legacy-history-v0';
+
 // Build exactly the same temporally frozen, model-independent packet as archive replay.
 export async function createArchiveResearchFixture(input){
  const {alert,source_sha256:sourceHash}=input;
@@ -20,7 +22,9 @@ export async function createArchiveResearchFixture(input){
  const cuts=new Map(Object.entries(cutoutSource).map(([candid,planes])=>[candid,Object.fromEntries(Object.entries(planes).map(([k,v])=>[k,Buffer.from(v,'base64')]))]));
  const checkObject=(survey,oid)=>{if(survey!=='ZTF'||oid!==alert.objectId)throw Error('ARCHIVE_SCOPE_MISMATCH')};
  const provider=[async(s,p)=>{checkObject(s,p.object_id);return alerts},async()=>{throw Error('NO_HISTORICAL_CROSSMATCH')},async(s,c)=>{if(s!=='ZTF'||!cuts.has(c))throw Error('ARCHIVE_CANDID_MISMATCH');return cuts.get(c)},async(s,o)=>{checkObject(s,o);return alert},async()=>{throw Error('ARCHIVE_ONLY')}];
- let packet=await buildPacket({objectId:alert.objectId,snapshotJd:alert.candidate.jd,triggerCandid:alert.candid,providerClient:provider,maxCutoutEpochs:Math.min(8,alerts.length),includeBrokerScores:false,archiveSource:true,knownHistoryPartialReasons:['ARCHIVE_PRESELECTED_ALERTS_ONLY','ARCHIVE_PROVIDER_CONTRACT_UNVERIFIED'],secret:'offline-benchmark-v1',decisionStartedAtUtc:new Date((alert.candidate.jd-2440587.5)*86400000).toISOString()});
+ // Replaying a frozen scientific packet must not silently upgrade its source
+ // normalization. New native-history packets require a separate cohort.
+ let packet=await buildPacket({objectId:alert.objectId,snapshotJd:alert.candidate.jd,triggerCandid:alert.candid,providerClient:provider,maxCutoutEpochs:Math.min(8,alerts.length),includeBrokerScores:false,archiveSource:true,historyNormalization:ARCHIVE_HISTORY_NORMALIZATION,knownHistoryPartialReasons:['ARCHIVE_PRESELECTED_ALERTS_ONLY','ARCHIVE_PROVIDER_CONTRACT_UNVERIFIED'],secret:'offline-benchmark-v1',decisionStartedAtUtc:new Date((alert.candidate.jd-2440587.5)*86400000).toISOString()});
  let verification=await verifySciencePacket(packet.files);
  let result={sourceHash,packetSha256:await sha256Hex(packet.zipBytes),packetId:packet.packetId,verification:verification.status,hardBlocks:verification.hard_blocks,discrepancies:verification.discrepancies,counts:packet.counts,warnings:verification.warnings};
  if(verification.status!=='PASS')return {packet,result};

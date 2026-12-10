@@ -296,6 +296,7 @@ def _forced_context(rows: Iterable[dict[str, Any]], *, band: str, trigger_jd: fl
             sign = _truth(row.get("isdiffpos"))
             if sign is not None:
                 signs.append(sign)
+    native_pairs = [row for row in selected if _finite(row.get("forcediffimflux_dn")) is not None and (_finite(row.get("forcediffimfluxunc_dn")) or 0) > 0]
     reference_fields = ("field", "ccdid", "qid", "rfid")
     complete_reference = [row for row in selected if all(row.get(field) not in (None, "") for field in reference_fields)]
     partial_reference = [row for row in selected if any(row.get(field) not in (None, "") for field in reference_fields)]
@@ -309,6 +310,7 @@ def _forced_context(rows: Iterable[dict[str, Any]], *, band: str, trigger_jd: fl
         "positive_difference_count": sum(signs) if signs else None,
         "negative_difference_count": sum(not value for value in signs) if signs else None,
         "signed_flux_measurement_count": signed_flux_count,
+        **({"native_dn_flux_pair_count": len(native_pairs)} if native_pairs else {}),
         "sign_state": "DERIVED_FROM_SIGNED_FLUX_OR_EXPLICIT_SIGN" if signs else "UNAVAILABLE",
         "reference_group_state": reference_state,
         "reference_group_count": len(reference_groups) if reference_groups else None,

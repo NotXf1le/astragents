@@ -1,6 +1,7 @@
 import { canonical, compareText, parseJsonBytes, sha256Hex, stableJson, utf8 } from './json.mjs';
 import { canonicalCandid } from './provider-boundaries.mjs';
 import { readBoundedZip, writeStoredZip } from './zip.mjs';
+import { HISTORY_NORMALIZATION_VERSION, LEGACY_HISTORY_NORMALIZATION } from './packet.mjs';
 
 export const SOURCE_SNAPSHOT_SCHEMA_VERSION = 'babamul-packet-source-snapshot-v1';
 export const SOURCE_SNAPSHOT_FORMAT_VERSION = 'astragents-source-snapshot-zip-v1';
@@ -204,6 +205,7 @@ export class PacketSourceRecorder {
   }
 
   async write({ packetParameters, packetId, packetContentSha256, packetManifest, packetCounts }) {
+    if (Object.hasOwn(packetParameters,'history_normalization') && packetParameters.history_normalization !== HISTORY_NORMALIZATION_VERSION) throw new Error('SOURCE_SNAPSHOT_PACKET_BUILD_INVALID');
     if (this.objectResponse === null || this.objectRequest === null) throw new Error('SOURCE_SNAPSHOT_OBJECT_RESPONSE_MISSING');
     if (this.alertsResponse === null || this.alertsRequest === null) throw new Error('SOURCE_SNAPSHOT_ALERTS_RESPONSE_MISSING');
     if (!this.cutouts.size) throw new Error('SOURCE_SNAPSHOT_CUTOUTS_MISSING');
@@ -345,6 +347,10 @@ export async function loadPacketSourceSnapshotBytes(bytes) {
   if (!source || Array.isArray(source) || source.schema_version !== SOURCE_SNAPSHOT_SCHEMA_VERSION || source.archive_format !== SOURCE_SNAPSHOT_FORMAT_VERSION || source.source !== 'BABAMUL' || source.survey !== 'ZTF') throw new Error('SOURCE_SNAPSHOT_VERSION_INVALID');
   const build = source.packet_build;
   const fields = ['object_id', 'snapshot_jd', 'trigger_candid', 'trigger_jd_tolerance_days', 'max_cutout_epochs', 'history_days', 'include_broker_scores', 'decision_started_at_utc', 'known_history_partial_reasons', 'native_astrometry_fetch', 'expected_packet_id', 'expected_packet_content_sha256', 'expected_packet_manifest', 'expected_counts'];
+  if (build && typeof build === 'object' && Object.hasOwn(build,'history_normalization')) {
+    if (build.history_normalization !== HISTORY_NORMALIZATION_VERSION) throw new Error('SOURCE_SNAPSHOT_PACKET_BUILD_INVALID');
+    fields.push('history_normalization');
+  }
   if (!build || typeof build !== 'object' || Object.keys(build).sort().join('\0') !== fields.sort().join('\0') || build.native_astrometry_fetch !== false || typeof build.object_id !== 'string' || !build.object_id || !CANDID.test(String(build.trigger_candid)) || !Number.isFinite(build.snapshot_jd) || !PACKET_ID.test(String(build.expected_packet_id)) || build.decision_started_at_utc !== source.fetched_at_utc || !Array.isArray(build.known_history_partial_reasons) || build.known_history_partial_reasons.some((item) => typeof item !== 'string') || !HASH.test(String(build.expected_packet_content_sha256)) || await sha256Hex(utf8(build.expected_packet_manifest)) !== build.expected_packet_content_sha256) throw new Error('SOURCE_SNAPSHOT_PACKET_BUILD_INVALID');
   const [selectedObject, selectedCandid, selectedJd] = alertIdentity(source.selected_trigger_alert);
   if (selectedObject !== build.object_id || selectedCandid !== String(build.trigger_candid) || Math.abs(selectedJd - Number(build.snapshot_jd)) > Number(build.trigger_jd_tolerance_days)) throw new Error('SOURCE_SNAPSHOT_TRIGGER_BINDING_INVALID');
@@ -401,6 +407,7 @@ export async function replayPacketSourceSnapshot(snapshotBytes, { output, secret
     historyDays: Number(packetBuild.history_days), includeBrokerScores: Boolean(packetBuild.include_broker_scores),
     secret, decisionStartedAtUtc: packetBuild.decision_started_at_utc,
     knownHistoryPartialReasons: packetBuild.known_history_partial_reasons,
+    historyNormalization: packetBuild.history_normalization ?? LEGACY_HISTORY_NORMALIZATION,
     nativeAstrometryFetch: null, providerClient: replay.providerClient(),
   });
   replay.assertConsumed();
