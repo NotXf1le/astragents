@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {SqliteD1Database} from './support/sqlite-d1.mjs';
-import {listWebPublications,findWebPublication,countRankedPublications} from '../dist/services/web-publications.js';
+import {listWebPublications,listWebPublicationsPage,findWebPublication,countRankedPublications} from '../dist/services/web-publications.js';
 import {webRanking} from '../dist/services/web-community-service.js';
 import {createResearch,propose,recordTool,checkpoint} from '../runner-js/web-scientific-controller.mjs';
 import {sha256Hex,stableJson} from '../runner-js/json.mjs';
@@ -13,16 +13,16 @@ test('terminal consented reports publish immediately without personal or raw dat
  INSERT INTO users VALUES('u','ACTIVE','test_author'); INSERT INTO user_profiles VALUES('u','["#abcdef","#434344","#aaabab"]','Test Author'); INSERT INTO object_rounds VALUES('r','ZTF26abc');`);
  db.database.exec(readFileSync(new URL('../migrations/0033_web_publication_intent.sql',import.meta.url),'utf8'));
  db.database.exec(readFileSync(new URL('../migrations/0034_web_publication_existing_consent.sql',import.meta.url),'utf8'));
- const add=async(id,consent,phase='COMPLETE',corrupt=false)=>{
+ const add=async(id,consent,phase='COMPLETE',corrupt=false,user='u')=>{
  const data={source:'PACKET_ARCHIVE',raw:'PRIVATE_TOKEN_NOT_FOR_PUBLIC',cutoffJd:2461378.5,epochs:[{jd:2461378.4,band:'g',magpsf:19.2,sigmapsf:0.1,isdiffpos:true},{jd:2461379,band:'g',magpsf:18,isdiffpos:true},{jd:2461378.3,band:'r',magpsf:18,isdiffpos:false}]};
  let s=createResearch({id,objectId:'packet',packetHash:'a'.repeat(64),cutoff:'2026-12-04T08:00:00Z'});
  s=propose(s,0,{kind:'tool',tool:'photometry',purpose:'epochs',question:'q',hypothesis:'h',expectedEvidence:'e'});
  s=recordTool(s,1,s.pending.id,{status:'COMPLETE',artifact:{id:'evidence1',sha256:await sha256Hex(stableJson(data)),objectId:'packet',packetHash:'a'.repeat(64),availableAt:'2026-12-04T07:00:00Z',verifiedFacts:['PACKET_POLICY_CHECKED'],data}});
  s=phase==='PARTIAL'?propose(s,2,{kind:'insufficient',limitation:'private model text'}):propose(s,2,{kind:'finish',action:'WATCH',rationale:'private model text',limitation:'fixture',revisitBy:'2026-12-05T08:00:00Z',flipCondition:'new observations',evidenceIds:['evidence1']});
  if(corrupt)s.evidence[0].data.raw='tampered';
- db.database.prepare('INSERT INTO web_research_jobs VALUES(?,?,?,?,?)').run(id,'u',phase,JSON.stringify(await checkpoint(s)),200);
- db.database.prepare('INSERT INTO web_research_admissions VALUES(?,?,?,?,?,?,?)').run(id,'u','request_'+id,'packet','a'.repeat(64),'r',100);
- if(consent)db.database.prepare('INSERT INTO web_research_publication_intents(user_id,request_key,created_at) VALUES(?,?,?)').run('u','request_'+id,99);
+ db.database.prepare('INSERT INTO web_research_jobs VALUES(?,?,?,?,?)').run(id,user,phase,JSON.stringify(await checkpoint(s)),200);
+ db.database.prepare('INSERT INTO web_research_admissions VALUES(?,?,?,?,?,?,?)').run(id,user,'request_'+id,'packet','a'.repeat(64),'r',100);
+ if(consent)db.database.prepare('INSERT INTO web_research_publication_intents(user_id,request_key,created_at) VALUES(?,?,?)').run(user,'request_'+id,99);
  };
  await add('public',true);await add('private',false);await add('invalid',true,'COMPLETE',true);await add('partial',true,'PARTIAL');await add('running',true,'RUNNING');
  const rows=await listWebPublications(db);assert.equal(rows.length,1);assert.equal(rows[0].author,'test_author');assert.equal(rows[0].outcome,'WATCH');
@@ -40,11 +40,34 @@ test('terminal consented reports publish immediately without personal or raw dat
  db.database.prepare('INSERT INTO web_research_publication_intents(user_id,request_key,created_at) VALUES(?,?,?)').run('u','request_noevidence',99);
  const incomplete=await listWebPublications(db,'test_author','noevidence');assert.equal(incomplete.length,0);assert.equal((await listWebPublications(db,'test_author','partial')).length,0);
  const oldId=await sha256Hex('public-web-research:public');
- for(let i=0;i<205;i++){const id='new'+String(i).padStart(3,'0');await add(id,true);db.database.prepare('UPDATE web_research_jobs SET updated_at=? WHERE id=?').run(300+i,id);}
+ for(let i=0;i<205;i++){const id='new'+String(i).padStart(3,'0');await add(id,true);db.database.prepare('UPDATE web_research_jobs SET updated_at=? WHERE id=?').run(i<100?400:300+i,id);}
  assert.equal((await listWebPublications(db)).some(row=>row.id===oldId),false);
  assert.equal((await findWebPublication(db,oldId)).id,oldId);
  assert.equal((await countRankedPublications(db)).get('test_author'),207);
  assert.deepEqual(await webRanking({DB:db}),[{userId:'u',username:'test_author',displayName:'Test Author',palette:['#abcdef','#434344','#aaabab'],completedCount:207,consensusContributionCount:0,calibrationScore:0,rank:1}]);
+ // The second contributor's report of the same astronomical object lives
+ // beyond the first page. Cursor pagination preserves each distinct report.
+ db.database.exec(`INSERT INTO users VALUES('v','ACTIVE','other_author'); INSERT INTO user_profiles VALUES('v','["#abcdef","#434344","#aaabab"]','Other Author');`);
+ await add('older-other',true,'COMPLETE',false,'v');
+ db.database.prepare('UPDATE web_research_jobs SET updated_at=? WHERE id=?').run(201,'older-other');
+ // A page of consented but invalid snapshots must not silently end pagination.
+ for(let i=0;i<50;i++){const id='invalid-new'+String(i).padStart(3,'0');await add(id,true,'COMPLETE',true);db.database.prepare('UPDATE web_research_jobs SET updated_at=? WHERE id=?').run(999,id);}
+ const firstPage=await listWebPublicationsPage(db);
+ assert.equal(firstPage.publications.length,0);assert.ok(firstPage.nextCursor);
+ assert.match(firstPage.nextCursor,/^999\.[a-f0-9]{64}$/);assert.doesNotMatch(firstPage.nextCursor,/invalid-new/);
+ assert.equal((await listWebPublicationsPage(db,'other_author')).publications.length,1);
+ await assert.rejects(listWebPublicationsPage(db,'other_author',firstPage.nextCursor),error=>error.code==='INVALID_CURSOR');
+ await assert.rejects(listWebPublicationsPage(db,null,'invalid'),error=>error.code==='INVALID_CURSOR');
+ const all=[];const cursors=new Set();let cursor=null;
+ do{
+  const page=await listWebPublicationsPage(db,null,cursor);
+  assert.ok(page.publications.length<=50);all.push(...page.publications);cursor=page.nextCursor;
+  if(cursor){assert.ok(!cursors.has(cursor));cursors.add(cursor);}
+ }while(cursor);
+ assert.equal(all.length,208);assert.equal(new Set(all.map(row=>row.id)).size,208);
+ assert.equal(all.filter(row=>row.author==='other_author').length,1);assert.ok(all.every(row=>row.object==='ZTF26abc'));
+ assert.deepEqual(all.map(x=>Date.parse(x.publishedAt)),all.map(x=>Date.parse(x.publishedAt)).sort((a,b)=>b-a));
+ assert.ok(all.some(row=>row.id===oldId));assert.equal((await findWebPublication(db,oldId)).id,oldId);
  assert.equal(await findWebPublication(db,await sha256Hex('public-web-research:partial')),null);
  assert.equal(await findWebPublication(db,await sha256Hex('public-web-research:invalid')),null);
  assert.equal(await findWebPublication(db,'f'.repeat(64)),null);
